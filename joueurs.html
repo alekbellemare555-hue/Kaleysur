@@ -6765,7 +6765,9 @@ function ficheSort(item, extra) {
    - Clerc, Druide, Artificier : 0 — toute leur liste est ajoutee d'office ;
    - Magicien : 2 sorts de plus dans le grimoire par niveau (6 au niveau 1) ;
    - les autres : la hausse de leur nombre de sorts prepares. */
-function quotaNouveauxSorts(classe, de, a) {
+function quotaNouveauxSorts(classe, de, a, sousClasse) {
+  const tl = typeof tiersLanceur === 'function' ? tiersLanceur(classe, sousClasse) : null;
+  if (tl) return Math.max(0, (tl.prepares[a - 1] || 0) - (de > 0 ? (tl.prepares[de - 1] || 0) : 0));
   if (CLASSES_LISTE_COMPLETE.includes(classe)) return 0;
   if (classe === 'Wizard') return de < 1 ? 6 : 2 * Math.max(0, a - de);
   const t = (typeof PREPARED_SPELLS !== 'undefined' && PREPARED_SPELLS[classe]) || null;
@@ -6778,7 +6780,10 @@ function quotaNouveauxSorts(classe, de, a) {
 function sortsProposables(c, classe, sousClasse, niveau, liste, mineurs) {
   const max = niveauSortMax(classe, sousClasse, niveau);
   const deja = new Set((c.spells || []).map(sp => normNomSort(sp.name)));
-  const ok = (liste || []).filter(sp => !sp.ua && (sp.classes || []).includes(classe)
+  /* Chevalier occulte, Filou arcanique : la liste du Magicien. */
+  const tl = typeof tiersLanceur === 'function' ? tiersLanceur(classe, sousClasse) : null;
+  const listeClasse = tl ? tl.liste : classe;
+  const ok = (liste || []).filter(sp => !sp.ua && (sp.classes || []).includes(listeClasse)
     && (mineurs ? sp.level === 0 : sp.level >= 1 && sp.level <= max)
     && (!sp.sousClasse || sp.sousClasse === sousClasse)
     && !deja.has(normNomSort(sp.name)))
@@ -9362,8 +9367,11 @@ function renderLvlupTab() {
        niveau et le createur : le plan donnait un autre total. */
     const sp        = (typeof SPECIES_DATA !== 'undefined' && SPECIES_DATA[c.species]) || null;
     const pvEspece  = parseInt(Object.assign({}, sp?.effects, sp?.lineages?.[c.lineage]?.effects || {}).hpPerLevel) || 0;
+    /* Robuste (+2) et Resilience draconique (+1 par niveau d'Ensorceleur des le 3) aussi. */
+    const sousCl    = (charClasses.find(cl => cl.classe === cls) || {}).sousClasse || '';
+    const bonusPv   = pvEspece + pvBonusParNiveau(c, cls, cls === 'Sorcerer' && classLv >= 3 ? sousCl : '');
     // Level 1: max HP; others: average (floor(die/2)+1+CON)
-    const avgHp = (i === 0 ? hitDieNum + conMod : Math.floor(hitDieNum/2)+1+conMod) + pvEspece;
+    const avgHp = (i === 0 ? hitDieNum + conMod : Math.floor(hitDieNum/2)+1+conMod) + bonusPv;
     const features = CLASS_DATA[cls]?.features?.[classLv] || [];
     const isAsi    = features.some(f => f.type==='asi'||f.type==='epic');
     const hasKnown = KNOWN_SPL_CLS.includes(cls);
@@ -9373,7 +9381,7 @@ function renderLvlupTab() {
     for (let j = 0; j < i; j++) { const rc = rows[j].cls||defaultCls; clsCntPrev[rc]=(clsCntPrev[rc]||0)+1; }
     const prevSlots = i > 0 ? slotsForCounts(clsCntPrev) : null;
     const isMultiHere = Object.keys(clsCnt).length > 1;
-    return { cls, classLv, totalLv, pb: pbLigne, hitDie, hitDieNum, conMod, avgHp,
+    return { cls, classLv, totalLv, pb: pbLigne, hitDie, hitDieNum, conMod, avgHp, bonusPv,
              features, isAsi, hasKnown, slots, prevSlots, isMultiHere, clsCnt };
   });
 
@@ -9453,7 +9461,7 @@ function renderLvlupTab() {
       <div class="lvlrow-sec-title">HP Gain — ${d.hitDie} + CON (${d.conMod>=0?'+':''}${d.conMod})${lvl===1?' · Max at Lv 1':''}</div>
       <div class="lvlrow-hp-row">
         ${lvl===1
-          ? `<button class="btn btn-sm btn-gold" data-roll="${i}" title="Take max at level 1">★ Take Max (+${d.hitDieNum+d.conMod})</button>`
+          ? `<button class="btn btn-sm btn-gold" data-roll="${i}" title="Take max at level 1">★ Take Max (+${d.hitDieNum+d.conMod+d.bonusPv})</button>`
           : `<button class="btn btn-sm btn-gold" data-roll="${i}">${ic('die')} Roll ${d.hitDie}</button>
              <button class="btn btn-sm" data-avg="${i}" style="background:rgba(201,169,110,0.08);border:1px solid var(--gold-dark);color:var(--gold);">⊘ Avg (+${d.avgHp})</button>`}
         ${row.hp!=null?`<span class="lvlrow-hp-result">✔ +${row.hp} HP</span>
@@ -9564,11 +9572,11 @@ function renderLvlupTab() {
       const i = +btn.dataset.roll;
       const d = rowData[i];
       let hp;
-      if (i===0) { hp = Math.max(1, d.hitDieNum + d.conMod); }
-      else { const r = rollDiceExpr(d.hitDie); hp = Math.max(1, r.total + d.conMod);
+      if (i===0) { hp = Math.max(1, d.hitDieNum + d.conMod + d.bonusPv); }
+      else { const r = rollDiceExpr(d.hitDie); hp = Math.max(1, r.total + d.conMod + d.bonusPv);
              /* Le de affiche est celui qui compte : showDiceRoll tirait un d20 a part. */
              showDamageRoll(`Lv ${i+1} HP (${d.hitDie}+CON)`,
-               { total: hp, detail: `${r.total} ${d.conMod >= 0 ? '+' : '−'} ${Math.abs(d.conMod)} = ${hp}` }); }
+               { total: hp, detail: `${r.total} ${d.conMod >= 0 ? '+' : '−'} ${Math.abs(d.conMod)}${d.bonusPv ? ' + ' + d.bonusPv : ''} = ${hp}` }); }
       rows[i].hp = hp; triggerSave();
       setTimeout(() => renderLvlupTab(), i===0?0:380);
     })
@@ -9620,7 +9628,7 @@ function renderLvlupTab() {
     sel.addEventListener('change', () => {
       paint(sel.value);
       if (!sel.value) return;
-      const f = GENERAL_FEATS[sel.value];
+      const f = ficheDon(sel.value) || {};
       // Note pré-remplie — le joueur reste libre de la réécrire
       const note = sel.value === 'Ability Score Improvement'
         ? 'ASI : '
@@ -9643,8 +9651,8 @@ function renderLvlupTab() {
   document.getElementById('lvlp-roll-all')?.addEventListener('click', () => {
     rows.forEach((row, i) => {
       const d = rowData[i];
-      row.hp = i===0 ? Math.max(1, d.hitDieNum+d.conMod)
-                     : Math.max(1, rollDiceExpr(d.hitDie).total + d.conMod);
+      row.hp = i===0 ? Math.max(1, d.hitDieNum + d.conMod + d.bonusPv)
+                     : Math.max(1, rollDiceExpr(d.hitDie).total + d.conMod + d.bonusPv);
     });
     triggerSave(); renderLvlupTab();
   });
@@ -10440,6 +10448,14 @@ function applyLevelUp(c, plan, choices) {
       log.push(`+${pv} PV max (Draconic Resilience)`);
       if (poserCADraconique(c)) log.push('Unarmored AC : 10 + DEX + CHA (Draconic Resilience)');
     }
+  }
+
+  // ── Caracteristique d'incantation : posee quand la classe ou la sous-classe
+  //    devient lanceuse et que la fiche n'en a pas (DD et attaque de sort « — »).
+  if (!c.caractSort) {
+    const tl = typeof tiersLanceur === 'function' ? tiersLanceur(plan.className, c.classes[idx]?.sousClasse) : null;
+    const car = tl ? tl.caract : (typeof DND_CLASSES !== 'undefined' && DND_CLASSES[plan.className]?.sort) || '';
+    if (car) { c.caractSort = car; log.push(`Spellcasting ability : ${abrevAbil(car.toLowerCase() === 'sag' ? 'sag' : car.toLowerCase())}`); }
   }
 
   // ── Emplacements de sorts : recalcules, la sous-classe comprise ──
@@ -15157,6 +15173,7 @@ ${car} characters of notes.
       box.querySelector('#wiz-sp-skill')?.addEventListener('change', e => { wizEspece.skill = e.target.value; });
       box.querySelector('#wiz-sp-feat')?.addEventListener('change', e => {
         wizEspece.feat = e.target.value;
+        renderWizFeatChoices();
         document.getElementById('wiz-sp-feat-desc').textContent = (ORIGIN_FEATS || {})[wizEspece.feat] || '';
       });
     }
@@ -15263,6 +15280,90 @@ ${car} characters of notes.
     }
     selSub1.addEventListener('change', previewSub1);
 
+    /* ── Sorts du niveau 1 : les memes menus que la montee de niveau. Avant,
+       un personnage cree au niveau 5 ne choisissait jamais ceux du niveau 1. ── */
+    let wizSorts = { mineurs: [], sorts: [] };
+    let wizListeSorts = null;
+    function renderWizSpells() {
+      const box = document.getElementById('wiz-class-spells');
+      if (!box) return;
+      const cls = selClass.value;
+      const nMin = cls ? cantripsAt(cls, 1) : 0;
+      const nSorts = cls ? quotaNouveauxSorts(cls, 0, 1) : 0;
+      if (!nMin && !nSorts) { box.innerHTML = ''; return; }
+      if (!wizListeSorts) {
+        box.innerHTML = '<div class="wiz-fc-note">Loading the spell list…</div>';
+        chargerSorts2024().then(l => { wizListeSorts = l; renderWizSpells(); }).catch(() => { box.innerHTML = ''; });
+        return;
+      }
+      const vide = { spells: [] };
+      const bloc = (cle, n, mineurs, titre) => {
+        if (!n) return '';
+        const o = sortsProposables(vide, cls, '', 1, wizListeSorts, mineurs);
+        wizSorts[cle] = (wizSorts[cle] || []).filter(x => o.options.includes(x)).slice(0, n);
+        return `<div class="wiz-fc"><div class="field-label">${titre} — choose ${n}</div>`
+          + `<div class="cf-fc-selects">${menusChoixHtml(titre, { pick: n, options: o.options, desc: o.desc, libelle: o.libelle }, wizSorts[cle], `data-wsp="${cle}"`)}</div></div>`;
+      };
+      box.innerHTML = bloc('mineurs', nMin, true, 'Cantrips') + bloc('sorts', nSorts, false, cls === 'Wizard' ? 'Spellbook' : 'Spells');
+      box.querySelectorAll('[data-wsp]').forEach(sel => sel.addEventListener('change', () => {
+        wizSorts[sel.dataset.wsp] = choixApresMenu(wizSorts[sel.dataset.wsp], sel);
+        renderWizSpells();
+      }));
+    }
+
+    /* ── Dons d'origine a choix : Skilled (3 competences) et Magic Initiate
+       (liste, 2 sorts mineurs, 1 sort de niveau 1). Ils etaient poses sans
+       leurs choix. ── */
+    let wizDons = {};   // { 'bg': {...}, 'versatile': {...} }
+    function donsOrigineChoisis() {
+      const out = [];
+      const bf = BACKGROUND_DATA[selBg.value]?.feat;
+      if (bf) out.push({ cle: 'bg', don: bf, source: selBg.value });
+      if (selSpecies.value === 'Human' && wizEspece.feat) out.push({ cle: 'versatile', don: wizEspece.feat, source: 'Versatile' });
+      return out.filter(d => d.don === 'Skilled' || d.don === 'Magic Initiate');
+    }
+    function renderWizFeatChoices() {
+      const box = document.getElementById('wiz-feat-choices');
+      if (!box) return;
+      const dons = donsOrigineChoisis();
+      if (!dons.length) { box.innerHTML = ''; return; }
+      const besoinSorts = dons.some(d => d.don === 'Magic Initiate');
+      if (besoinSorts && !wizListeSorts) {
+        chargerSorts2024().then(l => { wizListeSorts = l; renderWizFeatChoices(); }).catch(() => {});
+      }
+      const nomSk = k => (SKILLS.find(x => x.key === k) || {}).label || k;
+      box.innerHTML = dons.map(d => {
+        const etat = wizDons[d.cle] = Object.assign({ don: d.don, comp: [], liste: 'Wizard', mineurs: [], sort: [] }, wizDons[d.cle]?.don === d.don ? wizDons[d.cle] : {});
+        const titre = `${d.don} (${esc(d.source)})`;
+        if (d.don === 'Skilled') {
+          const opt = { pick: 3, options: SKILLS.map(x => x.key), desc: {}, libelle: Object.fromEntries(SKILLS.map(x => [x.key, x.label])) };
+          return `<div class="wiz-fc"><div class="field-label">${titre} — 3 skills</div><div class="cf-fc-selects">${menusChoixHtml(titre, opt, etat.comp, `data-wdon="${d.cle}" data-wdk="comp"`)}</div></div>`;
+        }
+        /* Magic Initiate : liste, puis 2 sorts mineurs et 1 sort de niveau 1. */
+        const listeSel = `<select class="cf-fc-select" data-wdliste="${d.cle}">${['Cleric', 'Druid', 'Wizard'].map(l => `<option${etat.liste === l ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+        if (!wizListeSorts) return `<div class="wiz-fc"><div class="field-label">${titre}</div>${listeSel}<div class="wiz-fc-note">Loading the spell list…</div></div>`;
+        const mins = sortsProposables({ spells: [] }, etat.liste, '', 1, wizListeSorts, true);
+        const uns = sortsProposables({ spells: [] }, etat.liste, '', 1, wizListeSorts, false);
+        const niv1 = { options: uns.options.filter(n => (wizListeSorts.find(x => x.name === n) || {}).level === 1), desc: uns.desc, libelle: uns.libelle };
+        etat.mineurs = etat.mineurs.filter(x => mins.options.includes(x)).slice(0, 2);
+        etat.sort = etat.sort.filter(x => niv1.options.includes(x)).slice(0, 1);
+        return `<div class="wiz-fc"><div class="field-label">${titre} — spell list</div>${listeSel}`
+          + `<div class="cf-fc-selects">${menusChoixHtml(titre + ' cantrips', { pick: 2, ...mins }, etat.mineurs, `data-wdon="${d.cle}" data-wdk="mineurs"`)}`
+          + `${menusChoixHtml(titre + ' level 1 spell', { pick: 1, ...niv1 }, etat.sort, `data-wdon="${d.cle}" data-wdk="sort"`)}</div></div>`;
+      }).join('');
+      box.querySelectorAll('[data-wdon]').forEach(sel => sel.addEventListener('change', () => {
+        const e = wizDons[sel.dataset.wdon];
+        e[sel.dataset.wdk] = choixApresMenu(e[sel.dataset.wdk], sel);
+        renderWizFeatChoices();
+      }));
+      box.querySelectorAll('[data-wdliste]').forEach(sel => sel.addEventListener('change', () => {
+        const e = wizDons[sel.dataset.wdliste];
+        e.liste = sel.value; e.mineurs = []; e.sort = [];
+        renderWizFeatChoices();
+      }));
+    }
+    selBg.addEventListener('change', () => renderWizFeatChoices());
+
     function previewClass() {
       refreshSub1();
       wizSkills = new Set();   // la classe change → on repart de zéro
@@ -15270,6 +15371,8 @@ ${car} characters of notes.
       renderWizSkills();
       wizFc = {};
       renderWizFeatureChoices();
+      wizSorts = { mineurs: [], sorts: [] };
+      renderWizSpells();
       const box = document.getElementById('wiz-class-preview');
       const d = CLASS_DATA[selClass.value];
       if (!d) { box.innerHTML = ''; return; }
@@ -15512,6 +15615,10 @@ ${car} characters of notes.
       wizExp = new Set();
       wizBgOk = true;
       wizEspece = {};
+      wizSorts = { mineurs: [], sorts: [] };
+      wizDons = {};
+      document.getElementById('wiz-class-spells').innerHTML = '';
+      document.getElementById('wiz-feat-choices').innerHTML = '';
       selLevel.value = '1';
       document.getElementById('wiz-level-note').textContent = '';
       document.getElementById('wiz-species-choices').innerHTML = '';
@@ -15624,7 +15731,7 @@ ${car} characters of notes.
         }
         if (bg.feat) {
           c.customFeatures = c.customFeatures || [];
-          if (!c.customFeatures.some(f => f.name === bg.feat)) {
+          if (bg.feat === 'Skilled' || !c.customFeatures.some(f => f.name === bg.feat)) {
             c.customFeatures.push({
               name: bg.feat,
               source: `Origin feat — ${selBg.value}`,
@@ -15637,6 +15744,22 @@ ${car} characters of notes.
             if (pv) { c.pvMax = (parseInt(c.pvMax) || 0) + pv; c.pvActuel = c.pvMax; }
           }
         }
+      }
+
+      /* Sorts du niveau 1 et choix des dons d'origine. */
+      {
+        const liste = wizListeSorts || [];
+        const trouve = n => liste.find(x => x.name === n);
+        c.spells = c.spells || [];
+        const deja = new Set(c.spells.map(sp => normNomSort(sp.name)));
+        const ajouter = (n, extra) => { const it = trouve(n); if (it && !deja.has(normNomSort(n))) { c.spells.push(ficheSort(it, extra)); deja.add(normNomSort(n)); } };
+        const livre = selClass.value && SPELL_PREP_STYLE[selClass.value]?.book;
+        wizSorts.mineurs.forEach(n => ajouter(n, { prepared: true }));
+        wizSorts.sorts.forEach(n => ajouter(n, { prepared: !livre }));
+        Object.values(wizDons).forEach(d => {
+          if (d.don === 'Skilled') d.comp.forEach(k => { if (!(parseInt(c[k]) >= 1)) c[k] = 1; });
+          if (d.don === 'Magic Initiate') [...d.mineurs, ...d.sort].forEach(n => ajouter(n, { prepared: true, always: (trouve(n)?.level || 0) > 0 }));
+        });
       }
 
       /* Expertise de niveau 1 (Roublard), choisie a l'etape 4 : apres les
@@ -15787,8 +15910,10 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
   function renderLvlSpells() {
     const bloc = $('lvlup-spells-block'), box = $('lvlup-spells');
     if (!plan?.ok) { bloc.style.display = 'none'; return; }
-    const nMin = plan.cantripsGained || 0;
-    const nSorts = quotaNouveauxSorts(plan.className, plan.fromLevel, plan.toLevel);
+    const subPlan = chosenSub || getClasses(C()).find(cl => cl.classe === plan.className)?.sousClasse || '';
+    const tl = tiersLanceur(plan.className, subPlan);
+    const nMin = tl ? Math.max(0, tl.mineurs(plan.toLevel) - tl.mineurs(plan.fromLevel)) : (plan.cantripsGained || 0);
+    const nSorts = quotaNouveauxSorts(plan.className, plan.fromLevel, plan.toLevel, subPlan);
     if (!nMin && !nSorts) { bloc.style.display = 'none'; box.innerHTML = ''; return; }
     bloc.style.display = '';
     if (!listeSorts) {
@@ -15942,7 +16067,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     $('lvlup-hp-roll').addEventListener('click', () => {
       const r = rollDiceExpr(plan.hitDie);
       showDamageRoll(`HP level ${plan.totalAfter} · ${plan.hitDie}`, r);
-      poserHp(r.total + plan.conMod + plan.speciesHp);
+      poserHp(Math.max(1, r.total + plan.conMod + plan.speciesHp + (plan.featHp || 0)));
     });
     /* Pendant la frappe le champ reste libre : un champ vide ou a zero ne
        change pas chosenHp, il attend la suite de la saisie. */
@@ -15979,7 +16104,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     if (plan.isAsi) {
       // Une caractéristique déjà à 20 ne peut plus monter : on le dit au lieu de perdre le gain
       const opt = (sel) => ABIL.map(([k, l]) => {
-        const v = parseInt(C()[k]) || 10;
+        const v = parseInt(scoreBase(C(), k)) || 10;   // le score naturel : c'est lui que l'ASI monte
         return `<option value="${k}"${sel === k ? ' selected' : ''}${v >= 20 ? ' disabled' : ''}>${l} ${v}${v >= 20 ? ' (max)' : v === 19 ? ' (+1 max)' : ''}</option>`;
       }).join('');
       $('lvlup-asi-a').innerHTML = '<option value="">— +2 here, or +1/+1 —</option>' + opt();
@@ -16031,7 +16156,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
 
   function syncAsiNote() {
     const a = $('lvlup-asi-a').value, b = $('lvlup-asi-b').value;
-    const val = k => parseInt(C()[k]) || 10;
+    const val = k => parseInt(scoreBase(C(), k)) || 10;
     $('lvlup-asi-note').innerHTML = !a ? 'Pick at least one ability.'
       : (b && b !== a) ? `<strong>+1</strong> ${abrevAbil(a)} and <strong>+1</strong> ${abrevAbil(b)}`
       : (b && b === a) ? ic('warn') + ' Same one twice — it will just be a +2.'
@@ -16066,7 +16191,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
          caracteristique a 20 alors que le don epique peut la monter a 30. */
       const plafond = f.epic ? 30 : 20;
       $('lvlup-feat-abil').innerHTML = keys.map(k => {
-        const v = parseInt(C()[k]) || 10;
+        const v = parseInt(scoreBase(C(), k)) || 10;
         const bloque = v >= plafond;
         return `<option value="${k}"${bloque ? ' disabled' : ''}>${abrevAbil(k)} ${v}${bloque ? ' (max)' : ''}</option>`;
       }).join('');
@@ -16084,7 +16209,13 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
 
   /* Changer de classe repart de zero : la sous-classe retenue etait celle de
      l'autre classe. */
-  $('lvlup-class').addEventListener('change', () => { chosenHp = null; chosenSub = ''; sortPick = { mineurs: [], sorts: [] }; refresh(); });
+  $('lvlup-class').addEventListener('change', () => {
+    chosenHp = null; chosenSub = ''; sortPick = { mineurs: [], sorts: [] };
+    /* Les choix de capacites et l'Expertise etaient ceux de l'autre classe :
+       les maitrises du Guerrier s'ecrivaient sur le Barbare. */
+    fcPick = {}; expertisePick = new Set();
+    refresh();
+  });
   /* Fermer sans valider arrete une construction guidee (niveau de depart). */
   function fermerMontee() {
     overlay.classList.remove('open');
@@ -16148,7 +16279,10 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       const deja = new Set(cc.spells.map(sp => normNomSort(sp.name)));
       choisis.forEach(n => {
         const it = listeSorts.find(sp => sp.name === n);
-        if (it && !deja.has(normNomSort(n))) { cc.spells.push(ficheSort(it, { prepared: true })); deja.add(normNomSort(n)); }
+        /* Grimoire : ecrit dans le livre, prepare au choix du joueur (son
+           maximum ne monte que d'un par niveau, pas de deux). */
+        const livre = typeof SPELL_PREP_STYLE !== 'undefined' && SPELL_PREP_STYLE[plan.className]?.book && (it.level || 0) > 0;
+        if (it && !deja.has(normNomSort(n))) { cc.spells.push(ficheSort(it, { prepared: !livre })); deja.add(normNomSort(n)); }
       });
       res.log.push(`Spells: ${choisis.join(', ')}`);
     }
@@ -16973,6 +17107,7 @@ document.addEventListener('keydown', e => {
           </div>
           <div class="wiz-skills" id="wiz-class-skills"></div>
           <div class="wiz-skills" id="wiz-class-fc"></div>
+          <div class="wiz-skills" id="wiz-class-spells"></div>
           <div class="auth-field" id="wiz-sub1-wrap" style="display:none;">
             <label class="auth-label" for="wiz-sub1">Subclass with level 1 features (optional)</label>
             <select class="auth-input" id="wiz-sub1"></select>
@@ -17005,6 +17140,7 @@ document.addEventListener('keydown', e => {
           <div id="wiz-lang-classe" style="display:none;"></div>
           <div class="wiz-skills" id="wiz-expertise"></div>
           <div class="wiz-preview" id="wiz-bg-preview"></div>
+          <div class="wiz-skills" id="wiz-feat-choices"></div>
         </div>
 
         <!-- 5 · Abilities -->

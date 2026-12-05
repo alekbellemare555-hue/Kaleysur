@@ -94,7 +94,9 @@ function ok(cond, label) {
     extract(J, 'function niveauSortMax(classe, sousClasse, niveau)'),
     extract(J, 'function sortsAutomatiques(c, liste)'),
     extract(J, 'function ficheSort(item, extra)'),
-    extract(J, 'function quotaNouveauxSorts(classe, de, a)'),
+    extract(R, 'const TIERS_LANCEURS'),
+    extract(R, 'function tiersLanceur(classe, sousClasse)'),
+    extract(J, 'function quotaNouveauxSorts(classe, de, a, sousClasse)'),
     extract(J, 'function sortsProposables(c, classe, sousClasse, niveau, liste, mineurs)'),
     extract(J, 'function prerempliPlan(rows, classes)'),
     extract(J, 'function ajouterSortsAuto(c, liste)'),
@@ -2341,10 +2343,12 @@ function ok(cond, label) {
     ok(/doublons\.forEach\(k => wizSkills\.delete\(k\)\);/.test(J), 'createur : competence en double avec l historique rendue');
     ok(J.includes('id="wiz-level"') && /window\._monteeGuidee = \{ id, cible \};/.test(J), 'createur : niveau de depart superieur a 1');
     ok(/const pr = multiclassPrereqCheck\(c, n\);/.test(J), 'montee : prerequis de multiclassage dans la liste');
-    ok(/function renderLvlSpells\(\)/.test(J) && /cc\.spells\.push\(ficheSort\(it, \{ prepared: true \}\)\)/.test(J), 'montee : sorts choisis dans la modale');
+    ok(/function renderLvlSpells\(\)/.test(J) && /cc\.spells\.push\(ficheSort\(it, \{ prepared: !livre \}\)\)/.test(J), 'montee : sorts choisis dans la modale');
     ok(/\$\('lvlup-feat-desc'\)\.innerHTML = '';\s+\$\('lvlup-feat-abil'\)\.innerHTML = '';/.test(J), 'montee : description du don precedent effacee');
     ok(/c\[sel\.dataset\.skill\] = parseInt\(sel\.value\) \|\| 0;/.test(J), 'editeur MJ : l Expertise n est plus effacee');
-    ok(/const avgHp = \(i === 0 \? hitDieNum \+ conMod : Math\.floor\(hitDieNum\/2\)\+1\+conMod\) \+ pvEspece;/.test(J), 'plan : PV avec le bonus d espece');
+    ok(/const avgHp = \(i === 0 \? hitDieNum \+ conMod : Math\.floor\(hitDieNum\/2\)\+1\+conMod\) \+ bonusPv;/.test(J), 'plan : PV avec le bonus d espece');
+    ok(/const bonusPv   = pvEspece \+ pvBonusParNiveau\(c, cls,/.test(J), 'plan : Robuste et Resilience draconique comptees');
+    ok(/Math\.max\(1, rollDiceExpr\(d\.hitDie\)\.total \+ d\.conMod \+ d\.bonusPv\)/.test(J), 'plan : Roll All compte l espece et les dons');
     ['Langue 1', 'Suivant ›', '‹ Retour', 'Tableau standard', "Choisis d\\'a class", 'Outil : ', 'Bourse : ', '— Passer'].forEach(t =>
       ok(!J.includes(t), 'interface anglaise : plus de « ' + t + ' »'));
     ok(!R.includes('const ASI_LEVELS'), 'ASI_LEVELS : constante morte retiree');
@@ -2407,6 +2411,40 @@ function ok(cond, label) {
       /* Sans l'amulette : 60 au niveau 7 (CON 14), niveau 8 = 6 au de + 3 (CON 16), et +1 retroactif sur 7 niveaux = 76. */
       eq(m.pvMax, 76, 'amulette retiree : les PV de la CON naturelle 16, rien de perdu');
     }
+  }
+
+  /* ── Bilan de decembre : creation, montee, plan ── */
+  {
+    /* Tiers-lanceurs 2024 (tables du wiki 2024). */
+    const ek = tiersLanceur('Fighter', 'Eldritch Knight');
+    ok(!!ek && ek.liste === 'Wizard' && ek.caract === 'INT', 'Chevalier occulte : liste du Magicien, INT');
+    eq([3, 4, 7, 10, 13, 20].map(n => ek.prepares[n - 1]), [3, 4, 5, 7, 9, 13], 'Chevalier occulte : sorts prepares (table 2024)');
+    eq([ek.mineurs(3), ek.mineurs(10)], [2, 3], 'Chevalier occulte : 2 sorts mineurs, 3 au niveau 10');
+    eq([tiersLanceur('Rogue', 'Arcane Trickster').mineurs(3), tiersLanceur('Rogue', 'Arcane Trickster').mineurs(10)], [3, 4], 'Filou arcanique : 3 sorts mineurs (Mage Hand compris), 4 au 10');
+    eq(quotaNouveauxSorts('Fighter', 2, 3, 'Eldritch Knight'), 3, 'Chevalier occulte 3 : 3 sorts a choisir');
+    eq(quotaNouveauxSorts('Fighter', 6, 7, 'Eldritch Knight'), 1, 'Chevalier occulte 7 : 1 de plus');
+    eq(quotaNouveauxSorts('Fighter', 6, 7, 'Champion'), 0, 'Champion : aucun');
+    {
+      const L = JSON.parse(staged('spells-2024.json').replace(/^﻿/, ''));
+      const o = sortsProposables({ spells: [] }, 'Fighter', 'Eldritch Knight', 3, L, false);
+      ok(o.options.length > 5 && o.options.every(n => { const sp = L.find(x => x.name === n); return sp.classes.includes('Wizard') && sp.level === 1; }), 'Chevalier occulte 3 : sorts de Magicien de niveau 1');
+    }
+    {
+      /* Caracteristique d'incantation posee a la montee. */
+      const c = hero({ classes:[{ classe:'Fighter', sousClasse:'', niveau:2, customSousClasse:'' }], caractSort:'' });
+      applyLevelUp(c, planLevelUp(c, 'Fighter', { subclass:'Eldritch Knight' }), { hp:6, subclass:'Eldritch Knight' });
+      eq(c.caractSort, 'INT', 'Chevalier occulte : INT posee a la montee');
+      const m = hero({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:3, customSousClasse:'' }], caractSort:'' });
+      applyLevelUp(m, planLevelUp(m, 'Cleric'), { hp:5 });
+      eq(m.caractSort, 'SAG', 'Guerrier → Clerc : SAG posee au multiclassage');
+    }
+    ok(/fcPick = \{\}; expertisePick = new Set\(\);\s+refresh\(\);/.test(J), 'montee : changer de classe vide les choix de l autre classe');
+    ok(/poserHp\(Math\.max\(1, r\.total \+ plan\.conMod \+ plan\.speciesHp \+ \(plan\.featHp \|\| 0\)\)\)/.test(J), 'montee : le jet de PV compte Robuste, minimum 1');
+    ok(/const v = parseInt\(scoreBase\(C\(\), k\)\) \|\| 10;   \/\/ le score naturel/.test(J), 'ASI : juge le score naturel, pas celui d un objet');
+    ok(/const f = ficheDon\(sel\.value\) \|\| \{\};/.test(J), 'plan : un don d origine ne leve plus d erreur');
+    ok(/function renderWizSpells\(\)/.test(J) && /wizSorts\.sorts\.forEach\(n => ajouter\(n, \{ prepared: !livre \}\)\);/.test(J), 'createur : sorts du niveau 1 choisis');
+    ok(/if \(d\.don === 'Skilled'\) d\.comp\.forEach/.test(J) && /if \(d\.don === 'Magic Initiate'\)/.test(J), 'createur : choix de Skilled et Magic Initiate appliques');
+    ok(/if \(bg\.feat === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
   }
 
   /* ── Weapon Mastery : un choix, selon la classe et le niveau ── */
