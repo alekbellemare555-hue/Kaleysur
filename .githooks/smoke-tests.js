@@ -5140,6 +5140,46 @@ function ok(cond, label) {
   }
 }
 
+/* ══════════ Objets magiques 2024 hors SRD (items-hors-srd-2024.json) ══════════ */
+{
+  const objets = JSON.parse(staged('items-hors-srd-2024.json'));
+  eq(objets.length, 196, 'objets hors SRD : 196');
+  const CATS = ['Armor', 'Weapon', 'Wondrous Item', 'Rod', 'Potion', 'Ring', 'Staff', 'Wand', 'Scroll'];
+  const RAR = /^(Common|Uncommon|Rare|Very Rare|Legendary|Artifact)( – (Uncommon|Rare|Very Rare|Legendary))?$/;
+  const autres = new Set(['items-arcana-unleashed.json', 'items-eberron.json', 'items-faerun-heroes.json', 'items-faerun-adventures.json']
+    .flatMap(f => JSON.parse(staged(f).replace(/^﻿/, '')).map(o => o.name.toLowerCase())));
+  const vus = new Set();
+  objets.forEach(o => {
+    ok(CATS.includes(o.category), o.name + ' : categorie d Open5e — ' + o.category);
+    ok(RAR.test(o.rarity), o.name + ' : rarete lisible — ' + o.rarity);
+    ok(o.desc.startsWith(o.rarity + ' '), o.name + ' : en-tete commence par la rarete');
+    ok(o.desc.split('\n\n')[1] && o.desc.split('\n\n')[1].length > 20, o.name + ' : description');
+    ok(!!o.source && !/^Source:|^DND /.test(o.source), o.name + ' : livre d origine propre — ' + o.source);
+    eq(typeof o.requires_attunement, 'boolean', o.name + ' : attunement booleen');
+    ok(!/\d,\d{3}/.test(o.cost), o.name + ' : cout sans separateur de milliers (le compendium lit parseFloat)');
+    ok(!vus.has(o.name), o.name + ' : en double');
+    ok(!autres.has(o.name.toLowerCase()), o.name + ' : deja dans un autre fichier local');
+    vus.add(o.name);
+  });
+  const nom = n => objets.find(o => o.name === n) || {};
+  eq([nom('Book of Vile Darkness').rarity, nom('Book of Vile Darkness').source], ['Artifact', "Dungeon Master's Guide (2024)"], 'Book of Vile Darkness');
+  /* Deja dans le SRD sous un nom generique : pas de doublon, mais trouvable
+     sous le nom usuel. */
+  ['Deck of Many Things', "Heward's Handy Haversack", "Quaal's Feather Token", 'Orb of Dragonkind'].forEach(n =>
+    ok(!objets.some(o => o.name === n), n + ' : pas en double avec le SRD'));
+  const Cp = staged('js/compendium.js');
+  const nomUsuel = new Function(Cp.slice(Cp.indexOf('const NOMS_USUELS'), Cp.indexOf('const NOMS_FAMILLES')) + ' return nomUsuel;')();
+  eq(nomUsuel('Mysterious Deck'), 'Deck of Many Things', 'recherche : Mysterious Deck sous son nom usuel');
+  eq(nomUsuel('Feather Token (Anchor)'), "Quaal's Feather Token", 'recherche : variantes de Feather Token');
+  ok(/nomUsuel\(i\.name\)\.toLowerCase\(\)\.includes\(query\)/.test(Cp), 'recherche : le nom usuel est cherche');
+  eq(nom('Moonblade').requires_attunement, true, 'Moonblade : harmonisation');
+  eq(nom('Frostmourne').category, 'Weapon', 'Frostmourne : arme');
+  eq(nom('Potion of Mana').rarity, 'Common – Rare', 'Potion of Mana : trois puissances');
+  /* Branchement. */
+  ok(staged('js/compendium.js').includes("'items-hors-srd-2024.json'"), 'compendium : objets hors SRD charges');
+  ok(staged('service-worker.js').includes("'items-hors-srd-2024.json'"), 'service worker : objets hors SRD pre-caches');
+}
+
 /* ══════════ Plaques 3D du calendrier (tools/calendrier-3d.js) ══════════ */
 {
   /* Le générateur se charge depuis la version stagée, comme tout le reste : le
