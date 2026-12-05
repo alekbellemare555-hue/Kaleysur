@@ -94,6 +94,9 @@ function ok(cond, label) {
     extract(J, 'function niveauSortMax(classe, sousClasse, niveau)'),
     extract(J, 'function sortsAutomatiques(c, liste)'),
     extract(J, 'function ficheSort(item, extra)'),
+    extract(J, 'function quotaNouveauxSorts(classe, de, a)'),
+    extract(J, 'function sortsProposables(c, classe, sousClasse, niveau, liste, mineurs)'),
+    extract(J, 'function prerempliPlan(rows, classes)'),
     extract(J, 'function ajouterSortsAuto(c, liste)'),
     extract(R, 'const STARTING_ARMOR'),
     extract(R, 'const STARTING_WEAPONS'),
@@ -103,7 +106,6 @@ function ok(cond, label) {
     extract(R, 'const SUBCLASS_DATA'),
     extract(R, 'const SPECIES_DATA'),
     extract(R, 'const DND_CLASSES'),
-    extract(R, 'const ASI_LEVELS'),
     extract(R, 'const GENERAL_FEATS'),
     extract(R, 'const CLASS_RESOURCES'),
     extract(R, 'const MULTICLASS_PREREQ'),
@@ -152,6 +154,8 @@ function ok(cond, label) {
     extract(J, 'function pvBonusParNiveau(c, classeMontee, sousClasse)'),
     extract(J, 'function pvBonusAcquisition(nom, niveauPerso, niveauClasse)'),
     extract(J, 'function planLevelUp(c, className, opts)'),
+    extract(J, 'function abrevAbil(k)'),
+    extract(J, 'function abilTexte(t)'),
     extract(J, 'function applyLevelUp(c, plan, choices)'),
     extract(J, 'function applyStartingGear(c, className, items)'),
     extract(J, 'function startingMaxHp(c, hitDie, speciesEffects)'),
@@ -2260,8 +2264,81 @@ function ok(cond, label) {
 
     /* Branchements. */
     ok(/const sortsAjoutes = await completerSortsAuto\(C\(\), \{ silencieux: true \}\);/.test(J), 'montee de niveau : sorts ajoutes');
-    ok(/completerSortsAuto\(c, \{ silencieux: true \}\)\.then\(aj =>\s+finishCreate\(id/.test(J), 'creation : sorts ajoutes');
+    ok(/completerSortsAuto\(c, \{ silencieux: true \}\)\.then\(aj => \{?\s+finishCreate\(id/.test(J), 'creation : sorts ajoutes');
     ok(J.includes('id="btn-sorts-auto"'), 'fiche : bouton des sorts de classe et d espece');
+  }
+
+  /* ── Chantier : gênes et capacites qui manquaient ── */
+  {
+    /* Abreviations anglaises partout (les donnees disent FOR et SAG). */
+    eq(abilTexte('FOR or DEX'), 'STR or DEX', 'abreviations : FOR devient STR');
+    eq(abilTexte('CON or SAG'), 'CON or WIS', 'abreviations : SAG devient WIS');
+    eq([abrevAbil('for'), abrevAbil('sag'), abrevAbil('dex')], ['STR', 'WIS', 'DEX'], 'abreviations des cles');
+
+    /* Multiclassage : une classe pas encore prise n'a aucun sort mineur. */
+    eq(cantripsAt('Wizard', 0), 0, 'sorts mineurs : niveau 0 = aucun');
+    eq(cantripsAt('Wizard', 1), 3, 'sorts mineurs : Magicien 1 = 3');
+
+    /* +2 sur un 19 : le journal dit le plafond. */
+    {
+      const c = hero({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:3, customSousClasse:'' }], for:19 });
+      const r = applyLevelUp(c, planLevelUp(c, 'Fighter'), { hp:6, asiMode:'abil', asiA:'for' });
+      eq(c.for, 20, '+2 sur 19 : 20');
+      ok(r.log.some(l => /^STR 19 → 20 \(capped at 20\)$/.test(l)), '+2 sur 19 : le journal annonce le plafond');
+    }
+
+    /* Sorts a choisir pendant la montee. */
+    eq(quotaNouveauxSorts('Cleric', 2, 3), 0, 'Clerc : toute la liste, rien a choisir');
+    eq(quotaNouveauxSorts('Wizard', 2, 3), 2, 'Magicien : 2 sorts de grimoire par niveau');
+    eq(quotaNouveauxSorts('Wizard', 0, 1), 6, 'Magicien en multiclasse : 6 sorts au niveau 1');
+    eq(quotaNouveauxSorts('Sorcerer', 1, 2), 2, 'Ensorceleur 1 → 2 : 2 sorts de plus');
+    eq(quotaNouveauxSorts('Paladin', 0, 1), 2, 'Paladin en multiclasse : 2 sorts');
+    eq(quotaNouveauxSorts('Fighter', 3, 4), 0, 'Guerrier : aucun');
+    {
+      const L = JSON.parse(staged('spells-2024.json').replace(/^﻿/, ''));
+      const c = hero({ classes:[{ classe:'Sorcerer', sousClasse:'', niveau:3, customSousClasse:'' }], spells:[{ level:'1', name:'Shield' }] });
+      const o = sortsProposables(c, 'Sorcerer', '', 3, L, false);
+      ok(o.options.length > 10, 'sorts proposes : liste de l Ensorceleur');
+      ok(o.options.every(n => { const sp = L.find(x => x.name === n); return sp.level >= 1 && sp.level <= 2 && sp.classes.includes('Sorcerer'); }), 'sorts proposes : niveaux 1-2 seulement au niveau 3');
+      ok(!o.options.includes('Shield'), 'sorts proposes : pas ceux deja sur la fiche');
+      ok(/^Lv 1 · /.test(o.libelle[o.options[0]]), 'sorts proposes : niveau dans le libelle');
+      const m = sortsProposables(c, 'Sorcerer', '', 3, L, true);
+      ok(m.options.length && m.options.every(n => L.find(x => x.name === n).level === 0), 'sorts mineurs proposes');
+    }
+
+    /* Plan de niveaux : les niveaux deja joues sont remplis, la ligne ecrite
+       par la montee reste. */
+    {
+      const rows = Array.from({ length: 20 }, () => ({ cls:'' }));
+      rows[4].cls = 'Wizard';
+      prerempliPlan(rows, [{ classe:'Fighter', niveau:3 }, { classe:'Wizard', niveau:2 }]);
+      eq(rows.slice(0, 6).map(r => r.cls), ['Fighter', 'Fighter', 'Fighter', 'Wizard', 'Wizard', ''], 'plan : multiclasse prerempli, au-dela vide');
+    }
+
+    /* Branchements (fiche, createur, montee, editeur MJ). */
+    ok(/document\.getElementById\('btn-undo'\)\?\.addEventListener\('click', popUndo\)/.test(J), 'annuler : le bouton est branche');
+    ok(/document\.addEventListener\('focusin', e => \{[\s\S]{0,300}pushUndo\(\);/.test(J), 'annuler : photo avant chaque saisie');
+    ok(/el\.id === 'lvlup-confirm'/.test(J), 'annuler : la montee de niveau est annulable');
+    ok(/if \(_undoStack\.length && _undoStack\[_undoStack\.length-1\]\.id !== s\.id\) _undoStack\.length = 0;/.test(J), 'annuler : pas de photo d un autre personnage');
+    ok(J.includes('role="dialog" aria-modal="true" aria-labelledby="new-char-title"'), 'createur : dialogue accessible');
+    ok(J.includes('role="dialog" aria-modal="true" aria-labelledby="lvlup-title"'), 'montee : dialogue accessible');
+    ok(/document\.body\.style\.overflow = ouvert \? 'hidden' : ''/.test(J), 'modales : la page ne defile plus derriere');
+    ok(/\.wiz-modal \{ width: 460px; max-height: 90vh;[^}]*overflow-y: auto; \}/.test(J), 'createur : hauteur max et defilement');
+    ok(/overlay\.addEventListener\('click', e => \{ if \(e\.target === overlay && appuiSurFond\) fermerAvecConfirmation\(\); \}\)/.test(J), 'createur : pas de fermeture sans confirmation');
+    ok(/if \(avant !== '' && opts\[\+avant\]\) selEquip\.value = avant;/.test(J), 'createur : equipement garde au retour');
+    ok(/abilBox\.querySelectorAll\('\.wiz-abil-total'\)\.forEach\(t => \{ t\.textContent = ''; \}\);/.test(J), 'createur : totaux effaces sans historique');
+    ok(/btnOk\.disabled = trous\.length > 0;/.test(J), 'createur : creation bloquee tant qu un choix manque');
+    ok(/if \(espece === 'Elf'\) return \{ skill:/.test(J) && /Versatile — Origin feat/.test(J), 'createur : Keen Senses, Skillful, Versatile demandes');
+    ok(/doublons\.forEach\(k => wizSkills\.delete\(k\)\);/.test(J), 'createur : competence en double avec l historique rendue');
+    ok(J.includes('id="wiz-level"') && /window\._monteeGuidee = \{ id, cible \};/.test(J), 'createur : niveau de depart superieur a 1');
+    ok(/const pr = multiclassPrereqCheck\(c, n\);/.test(J), 'montee : prerequis de multiclassage dans la liste');
+    ok(/function renderLvlSpells\(\)/.test(J) && /cc\.spells\.push\(ficheSort\(it, \{ prepared: true \}\)\)/.test(J), 'montee : sorts choisis dans la modale');
+    ok(/\$\('lvlup-feat-desc'\)\.innerHTML = '';\s+\$\('lvlup-feat-abil'\)\.innerHTML = '';/.test(J), 'montee : description du don precedent effacee');
+    ok(/c\[sel\.dataset\.skill\] = parseInt\(sel\.value\) \|\| 0;/.test(J), 'editeur MJ : l Expertise n est plus effacee');
+    ok(/const avgHp = \(i === 0 \? hitDieNum \+ conMod : Math\.floor\(hitDieNum\/2\)\+1\+conMod\) \+ pvEspece;/.test(J), 'plan : PV avec le bonus d espece');
+    ['Langue 1', 'Suivant ›', '‹ Retour', 'Tableau standard', "Choisis d\\'a class", 'Outil : ', 'Bourse : ', '— Passer'].forEach(t =>
+      ok(!J.includes(t), 'interface anglaise : plus de « ' + t + ' »'));
+    ok(!R.includes('const ASI_LEVELS'), 'ASI_LEVELS : constante morte retiree');
   }
 
   /* ── Weapon Mastery : un choix, selon la classe et le niveau ── */

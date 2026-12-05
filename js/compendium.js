@@ -69,7 +69,7 @@
       Object.entries(GENERAL_FEATS).forEach(([name, f]) => {
         const niv = f.epic ? 'Level 19+' : 'Level 4+';
         const prereq = /Level/.test(f.prereq || '') ? f.prereq : [niv, f.prereq].filter(Boolean).join(', ');
-        out.push({ name, cat: f.epic ? 'Epic Boon' : 'General', prereq, abil: f.asi ? (f.abil === 'choice' ? 'any' : f.abil || '') : '', desc: f.desc || '', source: livre(name) });
+        out.push({ name, cat: f.epic ? 'Epic Boon' : 'General', prereq, abil: f.asi ? (f.abil === 'choice' ? 'any' : String(f.abil || '').replace(/\bFOR\b/g, 'STR').replace(/\bSAG\b/g, 'WIS')) : '', desc: f.desc || '', source: livre(name) });
       });
     const st = typeof FEATURE_CHOICES !== 'undefined' && FEATURE_CHOICES['Fighting Style'];
     if (st) {

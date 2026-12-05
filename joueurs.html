@@ -2945,7 +2945,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
 }
 
 /* ── Assistant de création de personnage ── */
-.wiz-modal { width: 460px; }
+.wiz-modal { width: 460px; max-height: 90vh; max-height: 90dvh; overflow-y: auto; }
 .wiz-steps { display: flex; gap: 0.3rem; margin-bottom: 1rem; }
 .wiz-dot {
   flex: 1; height: 3px; border-radius: 2px; background: var(--j-border-col, #3a2810);
@@ -3223,7 +3223,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
         <button class="inspiration-btn" id="btn-inspiration" title="Heroic Inspiration — after a roll, reroll one die" aria-label="Heroic Inspiration — after a roll, reroll one die">✦</button>
         <button class="btn btn-sm btn-gold" id="btn-new-char" title="New character" onclick="openNewCharModal()" style="font-size:1rem;padding:0 0.55rem;line-height:1;">+</button>
         <button class="btn btn-sm" id="btn-layout-edit" title="Rearrange sections">⠿</button>
-        <button class="btn btn-sm" id="btn-undo" title="Cancel (Ctrl+Z)" disabled style="opacity:0.4;">↩</button>
+        <button class="btn btn-sm" id="btn-undo" title="Nothing to undo" aria-label="Undo the last change" disabled style="opacity:0.4;">↩</button>
         <button class="btn btn-sm" id="btn-field-lock" title="Lock fields (view mode)"><svg class="ic" aria-hidden="true"><use href="#i-pencil"></use></svg></button>
         <button class="btn btn-sm" id="dice-tray-btn" title="Dice Roller">⚄</button>
         <button class="btn btn-sm" id="btn-install-app" title="Installer l'application" style="display:none;"><svg class="ic" aria-hidden="true"><use href="#i-install"></use></svg></button>
@@ -5311,7 +5311,7 @@ function menusChoixHtml(nom, opt, pris, attrs) {
     const src = o => (typeof livreSource === 'function' && livreSource(o)) ? ' (' + livreSource(o) + ')' : '';
     html += `<div class="cf-fc-slot"><select class="cf-fc-select" ${attrs} data-fcidx="${i}" aria-label="${esc(nom)} ${i + 1}">`
       + `<option value="">— Choose —</option>`
-      + opt.options.filter(o => !ailleurs.has(o)).map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(o)}${esc(src(o))}</option>`).join('')
+      + opt.options.filter(o => !ailleurs.has(o)).map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc((opt.libelle && opt.libelle[o]) || o)}${esc(src(o))}</option>`).join('')
       + `</select>`
       + (v ? `<div class="cf-fc-desc"><strong>${esc(v)}</strong> — ${esc(opt.desc[v] || '')}</div>` : '')
       + `</div>`;
@@ -5754,6 +5754,12 @@ document.getElementById('species-custom')?.addEventListener('input', () => {
    BACKGROUND — bonus de caractéristiques, origin feat, compétences (PHB 2024)
    ════════════════════════════════════════════════════════════ */
 const ABIL_LABEL = { for:'STR', dex:'DEX', con:'CON', int:'INT', sag:'WIS', cha:'CHA' };
+/* Les donnees de regles ecrivent les caracteristiques a la francaise
+   (« FOR or DEX », « CON or SAG ») : a l'ecran, les abreviations anglaises. */
+function abilTexte(t) {
+  return String(t || '').replace(/\bFOR\b/g, 'STR').replace(/\bSAG\b/g, 'WIS');
+}
+function abrevAbil(k) { return ({ for:'STR', dex:'DEX', con:'CON', int:'INT', sag:'WIS', cha:'CHA' })[k] || String(k || '').toUpperCase(); }
 
 function renderBackground() {
   const c       = C();
@@ -6630,6 +6636,37 @@ function ficheSort(item, extra) {
 }
 /* Ajoute ce qui manque. Rend les noms ajoutes. Un sort deja note que les
    regles rendent toujours prepare passe en « toujours prepare ». */
+/* Nouveaux sorts a choisir en montant dans cette classe (regles 2024) :
+   - Clerc, Druide, Artificier : 0 — toute leur liste est ajoutee d'office ;
+   - Magicien : 2 sorts de plus dans le grimoire par niveau (6 au niveau 1) ;
+   - les autres : la hausse de leur nombre de sorts prepares. */
+function quotaNouveauxSorts(classe, de, a) {
+  if (CLASSES_LISTE_COMPLETE.includes(classe)) return 0;
+  if (classe === 'Wizard') return de < 1 ? 6 : 2 * Math.max(0, a - de);
+  const t = (typeof PREPARED_SPELLS !== 'undefined' && PREPARED_SPELLS[classe]) || null;
+  if (!t) return 0;
+  return Math.max(0, (t[a - 1] || 0) - (de > 0 ? (t[de - 1] || 0) : 0));
+}
+/* Sorts proposables : de la liste de la classe, d'un niveau qu'elle peut
+   lancer (sorts mineurs a part), absents de la fiche, pas du playtest, pas
+   reserves a une autre sous-classe. */
+function sortsProposables(c, classe, sousClasse, niveau, liste, mineurs) {
+  const max = niveauSortMax(classe, sousClasse, niveau);
+  const deja = new Set((c.spells || []).map(sp => normNomSort(sp.name)));
+  const ok = (liste || []).filter(sp => !sp.ua && (sp.classes || []).includes(classe)
+    && (mineurs ? sp.level === 0 : sp.level >= 1 && sp.level <= max)
+    && (!sp.sousClasse || sp.sousClasse === sousClasse)
+    && !deja.has(normNomSort(sp.name)))
+    .sort((x, y) => x.level - y.level || x.name.localeCompare(y.name));
+  const desc = {}, libelle = {};
+  ok.forEach(sp => {
+    desc[sp.name] = [mineurs ? 'Cantrip' : 'Level ' + sp.level, sp.school, sp.castingTime, sp.range].filter(Boolean).join(' · ')
+      + ' — ' + String(sp.desc || '').split('\n')[0].slice(0, 220);
+    libelle[sp.name] = (mineurs ? '' : 'Lv ' + sp.level + ' · ') + sp.name;
+  });
+  return { options: ok.map(sp => sp.name), desc, libelle };
+}
+
 function ajouterSortsAuto(c, liste) {
   c.spells = c.spells || [];
   const deja = new Map(c.spells.map(s => [normNomSort(s.name), s]));
@@ -9041,6 +9078,20 @@ function renderCustomFeatures() {
 /* ════════════════════════════════════════════════════════════
    LEVEL PLAN TAB — full 20-level planner with multiclass support
    ════════════════════════════════════════════════════════════ */
+/* Remplit les lignes vides des niveaux deja atteints avec les niveaux de
+   classe qui n'y figurent pas encore. Les lignes remplies (a la main ou par
+   la montee de niveau) ne bougent pas. */
+function prerempliPlan(rows, classes) {
+  const total = Math.min(20, (classes || []).reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0));
+  if (!total) return;
+  const reste = {};
+  (classes || []).forEach(cl => { if (cl.classe) reste[cl.classe] = (reste[cl.classe] || 0) + (parseInt(cl.niveau) || 0); });
+  for (let i = 0; i < total; i++) if (rows[i]?.cls && reste[rows[i].cls] > 0) reste[rows[i].cls]--;
+  const file = [];
+  (classes || []).forEach(cl => { for (let k = 0; k < (reste[cl.classe] || 0); k++) file.push(cl.classe); reste[cl.classe] = 0; });
+  for (let i = 0; i < total && file.length; i++) if (rows[i] && !rows[i].cls) rows[i].cls = file.shift();
+}
+
 function renderLvlupTab() {
   const c = C();
   if (!c) return;
@@ -9061,14 +9112,7 @@ function renderLvlupTab() {
   const charClasses = (c.classes || []).filter(cl => cl.classe && parseInt(cl.niveau) > 0);
   const defaultCls  = charClasses[0]?.classe || c.classe || 'Fighter';
 
-  // Auto-fill empty plan from existing class distribution (first time only)
-  if (rows.every(r => !r.cls) && charClasses.length > 0) {
-    let idx = 0;
-    charClasses.forEach(cl => {
-      const lvls = Math.min(parseInt(cl.niveau) || 0, 20 - idx);
-      for (let i = 0; i < lvls; i++, idx++) rows[idx].cls = cl.classe;
-    });
-  }
+  prerempliPlan(rows, charClasses);
 
   /* ── Per-row calculations ── */
   const KNOWN_SPL_CLS  = ['Bard','Ranger','Sorcerer','Warlock'];
@@ -9099,8 +9143,12 @@ function renderLvlupTab() {
     const hitDie    = dndInfo.de || '1d8';
     const hitDieNum = parseInt(hitDie.replace('1d','')) || 8;
     const conMod    = Math.floor(((parseInt(c.con)||10) - 10) / 2);
+    /* Bonus de PV de l'espece (Dwarven Toughness), compte par la montee de
+       niveau et le createur : le plan donnait un autre total. */
+    const sp        = (typeof SPECIES_DATA !== 'undefined' && SPECIES_DATA[c.species]) || null;
+    const pvEspece  = parseInt(Object.assign({}, sp?.effects, sp?.lineages?.[c.lineage]?.effects || {}).hpPerLevel) || 0;
     // Level 1: max HP; others: average (floor(die/2)+1+CON)
-    const avgHp = i === 0 ? hitDieNum + conMod : Math.floor(hitDieNum/2)+1+conMod;
+    const avgHp = (i === 0 ? hitDieNum + conMod : Math.floor(hitDieNum/2)+1+conMod) + pvEspece;
     const features = CLASS_DATA[cls]?.features?.[classLv] || [];
     const isAsi    = features.some(f => f.type==='asi'||f.type==='epic');
     const hasKnown = KNOWN_SPL_CLS.includes(cls);
@@ -9348,7 +9396,7 @@ function renderLvlupTab() {
       const f = ficheDon(fn);
       if (!f) { desc.innerHTML = ''; return; }
       const tags = [
-        f.asi ? `<span class="feat-tag">+1 ${f.abil}</span>` : '',
+        f.asi ? `<span class="feat-tag">+1 ${abilTexte(f.abil)}</span>` : '',
         f.prereq ? `<span class="feat-tag prereq">Prerequisite: ${esc(f.prereq)}</span>` : ''
       ].filter(Boolean).join('');
       desc.innerHTML = `${tags ? `<div class="feat-tags">${tags}</div>` : ''}<div>${f.desc}</div>`;
@@ -9361,7 +9409,7 @@ function renderLvlupTab() {
       // Note pré-remplie — le joueur reste libre de la réécrire
       const note = sel.value === 'Ability Score Improvement'
         ? 'ASI : '
-        : `Feat : ${sel.value}${f.asi ? ` (+1 ${f.abil})` : ''}`;
+        : `Feat : ${sel.value}${f.asi ? ` (+1 ${abilTexte(f.abil)})` : ''}`;
       if (ta) { ta.value = note; rows[i].asi = note; triggerSave(); }
     });
   });
@@ -9908,7 +9956,9 @@ function cantripsAt(className, level) {
   if (typeof CANTRIPS_KNOWN === 'undefined') return 0;
   const t = CANTRIPS_KNOWN[className];
   if (!t) return 0;
-  return t[Math.max(1, Math.min(20, parseInt(level) || 1)) - 1] || 0;
+  const n = parseInt(level) || 0;
+  if (n < 1) return 0;   // classe pas encore prise : rien, pas la valeur du niveau 1
+  return t[Math.min(20, n) - 1] || 0;
 }
 
 /* Combien de competences passent en Expertise a ce niveau de classe ?
@@ -10206,7 +10256,7 @@ function applyLevelUp(c, plan, choices) {
         const cle = SAVE[ch.featAbil];
         if (cle && !c[cle]) {
           c[cle] = true;
-          log.push(`Save proficiency : ${ch.featAbil.toUpperCase()}`);
+          log.push(`Save proficiency : ${abrevAbil(ch.featAbil)}`);
         }
       }
       // Les dons généraux 2024 donnent aussi +1 dans une caractéristique
@@ -10218,7 +10268,7 @@ function applyLevelUp(c, plan, choices) {
           c.scoresBase[ch.featAbil] = Math.min(plafond, c.scoresBase[ch.featAbil] + 1);
           appliquerScoresObjets(c);
         } else c[ch.featAbil] = Math.min(plafond, (parseInt(c[ch.featAbil]) || 10) + 1);
-        log.push(`+1 ${ch.featAbil.toUpperCase()} (${ch.feat})`);
+        log.push(`+1 ${abrevAbil(ch.featAbil)} (${ch.feat})`);
       }
     } else {
       // +2 sur une caractéristique, ou +1/+1 sur deux — plafond 20
@@ -10229,12 +10279,12 @@ function applyLevelUp(c, plan, choices) {
           const before = c.scoresBase[k];
           c.scoresBase[k] = Math.min(20, before + n);
           appliquerScoresObjets(c);
-          if (c.scoresBase?.[k] !== before) log.push(`${k.toUpperCase()} ${before} → ${c.scoresBase[k]} (natural)`);
+          if (c.scoresBase?.[k] !== before) log.push(`${abrevAbil(k)} ${before} → ${c.scoresBase[k]} (natural${before + n > 20 ? ', capped at 20' : ''})`);
           return;
         }
         const before = parseInt(c[k]) || 10;
         c[k] = Math.min(20, before + n);
-        if (c[k] !== before) log.push(`${k.toUpperCase()} ${before} → ${c[k]}`);
+        if (c[k] !== before) log.push(`${abrevAbil(k)} ${before} → ${c[k]}${before + n > 20 ? ' (capped at 20)' : ''}`);
       };
       if (ch.asiA && ch.asiB && ch.asiA !== ch.asiB) { bump(ch.asiA, 1); bump(ch.asiB, 1); }
       else bump(ch.asiA, 2);
@@ -10282,10 +10332,10 @@ function applyLevelUp(c, plan, choices) {
     row.cls = plan.className;
     row.hp  = gain;
     if (plan.isAsi) row.asi = ch.asiMode === 'feat'
-      ? `Feat : ${ch.feat || ''}` + (ch.featAbil ? ` (+1 ${ch.featAbil.toUpperCase()})` : '')
+      ? `Feat : ${ch.feat || ''}` + (ch.featAbil ? ` (+1 ${abrevAbil(ch.featAbil)})` : '')
       : (ch.asiA && ch.asiB && ch.asiA !== ch.asiB
-          ? `+1 ${ch.asiA.toUpperCase()} / +1 ${ch.asiB.toUpperCase()}`
-          : `+2 ${(ch.asiA || '').toUpperCase()}`);
+          ? `+1 ${abrevAbil(ch.asiA)} / +1 ${abrevAbil(ch.asiB)}`
+          : `+2 ${abrevAbil(ch.asiA)}`);
   }
 
   // ── CA : un +1 DEX a l'ASI, ou la Resilience draconique, la changent. Elle
@@ -10995,7 +11045,7 @@ function renderLootValue() {
   if (!total && !purse) { box.innerHTML = ''; return; }
   box.innerHTML =
       `<span class="inv-val-label">Value</span>`
-    + `<strong>${fmtGp(total + purse)} po</strong>`
+    + `<strong>${fmtGp(total + purse)} gp</strong>`
     + `<span class="inv-val-detail">${fmtGp(total)} in items &middot; ${fmtGp(purse)} in coin`
     + (sansPrix ? ` &middot; <span class="inv-val-missing">${sansPrix} without a price</span>` : '')
     + `</span>`;
@@ -11164,18 +11214,20 @@ const _UNDO_MAX  = 20;
 
 function _snapSlot() {
   const slot = activeSlot();
-  if (!slot) return null;
+  if (!slot || !playerData) return null;
   // Exclure les images (base64 lourdes) — restaurées séparément
   const c = Object.assign({}, slot.character);
   const savedBg  = c.bgImage;
   const savedAvt = c.avatarPng;
   delete c.bgImage; delete c.avatarPng;
-  return { snap: JSON.stringify({ character: c, inventory: slot.inventory }), bgImage: savedBg, avatarPng: savedAvt };
+  return { id: playerData.activeCharId, snap: JSON.stringify({ character: c, inventory: slot.inventory }), bgImage: savedBg, avatarPng: savedAvt };
 }
 
 function pushUndo() {
   const s = _snapSlot();
   if (!s) return;
+  /* Les photos d'un autre personnage ne s'appliquent pas a celui-ci. */
+  if (_undoStack.length && _undoStack[_undoStack.length-1].id !== s.id) _undoStack.length = 0;
   // Éviter les doublons consécutifs
   if (_undoStack.length && _undoStack[_undoStack.length-1].snap === s.snap) return;
   _undoStack.push(s);
@@ -11184,8 +11236,15 @@ function pushUndo() {
 }
 
 function popUndo() {
-  if (!_undoStack.length) return;
+  const actuel = _snapSlot();
+  if (!actuel) return;
+  /* On saute les photos identiques a la fiche actuelle (un champ ouvert puis
+     quitte sans rien changer) : annuler doit toujours defaire quelque chose. */
+  while (_undoStack.length && (_undoStack[_undoStack.length-1].id !== actuel.id
+         || _undoStack[_undoStack.length-1].snap === actuel.snap)) _undoStack.pop();
+  if (!_undoStack.length) { _updateUndoBtn(); showToast('Nothing to undo'); return; }
   const prev = _undoStack.pop();
+  _hpUndo = null;
   _updateUndoBtn();
   try {
     const data = JSON.parse(prev.snap);
@@ -11210,8 +11269,26 @@ function _updateUndoBtn() {
   const has = _undoStack.length > 0;
   btn.disabled = !has;
   btn.style.opacity = has ? '1' : '0.4';
-  btn.title = has ? `Cancel (${_undoStack.length} étape${_undoStack.length>1?'s':''}) — Ctrl+Z` : 'Nothing to undo';
+  btn.title = has ? 'Undo the last change — Ctrl+Z' : 'Nothing to undo';
 }
+
+/* Photo avant chaque modification possible de la fiche : focus d'un champ,
+   clic sur un controle de la fiche, validation de la montee de niveau, ajout
+   depuis le compendium. Les photos identiques ne s'empilent pas. */
+document.getElementById('btn-undo')?.addEventListener('click', popUndo);
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  if (!playerData || !el.closest || !el.matches('input, textarea, select')) return;
+  if (!el.closest('#screen-dashboard') || el.closest('.new-char-modal-overlay, #compendium-overlay')) return;
+  pushUndo();
+}, true);
+document.addEventListener('click', e => {
+  if (!playerData || !e.target.closest) return;
+  const el = e.target.closest('button, input, select, [data-del-feat], [data-del-spell], [data-del-item], [data-del-res]');
+  if (!el || el.id === 'btn-undo') return;
+  const surFiche = el.closest('#screen-dashboard') && !el.closest('.new-char-modal-overlay, #compendium-overlay');
+  if (surFiche || el.id === 'lvlup-confirm' || el.classList.contains('btn-comp-add')) pushUndo();
+}, true);
 
 /* ── Avatar picker (per-character) ── */
 function getCharAvatarDisplay(c) {
@@ -11677,7 +11754,9 @@ function renderAdminModalTab() {
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0.4rem;">
           ${SKILLS_LIST.map(sk => `
             <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.82rem;color:#bbb;cursor:pointer;padding:0.25rem 0.35rem;border-radius:5px;background:rgba(255,255,255,0.02);">
-              <input type="checkbox" class="ae-skill" data-skill="${sk.key}" ${c[sk.key]?'checked':''} style="accent-color:var(--gold-dark);">
+              <select class="ae-skill" data-skill="${sk.key}" aria-label="${sk.label}" style="background:var(--j-input,#0d0d14);color:#ddd;border:1px solid #333;border-radius:4px;font-size:0.75rem;">
+                ${[[0,'—'],[1,'Prof.'],[2,'Expertise']].map(([v, l]) => `<option value="${v}"${(parseInt(+c[sk.key]) || 0) === v ? ' selected' : ''}>${l}</option>`).join('')}
+              </select>
               <span style="flex:1;">${sk.label}</span>
               <span style="font-size:0.7rem;color:var(--text-label);">${sk.stat}</span>
             </label>
@@ -11876,8 +11955,8 @@ async function adminSaveEdit() {
       c['save' + s.charAt(0).toUpperCase() + s.slice(1)] = cb.checked;
     });
     // Compétences
-    document.querySelectorAll('.ae-skill').forEach(cb => {
-      c[cb.dataset.skill] = cb.checked;
+    document.querySelectorAll('.ae-skill').forEach(sel => {
+      c[sel.dataset.skill] = parseInt(sel.value) || 0;   // 0, 1 maitrise, 2 Expertise
     });
 
   } else if (adminActiveTab === 'sorts') {
@@ -14679,7 +14758,11 @@ ${car} characters of notes.
     function renderBgBonus() {
       const box = document.getElementById('wiz-bg-bonus');
       const d = BACKGROUND_DATA[selBg.value];
-      if (!d) { box.innerHTML = ''; return; }
+      if (!d) {
+        box.innerHTML = '';
+        abilBox.querySelectorAll('.wiz-abil-total').forEach(t => { t.textContent = ''; });
+        return;
+      }
       const opts = sel => d.abilities.map(a =>
         `<option value="${a}"${sel === a ? ' selected' : ''}>${ABIL_LABEL[a]}</option>`).join('');
       const curMode = box.querySelector('[data-bgb="mode"]')?.value || '21';
@@ -14733,7 +14816,7 @@ ${car} characters of notes.
     };
     document.getElementById('wiz-suggest-abils')?.addEventListener('click', () => {
       const order = SUGGESTED[selClass.value];
-      if (!order) { showToast('Choisis d\'a class first (step 3)'); return; }
+      if (!order) { showToast('Choose a class first (step 3)'); return; }
       order.forEach((k, i) => {
         const sel = abilBox.querySelector(`[data-abil="${k}"]`);
         if (sel) sel.value = String(STD_ARRAY[i]);
@@ -14767,8 +14850,41 @@ ${car} characters of notes.
       box.innerHTML = `<div>Size <strong>${data.size}</strong> · Speed <strong>${fx.speed || data.speed} ft</strong></div>`
         + traits.map(t => `<div class="wiz-trait"><span class="wiz-trait-name">${t.name}</span> — ${t.desc}</div>`).join('');
     }
-    selSpecies.addEventListener('change', () => { buildLineageOptions(); previewSpecies(); });
+    selSpecies.addEventListener('change', () => { wizEspece = {}; buildLineageOptions(); previewSpecies(); renderWizSpeciesChoices(); });
     selLineage.addEventListener('change', previewSpecies);
+
+    /* Traits d'espece qui demandent un choix au niveau 1. Ils n'etaient jamais
+       proposes : l'Elfe perdait sa competence de Keen Senses, l'Humain sa
+       competence de Skillful et son don de Versatile. */
+    let wizEspece = {};   // { skill, feat }
+    function choixEspece(espece) {
+      if (espece === 'Elf') return { skill: { label: 'Keen Senses — proficiency', options: ['perspicacite', 'perception', 'survie'] } };
+      if (espece === 'Human') return {
+        skill: { label: 'Skillful — proficiency in one skill', options: SKILLS.map(sk => sk.key) },
+        feat: { label: 'Versatile — Origin feat', options: Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {}), defaut: 'Skilled' },
+      };
+      return null;
+    }
+    function renderWizSpeciesChoices() {
+      const box = document.getElementById('wiz-species-choices');
+      if (!box) return;
+      const ch = choixEspece(selSpecies.value);
+      if (!ch) { box.innerHTML = ''; wizEspece = {}; return; }
+      if (ch.feat && !wizEspece.feat) wizEspece.feat = ch.feat.defaut;
+      const nomSk = k => (SKILLS.find(x => x.key === k) || {}).label || k;
+      box.innerHTML = (ch.skill ? `<div class="auth-field"><label class="auth-label" for="wiz-sp-skill">${ch.skill.label}</label>
+          <select class="auth-input" id="wiz-sp-skill"><option value="">— Choose —</option>${ch.skill.options.map(k =>
+            `<option value="${k}"${wizEspece.skill === k ? ' selected' : ''}>${esc(nomSk(k))}</option>`).join('')}</select></div>` : '')
+        + (ch.feat ? `<div class="auth-field"><label class="auth-label" for="wiz-sp-feat">${ch.feat.label}</label>
+          <select class="auth-input" id="wiz-sp-feat">${ch.feat.options.map(f =>
+            `<option${wizEspece.feat === f ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select>
+          <div class="wiz-fc-note" id="wiz-sp-feat-desc">${esc((ORIGIN_FEATS || {})[wizEspece.feat] || '')}</div></div>` : '');
+      box.querySelector('#wiz-sp-skill')?.addEventListener('change', e => { wizEspece.skill = e.target.value; });
+      box.querySelector('#wiz-sp-feat')?.addEventListener('change', e => {
+        wizEspece.feat = e.target.value;
+        document.getElementById('wiz-sp-feat-desc').textContent = (ORIGIN_FEATS || {})[wizEspece.feat] || '';
+      });
+    }
 
     /* ── Compétences de classe : chips à quota, comme dans la fiche ── */
     let wizSkills = new Set();
@@ -14778,6 +14894,9 @@ ${car} characters of notes.
       const box = document.getElementById('wiz-class-skills');
       const d = CLASS_DATA[selClass.value];
       if (!d?.skillList) { box.innerHTML = ''; return; }
+      /* Une competence que l'historique donne deja serait un choix perdu. */
+      const parHistorique = new Set(BACKGROUND_DATA[selBg.value]?.skillKeys || []);
+      parHistorique.forEach(k => wizSkills.delete(k));
       const full = wizSkills.size >= d.skillChoices;
       box.innerHTML = `<div class="wiz-skills-head">
           <span class="field-label">Skills — choose ${d.skillChoices}</span>
@@ -14786,6 +14905,7 @@ ${car} characters of notes.
         <div class="cf-skill-chips">${d.skillList.map(k => {
           const sk = SKILLS.find(s => s.key === k);
           const on = wizSkills.has(k);
+          if (parHistorique.has(k)) return `<button type="button" class="cf-skill-chip muted" disabled title="Already granted by your background">${sk ? sk.label : k} ✓</button>`;
           return `<button type="button" class="cf-skill-chip${on ? ' on' : ''}${!on && full ? ' muted' : ''}" data-wiz-skill="${k}">${sk ? sk.label : k}</button>`;
         }).join('')}</div>`;
       box.querySelectorAll('[data-wiz-skill]').forEach(chip => {
@@ -14898,8 +15018,10 @@ ${car} characters of notes.
         box.innerHTML = 'Pick a class at step 3 to see its starting equipment.';
         return;
       }
-      selEquip.innerHTML = '<option value="">— Passer (inventaire vide) —</option>'
+      const avant = selEquip.value;
+      selEquip.innerHTML = '<option value="">— Skip (empty inventory) —</option>'
         + opts.map((o, i) => `<option value="${i}">${o.label}</option>`).join('');
+      if (avant !== '' && opts[+avant]) selEquip.value = avant;   // garde le choix au retour sur l'etape
       previewEquip();
     }
     function previewEquip() {
@@ -14910,7 +15032,7 @@ ${car} characters of notes.
       box.innerHTML = (o.items.length
           ? o.items.map(it => `<div>• ${it.qty} × ${it.name}</div>`).join('')
           : '<div>No items</div>')
-        + `<div style="margin-top:0.35rem;">Bourse : <strong>${o.gold} po</strong></div>`;
+        + `<div style="margin-top:0.35rem;">Purse: <strong>${o.gold} gp</strong></div>`;
     }
     selEquip.addEventListener('change', previewEquip);
 
@@ -14927,7 +15049,7 @@ ${car} characters of notes.
       if (!e) { wrap.style.display = 'none'; selBgEquip.innerHTML = ''; previewBgEquip(); return; }
       wrap.style.display = '';
       const cur = selBgEquip.value;
-      selBgEquip.innerHTML = '<option value="">— Passer —</option>'
+      selBgEquip.innerHTML = '<option value="">— Skip —</option>'
         + `<option value="A">Option A — items + ${e.gold} GP</option>`
         + '<option value="B">Option B — 50 GP</option>';
       selBgEquip.value = cur;   // garde le choix quand on revient sur l'etape
@@ -14938,7 +15060,7 @@ ${car} characters of notes.
       const eq = equipementHistorique(selBg.value, selBgEquip.value, outilHistorique());
       if (!eq) { box.innerHTML = ''; return; }
       box.innerHTML = eq.items.map(it => `<div>• ${it.qty} × ${esc(it.name)}</div>`).join('')
-        + `<div style="margin-top:0.35rem;">Bourse : <strong>+${eq.gold} po</strong></div>`;
+        + `<div style="margin-top:0.35rem;">Purse: <strong>+${eq.gold} gp</strong></div>`;
     }
     selBgEquip.addEventListener('change', previewBgEquip);
 
@@ -14947,11 +15069,20 @@ ${car} characters of notes.
       const d = BACKGROUND_DATA[selBg.value];
       refreshTool();
       if (!d) { box.innerHTML = ''; return; }
+      /* L'historique arrive a l'etape 4, apres les competences de classe : si
+         elles se recoupent, la competence de classe est rendue a choisir. */
+      const doublons = (d.skillKeys || []).filter(k => wizSkills.has(k));
+      doublons.forEach(k => wizSkills.delete(k));
+      if (doublons.length) renderWizSkills();
+      const avertir = doublons.length
+        ? `<div class="wiz-sum-warn">${ic('warn')} ${doublons.map(k => (SKILLS.find(x => x.key === k) || {}).label || k).join(', ')} already comes from this background — pick another class skill at step 3.</div>`
+        : '';
       box.innerHTML = `<div>Abilities <strong>${d.abilities.map(a => ABIL_LABEL[a]).join(' · ')}</strong></div>`
         + `<div>Skills <strong>${d.skills}</strong> <span style="color:var(--text-dim);">(checked automatically)</span></div>`
         // Si l'outil est au choix, le select ci-dessus fait foi — pas de « (choice) » en double
-        + (TOOL_CHOICES[d.tool] ? '' : `<div>Outil : ${d.tool}</div>`)
-        + `<div class="wiz-trait"><span class="wiz-trait-name">${d.feat}</span> — ${ORIGIN_FEATS[d.feat] || ''}</div>`;
+        + (TOOL_CHOICES[d.tool] ? '' : `<div>Tool: ${d.tool}</div>`)
+        + `<div class="wiz-trait"><span class="wiz-trait-name">${d.feat}</span> — ${ORIGIN_FEATS[d.feat] || ''}</div>`
+        + avertir;
     }
     selBg.addEventListener('change', previewBg);
     selBg.addEventListener('change', () => renderWizExpertise());
@@ -15033,10 +15164,44 @@ ${car} characters of notes.
       if (step === 6) { refreshEquip(); refreshBgEquip(); renderWizSummary(); }
     }
 
+    /* Niveau de depart : 1 a 20, rempli au chargement. */
+    const selLevel = document.getElementById('wiz-level');
+    selLevel.innerHTML = Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+    const niveauDepart = () => Math.max(1, Math.min(20, parseInt(selLevel.value) || 1));
+    selLevel.addEventListener('change', () => {
+      document.getElementById('wiz-level-note').textContent = niveauDepart() > 1
+        ? `The sheet is created at level 1, then Level Up opens for each level up to ${niveauDepart()} (hit points, subclass, ASI, spells).`
+        : '';
+    });
+
     /* Récapitulatif de la dernière étape : signale ce qui restera vide. */
+    /* Choix entames mais incomplets : la fiche serait creee avec des trous que
+       le recapitulatif annoncait « remplis automatiquement ». */
+    function choixManquants() {
+      const out = [];
+      const cd = CLASS_DATA[selClass.value];
+      if (cd?.skillList && wizSkills.size < cd.skillChoices) out.push(`${cd.skillChoices - wizSkills.size} class skill(s) (step 3)`);
+      if (selClass.value) featureChoicesAt(selClass.value, '', 1).forEach(f => {
+        if ((wizFc[f.name] || []).length < f.pick) out.push(`${f.name} (step 3)`);
+      });
+      const nExp = selClass.value ? expertiseAt(selClass.value, 1) : 0;
+      if (nExp && wizExp.size < nExp) out.push('Expertise (step 4)');
+      if (SPECIES_DATA[selSpecies.value]?.lineages && !selLineage.value) out.push('lineage (step 2)');
+      const ce = choixEspece(selSpecies.value);
+      if (ce?.skill && !wizEspece.skill) out.push(ce.skill.label.split(' — ')[0] + ' skill (step 2)');
+      if (selBg.value && !wizBgOk) out.push('background ability bonuses (step 5)');
+      return out;
+    }
     function renderWizSummary() {
       const el = document.getElementById('wiz-summary');
       if (!el) return;
+      const trous = choixManquants();
+      btnOk.disabled = trous.length > 0;
+      btnOk.title = trous.length ? 'Still to choose: ' + trous.join(', ') : '';
+      if (trous.length) {
+        el.innerHTML = `<span class="wiz-sum-warn">${ic('warn')} Still to choose: ${esc(trous.join(', '))}</span> — go back with ‹ Back to finish, or use “Blank sheet” on step 1.`;
+        return;
+      }
       const missing = [
         !selSpecies.value && 'species',
         !selClass.value   && 'classe',
@@ -15045,7 +15210,8 @@ ${car} characters of notes.
       const spellHint = startingSpellHint(selClass.value);
       el.innerHTML = (missing.length
         ? `<span class="wiz-sum-warn">${ic('warn')} Not set: ${missing.join(', ')}</span> — the sheet will be created as is, to complete by hand.`
-        : `<span class="wiz-sum-ok">✓</span> ${esc(selSpecies.value)} · ${esc(selClass.value)} 1 · ${esc(selBg.value)} — AC, attacks and proficiencies will be filled in automatically.`)
+        : `<span class="wiz-sum-ok">✓</span> ${esc(selSpecies.value)} · ${esc(selClass.value)} ${niveauDepart()} · ${esc(selBg.value)} — AC, attacks and proficiencies will be filled in automatically.`
+          + (niveauDepart() > 1 ? ` Levels 2–${niveauDepart()} are built next, one Level Up at a time.` : ''))
         + (spellHint ? `<div class="wiz-sum-todo">✦ ${spellHint}</div>` : '');
     }
 
@@ -15070,6 +15236,10 @@ ${car} characters of notes.
       wizFc = {};
       wizExp = new Set();
       wizBgOk = true;
+      wizEspece = {};
+      selLevel.value = '1';
+      document.getElementById('wiz-level-note').textContent = '';
+      document.getElementById('wiz-species-choices').innerHTML = '';
       ['wiz-species-preview','wiz-class-preview','wiz-bg-preview','wiz-class-skills','wiz-expertise','wiz-bg-bonus','wiz-bg-equip-preview','wiz-sub1-preview','wiz-summary'].forEach(id =>
         document.getElementById(id).innerHTML = '');
       refreshAbils();
@@ -15078,10 +15248,22 @@ ${car} characters of notes.
     window._wizReset = closeModal;
 
     btnClose.addEventListener('click', closeModal);
-    overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+    /* Quelque chose a deja ete saisi : on demande avant de tout jeter. */
+    const wizEntame = () => step > 1 || !!nameInp.value.trim() || [selSpecies, selClass, selBg].some(x => x.value);
+    function fermerAvecConfirmation() {
+      if (wizEntame() && !confirm('Close the character creator? Your choices will be lost.')) return;
+      closeModal();
+    }
+    /* Le clic ne ferme que s'il a commence sur le fond : un glisser parti d'un
+       champ et relache dehors n'est pas une demande de fermeture. */
+    let appuiSurFond = false;
+    overlay.addEventListener('mousedown', e => { appuiSurFond = e.target === overlay; });
+    overlay.addEventListener('click', e => { if (e.target === overlay && appuiSurFond) fermerAvecConfirmation(); });
 
     /* ── Création : applique tous les choix à la fiche ── */
     btnOk.addEventListener('click', () => {
+      const trous = choixManquants();
+      if (trous.length) { showToast('Still to choose: ' + trous.join(', '), 'warn'); return; }
       const name = nameInp.value.trim() || 'New character';
       const id   = newCharId();
       playerData.characters[id] = emptyCharSlot(name);
@@ -15130,6 +15312,7 @@ ${car} characters of notes.
         const saveMap = { for:'saveFor', dex:'saveDex', con:'saveCon', int:'saveInt', sag:'saveSag', cha:'saveCha' };
         Object.entries(saveMap).forEach(([a, k]) => { c[k] = cd.saves.includes(a); });
         wizSkills.forEach(k => { c[k] = 1; });   // compétences de classe choisies à l'étape 3
+        if (wizEspece.skill) c[wizEspece.skill] = 1;   // Keen Senses, Skillful
         Object.entries(wizFc).forEach(([nom, sel]) =>
           setFeatureChoice(c, nom, selClass.value, sel));
         const info = DND_CLASSES[selClass.value] || {};
@@ -15154,6 +15337,16 @@ ${car} characters of notes.
            fiche. L'import D&D Beyond le pose deja dans customFeatures — sans
            cette ligne, creer un personnage et en importer un ne donnaient pas
            la meme fiche. */
+        /* Versatile (Humain) : un don d'origine de plus. */
+        if (wizEspece.feat && selSpecies.value === 'Human') {
+          c.customFeatures = c.customFeatures || [];
+          if (!c.customFeatures.some(f => f.name === wizEspece.feat)) {
+            c.customFeatures.push({ name: wizEspece.feat, source: 'Origin feat — Versatile (Human)',
+              desc: (typeof ORIGIN_FEATS !== 'undefined' && ORIGIN_FEATS[wizEspece.feat]) || '', _open: false });
+            const pvV = pvBonusAcquisition(wizEspece.feat, 1);
+            if (pvV) { c.pvMax = (parseInt(c.pvMax) || 0) + pvV; c.pvActuel = c.pvMax; }
+          }
+        }
         if (bg.feat) {
           c.customFeatures = c.customFeatures || [];
           if (!c.customFeatures.some(f => f.name === bg.feat)) {
@@ -15236,8 +15429,15 @@ ${car} characters of notes.
 
       const messageCree = `✦ ${name} created — ${[c.species, c.classe && c.classe + ' 1', c.background].filter(Boolean).join(' · ') || 'blank sheet'}`;
       /* Sorts de classe, de sous-classe et d'espece avant d'ouvrir la fiche. */
-      completerSortsAuto(c, { silencieux: true }).then(aj =>
-        finishCreate(id, messageCree + (aj.length ? ` · ${aj.length} spell${aj.length > 1 ? 's' : ''} added` : '')));
+      const cible = selClass.value ? niveauDepart() : 1;
+      completerSortsAuto(c, { silencieux: true }).then(aj => {
+        finishCreate(id, messageCree + (aj.length ? ` · ${aj.length} spell${aj.length > 1 ? 's' : ''} added` : ''));
+        /* Niveau de depart superieur a 1 : la montee s'enchaine. */
+        if (cible > 1 && window.openLevelUpModal) {
+          window._monteeGuidee = { id, cible };
+          setTimeout(() => window.openLevelUpModal(), 400);
+        }
+      });
     });
 
     /* ── Fiche vierge : certains préfèrent tout remplir eux-mêmes ── */
@@ -15281,7 +15481,7 @@ ${car} characters of notes.
     };
     nameInp.addEventListener('input', verifierNom);
     nameInp.addEventListener('keydown', e => { if (e.key === 'Enter') showStep(step + 1); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlay.classList.contains('open')) fermerAvecConfirmation(); });
     refreshAbils();
     showStep(1);
   })();
@@ -15303,6 +15503,40 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
   let chosenSub = '';             // sous-classe en cours de choix, avant confirmation
   let expertisePick = new Set();
   let fcPick = {};                // { "Fighting Style": ["Defense"] }
+  let sortPick = { mineurs: [], sorts: [] };   // sorts choisis dans la modale
+  let listeSorts = null;                        // spells-2024.json, charge a la demande
+
+  /* Sorts a choisir pendant la montee : menus deroulants, comme les choix de
+     capacites. Avant, un rappel renvoyait au compendium et le joueur devait
+     se souvenir de ce qu'il lui manquait. */
+  function renderLvlSpells() {
+    const bloc = $('lvlup-spells-block'), box = $('lvlup-spells');
+    if (!plan?.ok) { bloc.style.display = 'none'; return; }
+    const nMin = plan.cantripsGained || 0;
+    const nSorts = quotaNouveauxSorts(plan.className, plan.fromLevel, plan.toLevel);
+    if (!nMin && !nSorts) { bloc.style.display = 'none'; box.innerHTML = ''; return; }
+    bloc.style.display = '';
+    if (!listeSorts) {
+      box.innerHTML = '<div class="lvlup-hp-detail">Loading the spell list…</div>';
+      chargerSorts2024().then(l => { listeSorts = l; renderLvlSpells(); })
+        .catch(() => { box.innerHTML = '<div class="lvlup-hp-detail">Spell list unavailable — add them later from the Compendium.</div>'; });
+      return;
+    }
+    const sub = chosenSub || getClasses(C()).find(cl => cl.classe === plan.className)?.sousClasse || '';
+    const bloc1 = (cle, n, mineurs, titre) => {
+      if (!n) return '';
+      const o = sortsProposables(C(), plan.className, sub, plan.toLevel, listeSorts, mineurs);
+      sortPick[cle] = (sortPick[cle] || []).filter(x => o.options.includes(x)).slice(0, n);
+      return `<div class="lvlup-fc"><div class="lvlup-block-title">${titre}<span class="lvlup-req">choose ${n}</span></div>`
+        + `<div class="cf-fc-selects">${menusChoixHtml(titre, { pick: n, options: o.options, desc: o.desc, libelle: o.libelle }, sortPick[cle], `data-lvsp="${cle}"`)}</div></div>`;
+    };
+    box.innerHTML = bloc1('mineurs', nMin, true, 'Cantrips')
+      + bloc1('sorts', nSorts, false, plan.className === 'Wizard' ? 'Spellbook' : 'Spells');
+    box.querySelectorAll('[data-lvsp]').forEach(sel => sel.addEventListener('change', () => {
+      sortPick[sel.dataset.lvsp] = choixApresMenu(sortPick[sel.dataset.lvsp], sel);
+      renderLvlSpells();
+    }));
+  }
 
   /* Choix de capacites du niveau : un bloc de pastilles par capacite.
      Meme mecanique que l'Expertise, mais le nombre a retenir varie
@@ -15366,7 +15600,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     if (!plan.ok) {
       $('lvlup-headline').innerHTML = `<span style="color:#e07070;">${esc(plan.error)}</span>`;
       ['lvlup-prereq','lvlup-hp-row','lvlup-hp-detail'].forEach(id => $(id).innerHTML = '');
-      ['lvlup-sub-block','lvlup-asi-block','lvlup-new-block'].forEach(id => $(id).style.display = 'none');
+      ['lvlup-sub-block','lvlup-asi-block','lvlup-new-block','lvlup-spells-block'].forEach(id => $(id).style.display = 'none');
       okBtn.disabled = true;
       return;
     }
@@ -15471,9 +15705,9 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       // Une caractéristique déjà à 20 ne peut plus monter : on le dit au lieu de perdre le gain
       const opt = (sel) => ABIL.map(([k, l]) => {
         const v = parseInt(C()[k]) || 10;
-        return `<option value="${k}"${sel === k ? ' selected' : ''}${v >= 20 ? ' disabled' : ''}>${l} ${v}${v >= 20 ? ' (max)' : ''}</option>`;
+        return `<option value="${k}"${sel === k ? ' selected' : ''}${v >= 20 ? ' disabled' : ''}>${l} ${v}${v >= 20 ? ' (max)' : v === 19 ? ' (+1 max)' : ''}</option>`;
       }).join('');
-      $('lvlup-asi-a').innerHTML = '<option value="">— +2 ici, ou +1/+1 —</option>' + opt();
+      $('lvlup-asi-a').innerHTML = '<option value="">— +2 here, or +1/+1 —</option>' + opt();
       $('lvlup-asi-b').innerHTML = '<option value="">— none (so +2) —</option>' + opt();
       /* titreUA : la liste des dons epiques melange le PHB et Arcana Unleashed,
          l'infobulle dit lequel. Sans elle, rien ne distingue un don du livre de
@@ -15485,6 +15719,9 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       $('lvlup-feat').innerHTML = '<option value="">— Choose a feat —</option>'
         + `<optgroup label="General feats">${generaux.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`
         + `<optgroup label="Origin feats">${origines.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`;
+      $('lvlup-feat-desc').innerHTML = '';
+      $('lvlup-feat-abil').innerHTML = '';
+      $('lvlup-feat-abil-wrap').style.display = 'none';
       syncAsiNote();
     }
 
@@ -15500,10 +15737,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
 
     // Rappels : ce que le niveau apporte mais que l'assistant ne peut pas choisir
     const gains = [];
-    if (plan.cantripsGained > 0) {
-      gains.push(`<div><span class="lvlup-gain-icon">✦</span><strong>${plan.cantripsGained}</strong> more cantrip `
-               + `(<strong>${plan.cantripsTotal}</strong> total) — pick them in the Compendium.</div>`);
-    }
+    renderLvlSpells();
     const avant = topSlotLevel(plan.slotsBefore);
     const apres = topSlotLevel(plan.slotsAfter);
     if (apres > avant) {
@@ -15522,10 +15756,13 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
 
   function syncAsiNote() {
     const a = $('lvlup-asi-a').value, b = $('lvlup-asi-b').value;
+    const val = k => parseInt(C()[k]) || 10;
     $('lvlup-asi-note').innerHTML = !a ? 'Pick at least one ability.'
-      : (b && b !== a) ? `<strong>+1</strong> ${a.toUpperCase()} and <strong>+1</strong> ${b.toUpperCase()}`
+      : (b && b !== a) ? `<strong>+1</strong> ${abrevAbil(a)} and <strong>+1</strong> ${abrevAbil(b)}`
       : (b && b === a) ? ic('warn') + ' Same one twice — it will just be a +2.'
-      : `<strong>+2</strong> ${a.toUpperCase()}`;
+      /* Un +2 sur un 19 ne donne que +1 (plafond 20) : le dire avant de valider. */
+      : val(a) === 19 ? `${ic('warn')} ${abrevAbil(a)} is 19: a +2 stops at 20, so only <strong>+1</strong> counts. Pick a second ability for the other +1.`
+      : `<strong>+2</strong> ${abrevAbil(a)}`;
   }
   $('lvlup-asi-a').addEventListener('change', syncAsiNote);
   $('lvlup-asi-b').addEventListener('change', syncAsiNote);
@@ -15556,7 +15793,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       $('lvlup-feat-abil').innerHTML = keys.map(k => {
         const v = parseInt(C()[k]) || 10;
         const bloque = v >= plafond;
-        return `<option value="${k}"${bloque ? ' disabled' : ''}>${k.toUpperCase()} ${v}${bloque ? ' (max)' : ''}</option>`;
+        return `<option value="${k}"${bloque ? ' disabled' : ''}>${abrevAbil(k)} ${v}${bloque ? ' (max)' : ''}</option>`;
       }).join('');
     } else wrap.style.display = 'none';
   });
@@ -15572,11 +15809,22 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
 
   /* Changer de classe repart de zero : la sous-classe retenue etait celle de
      l'autre classe. */
-  $('lvlup-class').addEventListener('change', () => { chosenHp = null; chosenSub = ''; refresh(); });
-  $('lvlup-cancel').addEventListener('click', () => overlay.classList.remove('open'));
-  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('open'); });
+  $('lvlup-class').addEventListener('change', () => { chosenHp = null; chosenSub = ''; sortPick = { mineurs: [], sorts: [] }; refresh(); });
+  /* Fermer sans valider arrete une construction guidee (niveau de depart). */
+  function fermerMontee() {
+    overlay.classList.remove('open');
+    const g = window._monteeGuidee;
+    if (g) {
+      window._monteeGuidee = null;
+      showToast(`Stopped at level ${getTotalLevel(C())} — use Level Up to continue to ${g.cible}.`);
+    }
+  }
+  $('lvlup-cancel').addEventListener('click', fermerMontee);
+  let appuiSurFond = false;
+  overlay.addEventListener('mousedown', e => { appuiSurFond = e.target === overlay; });
+  overlay.addEventListener('click', e => { if (e.target === overlay && appuiSurFond) fermerMontee(); });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && overlay.classList.contains('open')) overlay.classList.remove('open');
+    if (e.key === 'Escape' && overlay.classList.contains('open')) fermerMontee();
   });
 
   $('lvlup-confirm').addEventListener('click', async () => {
@@ -15618,11 +15866,26 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
        choix de capacite perdus, et un message qui ne dit pas ou reprendre. */
     if (!res.ok) { showToast(res.error, 'warn'); return; }
     overlay.classList.remove('open');
+    /* Sorts choisis dans la modale. */
+    const choisis = [...(sortPick.mineurs || []), ...(sortPick.sorts || [])];
+    if (choisis.length && listeSorts) {
+      const cc = C(); cc.spells = cc.spells || [];
+      const deja = new Set(cc.spells.map(sp => normNomSort(sp.name)));
+      choisis.forEach(n => {
+        const it = listeSorts.find(sp => sp.name === n);
+        if (it && !deja.has(normNomSort(n))) { cc.spells.push(ficheSort(it, { prepared: true })); deja.add(normNomSort(n)); }
+      });
+      res.log.push(`Spells: ${choisis.join(', ')}`);
+    }
     /* Sorts du nouveau niveau (liste du Clerc, domaine, serment, patron…). */
     const sortsAjoutes = await completerSortsAuto(C(), { silencieux: true });
     if (sortsAjoutes.length) res.log.push(`+${sortsAjoutes.length} spell${sortsAjoutes.length > 1 ? 's' : ''}`);
     renderAll(); renderCharCards(); renderCharSelector(); triggerSave();
     showToast(`⬆ Level ${res.totalLevel} — ${res.log.join(' · ')}`, '', sortsAjoutes.length ? 5000 : 2800);
+    /* Construction guidee : niveau suivant, jusqu'au niveau de depart choisi. */
+    const g = window._monteeGuidee;
+    if (g && g.id === playerData.activeCharId && res.totalLevel < g.cible) setTimeout(() => window.openLevelUpModal(), 450);
+    else window._monteeGuidee = null;
   });
 
   window.openLevelUpModal = function () {
@@ -15631,19 +15894,59 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     const cur = getClasses(c).map(cl => cl.classe).filter(Boolean);
     $('lvlup-class').innerHTML =
         `<optgroup label="Your classes">${cur.map(n => `<option value="${esc(n)}">${esc(nomUA(n))}</option>`).join('')}</optgroup>`
-      + `<optgroup label="Multiclasser">${CLASS_LIST.filter(n => !cur.includes(n))
-            .map(n => `<option value="${esc(n)}">${esc(nomUA(n))}</option>`).join('')}</optgroup>`;
+      + `<optgroup label="Multiclass (13 in the listed abilities)">${CLASS_LIST.filter(n => !cur.includes(n))
+            .map(n => {
+              const pr = multiclassPrereqCheck(c, n);
+              const etiquette = !pr || pr.ok ? ' ✓' : ' ✗ needs ' + pr.missing.map(m => m.split(' : ')[1] + (m.startsWith(n + ' ') ? '' : ' (' + m.split(' : ')[0] + ')')).join(', ');
+              return `<option value="${esc(n)}">${esc(nomUA(n) + etiquette)}</option>`;
+            }).join('')}</optgroup>`;
     chosenHp = null;
     chosenSub = '';
     asiMode = 'abil';
     expertisePick = new Set();
     fcPick = {};
+    sortPick = { mineurs: [], sorts: [] };
     overlay.querySelectorAll('[data-asimode]').forEach(b => b.classList.toggle('active', b.dataset.asimode === 'abil'));
     $('lvlup-asi-abil').style.display = ''; $('lvlup-asi-feat').style.display = 'none';
     $('lvlup-feat-desc').innerHTML = ''; $('lvlup-feat-abil-wrap').style.display = 'none';
     refresh();
+    const g = window._monteeGuidee;
+    $('lvlup-title').textContent = g && g.id === playerData.activeCharId
+      ? `⬆ Level Up — level ${getTotalLevel(c) + 1} of ${g.cible}`
+      : '⬆ Level Up';
     overlay.classList.add('open');
+    setTimeout(() => $('lvlup-class')?.focus(), 50);   // le clavier entre dans la modale
   };
+});
+
+/* ── Modales : corps bloque, focus garde ──
+   Aucune modale ne bloquait le defilement de la page derriere elle, et le
+   Tab sortait de la modale vers la fiche cachee dessous. */
+const SEL_FONDS_MODAUX = '.new-char-modal-overlay, .modal-overlay, .ddb-modal-overlay, .sr-modal-overlay, #compendium-overlay';
+function fondsModauxOuverts() {
+  return [...document.querySelectorAll(SEL_FONDS_MODAUX)].filter(o => o.classList.contains('open'));
+}
+(function () {
+  let bloque = null;
+  const maj = () => {
+    const ouvert = fondsModauxOuverts().length > 0;
+    if (ouvert === bloque) return;
+    bloque = ouvert;
+    document.body.style.overflow = ouvert ? 'hidden' : '';
+  };
+  new MutationObserver(maj).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+})();
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const fond = fondsModauxOuverts().pop();
+  if (!fond) return;
+  const pris = [...fond.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && el.offsetParent !== null);
+  if (!pris.length) return;
+  const premier = pris[0], dernier = pris[pris.length - 1];
+  if (!fond.contains(document.activeElement)) { e.preventDefault(); premier.focus(); }
+  else if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus(); }
+  else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus(); }
 });
 
 /* ── Fonction globale : ouvrir le modal nouveau personnage ── */
@@ -15754,6 +16057,7 @@ let _hpUndo = null;
        nouveau. */
     if (playerData) _hpUndo = { user: currentUser, charId: playerData.activeCharId,
                                 pvActuel: C().pvActuel, pvTemp: C().pvTemp || 0 };
+    pushUndo();
     _orig.apply(this, arguments);
   };
 })();
@@ -15763,6 +16067,12 @@ document.addEventListener('keydown', e => {
   const tag = document.activeElement?.tagName;
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
+  /* Ctrl+Z hors saisie → annuler la derniere modification de la fiche. */
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey && !typing && playerData && _undoStack.length) {
+    e.preventDefault();
+    popUndo();
+    return;
+  }
   /* Ctrl+Z → undo HP si pas en train d'écrire */
   if (e.ctrlKey && e.key === 'z' && !e.shiftKey && !typing && _hpUndo && playerData) {
     e.preventDefault();
@@ -16328,8 +16638,8 @@ document.addEventListener('keydown', e => {
 
     <!-- ── Modal Nouveau Personnage ── -->
     <div class="new-char-modal-overlay" id="new-char-modal-overlay">
-      <div class="new-char-modal wiz-modal">
-        <h3>✦ New character</h3>
+      <div class="new-char-modal wiz-modal" role="dialog" aria-modal="true" aria-labelledby="new-char-title">
+        <h3 id="new-char-title">✦ New character</h3>
         <div class="wiz-steps" id="wiz-steps"></div>
 
         <!-- 1 · Identité -->
@@ -16353,13 +16663,19 @@ document.addEventListener('keydown', e => {
             <select class="auth-input" id="wiz-lineage"></select>
           </div>
           <div class="wiz-preview" id="wiz-species-preview"></div>
+          <div id="wiz-species-choices"></div>
         </div>
 
         <!-- 3 · Classe -->
         <div class="wiz-step" data-step="3">
           <div class="auth-field">
-            <label class="auth-label" for="wiz-class">Class (level 1)</label>
+            <label class="auth-label" for="wiz-class">Class</label>
             <select class="auth-input" id="wiz-class"></select>
+          </div>
+          <div class="auth-field">
+            <label class="auth-label" for="wiz-level">Starting level</label>
+            <select class="auth-input" id="wiz-level"></select>
+            <div class="wiz-fc-note" id="wiz-level-note"></div>
           </div>
           <div class="wiz-skills" id="wiz-class-skills"></div>
           <div class="wiz-skills" id="wiz-class-fc"></div>
@@ -16383,11 +16699,11 @@ document.addEventListener('keydown', e => {
           </div>
           <div class="wiz-lang-row">
             <div class="auth-field">
-              <label class="auth-label" for="wiz-lang1">Langue 1</label>
+              <label class="auth-label" for="wiz-lang1">Language 1</label>
               <select class="auth-input" id="wiz-lang1"></select>
             </div>
             <div class="auth-field">
-              <label class="auth-label" for="wiz-lang2">Langue 2</label>
+              <label class="auth-label" for="wiz-lang2">Language 2</label>
               <select class="auth-input" id="wiz-lang2"></select>
             </div>
           </div>
@@ -16400,7 +16716,7 @@ document.addEventListener('keydown', e => {
         <!-- 5 · Abilities -->
         <div class="wiz-step" data-step="5">
           <div class="wiz-abil-head">
-            <span class="field-label">Tableau standard <strong style="color:var(--gold);">15·14·13·12·10·8</strong></span>
+            <span class="field-label">Standard array <strong style="color:var(--gold);">15·14·13·12·10·8</strong></span>
             <button class="btn btn-sm" id="wiz-suggest-abils" type="button" title="Assign the array based on the chosen class"><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg> Suggested spread</button>
           </div>
           <div class="wiz-abils" id="wiz-abils"></div>
@@ -16426,8 +16742,8 @@ document.addEventListener('keydown', e => {
         <div class="new-char-btn-row wiz-nav">
           <button class="btn btn-sm" id="new-char-cancel">Cancel</button>
           <button class="btn btn-sm" id="wiz-blank" title="Create a completely blank sheet to fill in yourself">⊘ Blank sheet</button>
-          <button class="btn btn-sm" id="wiz-prev" style="display:none;">‹ Retour</button>
-          <button class="btn btn-sm btn-gold" id="wiz-next">Suivant ›</button>
+          <button class="btn btn-sm" id="wiz-prev" style="display:none;">‹ Back</button>
+          <button class="btn btn-sm btn-gold" id="wiz-next">Next ›</button>
           <button class="btn btn-sm btn-gold" id="new-char-confirm" style="display:none;">✦ Create</button>
         </div>
       </div>
@@ -16435,8 +16751,8 @@ document.addEventListener('keydown', e => {
 
     <!-- ── Modal Montée de niveau ── -->
     <div class="new-char-modal-overlay" id="lvlup-modal-overlay">
-      <div class="new-char-modal lvlup-modal">
-        <h3>⬆ Level Up</h3>
+      <div class="new-char-modal lvlup-modal" role="dialog" aria-modal="true" aria-labelledby="lvlup-title">
+        <h3 id="lvlup-title">⬆ Level Up</h3>
 
         <div class="auth-field">
           <label class="auth-label" for="lvlup-class">Class to level up</label>
@@ -16464,7 +16780,7 @@ document.addEventListener('keydown', e => {
           <div class="lvlup-block-title" id="lvlup-asi-title">Ability Score Improvement <span class="lvlup-req">or feat</span></div>
           <div class="lvlup-asi-tabs">
             <button type="button" class="lvlup-tab active" data-asimode="abil">Abilities</button>
-            <button type="button" class="lvlup-tab" data-asimode="feat">Don</button>
+            <button type="button" class="lvlup-tab" data-asimode="feat">Feat</button>
           </div>
           <div id="lvlup-asi-abil">
             <div class="lvlup-asi-row">
@@ -16496,6 +16812,11 @@ document.addEventListener('keydown', e => {
         </div>
 
         <!-- Rappels : cantrips, emplacements -->
+        <div class="lvlup-block" id="lvlup-spells-block" style="display:none;">
+          <div class="lvlup-block-title">New spells <span class="lvlup-req">optional — you can also add them later</span></div>
+          <div id="lvlup-spells"></div>
+        </div>
+
         <div class="lvlup-block" id="lvlup-gains-block" style="display:none;">
           <div class="lvlup-block-title">For you to choose</div>
           <div class="lvlup-gains" id="lvlup-gains"></div>

@@ -626,8 +626,6 @@ const FEATURE_CHOICES = {
   },
 };
 
-const ASI_LEVELS = [4, 8, 12, 16, 19];
-
 /* ── Prérequis de multiclassage (PHB 2024) ──
    Il faut 13 dans chacune des caractéristiques listées, à la fois pour la classe
    qu'on quitte et pour celle qu'on prend. `any: true` = une seule suffit. */
