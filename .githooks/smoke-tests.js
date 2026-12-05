@@ -2319,6 +2319,8 @@ function ok(cond, label) {
     ok(/document\.getElementById\('btn-undo'\)\?\.addEventListener\('click', popUndo\)/.test(J), 'annuler : le bouton est branche');
     ok(/document\.addEventListener\('focusin', e => \{[\s\S]{0,300}pushUndo\(\);/.test(J), 'annuler : photo avant chaque saisie');
     ok(/el\.id === 'lvlup-confirm'/.test(J), 'annuler : la montee de niveau est annulable');
+    ok(/closest\('button, input, select, \[role="button"\], \.res-pip, \.death-dot, \.vb-death-pip,/.test(J), 'annuler : une photo par pastille cochee');
+    ok(/if \(typeof fondsModauxOuverts === 'function' && fondsModauxOuverts\(\)\.length\) return;\s+popUndo\(\);/.test(J), 'annuler : rien sous une fenetre ouverte');
     ok(/if \(_undoStack\.length && _undoStack\[_undoStack\.length-1\]\.id !== s\.id\) _undoStack\.length = 0;/.test(J), 'annuler : pas de photo d un autre personnage');
     ok(J.includes('role="dialog" aria-modal="true" aria-labelledby="new-char-title"'), 'createur : dialogue accessible');
     ok(J.includes('role="dialog" aria-modal="true" aria-labelledby="lvlup-title"'), 'montee : dialogue accessible');

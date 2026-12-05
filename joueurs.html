@@ -11408,7 +11408,10 @@ document.addEventListener('focusin', e => {
 }, true);
 document.addEventListener('click', e => {
   if (!playerData || !e.target.closest) return;
-  const el = e.target.closest('button, input, select, [data-del-feat], [data-del-spell], [data-del-item], [data-del-res]');
+  /* Les pastilles (emplacements, maitrises, conditions, epuisement, jets de
+     mort, ressources) sont des <div role="button"> : sans photo, un seul ↩
+     defaisait d'un coup toutes celles cochees depuis la derniere saisie. */
+  const el = e.target.closest('button, input, select, [role="button"], .res-pip, .death-dot, .vb-death-pip, [data-del-feat], [data-del-spell], [data-del-item], [data-del-res]');
   if (!el || el.id === 'btn-undo') return;
   const surFiche = el.closest('#screen-dashboard') && !el.closest('.new-char-modal-overlay, #compendium-overlay');
   if (surFiche || el.id === 'lvlup-confirm' || el.classList.contains('btn-comp-add')) pushUndo();
@@ -16206,6 +16209,9 @@ document.addEventListener('keydown', e => {
   /* Ctrl+Z hors saisie → annuler la derniere modification de la fiche. */
   if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey && !typing && playerData && _undoStack.length) {
     e.preventDefault();
+    /* Une fenetre ouverte (montee de niveau, createur…) : la fiche derriere
+       ne doit pas changer sous elle — la montee validee ensuite sautait un niveau. */
+    if (typeof fondsModauxOuverts === 'function' && fondsModauxOuverts().length) return;
     popUndo();
     return;
   }
