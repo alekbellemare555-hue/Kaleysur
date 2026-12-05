@@ -2460,6 +2460,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
 .comp-loading {
   text-align: center; padding: 2rem; color: var(--text-dim); font-size: 0.85rem;
 }
+.comp-don-badge { font-size: 0.65rem; }
 .comp-level-badge {
   display: inline-block; min-width: 20px; height: 20px; line-height: 20px;
   text-align: center; border-radius: 3px; font-size: 0.7rem; font-weight: 700;
@@ -3618,7 +3619,10 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
         <div class="sheet-section" data-sec="features">
           <div class="sheet-section-title" style="display:flex;justify-content:space-between;align-items:center;">
             <span>Features &amp; Traits</span>
-            <button class="btn btn-sm btn-gold" id="btn-add-feature">+ Add</button>
+            <span style="display:flex;gap:0.4rem;">
+              <button class="btn btn-sm" id="btn-open-compendium-feat" style="background:rgba(201,169,110,0.1);border:1px solid var(--gold-dark);color:var(--gold);" title="Browse the 2024 feats">⊕ Feats</button>
+              <button class="btn btn-sm btn-gold" id="btn-add-feature">+ Add</button>
+            </span>
           </div>
           <table class="exp-table">
             <thead><tr>
@@ -16745,6 +16749,7 @@ function openCompendium(tab) {
 document.addEventListener('click', e => {
   if (e.target.id === 'btn-open-compendium-spell') openCompendium('spells');
   if (e.target.id === 'btn-open-compendium-item')  openCompendium('equipment');
+  if (e.target.id === 'btn-open-compendium-feat')  openCompendium('feats');
 });
 
 function startRealtime(username, _retry = 0) {
@@ -16789,6 +16794,7 @@ function startRealtime(username, _retry = 0) {
       <button class="comp-tab-btn active" data-comp-tab="spells" role="tab">Spells</button>
       <button class="comp-tab-btn" data-comp-tab="equipment" role="tab">Equipment</button>
       <button class="comp-tab-btn" data-comp-tab="monsters" role="tab">Monsters</button>
+      <button class="comp-tab-btn" data-comp-tab="feats" role="tab">Feats</button>
     </div>
     <div class="comp-filters">
       <input type="search" class="comp-search" id="comp-search" placeholder="Search…" autocomplete="off">
@@ -16826,6 +16832,13 @@ function startRealtime(username, _retry = 0) {
         <option value="1">CR 1</option><option value="2">CR 2</option>
         <option value="3">CR 3</option><option value="4">CR 4</option>
         <option value="5">CR 5</option><option value="6">CR 6+</option>
+      </select>
+      <select class="comp-filter-select" id="comp-filter-feat" title="Filter by feat category" style="display:none;">
+        <option value="">Any feat</option>
+        <option value="Origin">Origin</option>
+        <option value="General">General (level 4+)</option>
+        <option value="Fighting Style">Fighting Style</option>
+        <option value="Epic Boon">Epic Boon (level 19+)</option>
       </select>
       <select class="comp-filter-select" id="comp-filter-cat" title="Filter by category" style="display:none;">
         <option value="">Any category</option>

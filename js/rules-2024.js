@@ -472,7 +472,9 @@ function donsDisponibles(niveauTotal) {
    `pick`    : combien d'options retenir
    `options`       : liste commune a toutes les classes
    `perClassExtra` : ce qu'une classe ajoute EN PLUS de la liste commune
-   `inherit` : reutilise les options d'une autre capacite (Champion niv.7) */
+   `inherit` : reutilise les options d'une autre capacite (Champion niv.7)
+   `maitrise` : Weapon Mastery, calcule par featureOptions (voir plus bas) */
+
 /* ── Weapon Mastery (PHB 2024) ──
    Proprietes de maitrise et table des armes, relues sur dnd2024.wikidot.com
    (equipment:weapon). cat : simple/martial ; melee : arme de corps a corps. */

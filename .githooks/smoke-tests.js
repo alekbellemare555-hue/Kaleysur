@@ -4548,6 +4548,39 @@ function ok(cond, label) {
   }
 }
 
+/* ══════════ Compendium : onglet des dons ══════════ */
+{
+  const Cp = staged('js/compendium.js');
+  const Jx = staged('joueurs.html');
+  const Rx = staged('js/rules-2024.js');
+  const { _dons, livreSource } = new Function(Rx + ';' + extract(Cp, 'const CATS_DONS') + extract(Cp, 'function _dons()') + ' return { _dons, livreSource };')();
+  const dons = _dons();
+  const cat = c => dons.filter(d => d.cat === c);
+  const nom = n => dons.find(d => d.name === n) || {};
+  eq(cat('Origin').length, 20, 'dons : 20 dons d origine');
+  eq(cat('Epic Boon').length, 15, 'dons : 15 dons epiques');
+  eq(cat('General').length, 57, 'dons : 57 dons generaux');
+  ok(cat('Fighting Style').length >= 11, 'dons : styles de combat');
+  ok(dons.every(d => d.name && d.desc && d.source), 'dons : nom, description et livre partout');
+  eq(nom('Alert').prereq, '', 'Alert : sans prerequis');
+  eq(nom('Actor').prereq, 'Level 4+, CHA 13+', 'Actor : niveau 4 et CHA 13');
+  eq(nom('Actor').abil, 'CHA', 'Actor : +1 CHA');
+  eq(nom('Boon of Fate').prereq, 'Level 19+', 'Boon of Fate : niveau 19');
+  eq(nom('Boon of Fate').abil, 'any', 'Boon of Fate : +1 au choix');
+  eq(nom('Boon of the Iron Mind').source, livreSource('Boon of the Iron Mind'), 'don d Arcana Unleashed : son livre');
+  eq(nom('Defense').cat, 'Fighting Style', 'Defense : style de combat');
+  ok(/Paladin/.test(nom('Blessed Warrior').prereq), 'Blessed Warrior : reserve au Paladin');
+  ok(dons.every((d, i) => !i || ['Origin','General','Fighting Style','Epic Boon'].indexOf(dons[i-1].cat) <= ['Origin','General','Fighting Style','Epic Boon'].indexOf(d.cat)), 'dons : groupes par categorie');
+  ok(Jx.includes('data-comp-tab="feats"') && Jx.includes('id="comp-filter-feat"'), 'compendium : onglet et filtre des dons');
+  ok(/if \(e\.target\.id === 'btn-open-compendium-feat'\)\s+openCompendium\('feats'\);/.test(Jx), 'fiche : bouton des dons pres de Features & Traits');
+  ok(/if \(type === 'feat'\) \{ if \(!_addFeat\(item\)\) return; \}/.test(Cp), 'compendium : + Add d un don');
+  ok(/c\.customFeatures\.push\(\{ name: item\.name/.test(Cp), 'don ajoute a Features & Traits');
+  /* Quitter l'onglet Monstres relancait leur chargement, qui ecrasait la liste
+     de l'onglet ouvert (sorts, objets, dons) a son arrivee. */
+  ok(/if \(_activeTab === 'monsters'\) _loadTab\('monsters'\);/.test(Cp), 'compendium : les monstres ne se chargent que sur leur onglet');
+  ok(/_cache\[tab\] = liste;[\s\S]{0,120}if \(_activeTab !== tab\) return;/.test(Cp), 'compendium : un chargement fini en retard n ecrase pas l onglet ouvert');
+}
+
 /* ══════════ Compendium : objets magiques du SRD ══════════ */
 {
   const Cp = staged('js/compendium.js');
