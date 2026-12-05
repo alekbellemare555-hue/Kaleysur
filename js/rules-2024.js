@@ -82,6 +82,16 @@ const SPELL_PREP_STYLE = {
    Le nombre de sorts préparés vient de PREPARED_SPELLS[classe][0] ; on ne stocke
    ici que les sorts mineurs et, pour le Magicien, la taille du grimoire de départ.
    La progression complète des sorts mineurs relèvera du monteur de niveau. */
+const TIERS_LANCEURS = {
+  'Fighter|Eldritch Knight': { liste: 'Wizard', caract: 'INT',
+    prepares: [0,0,3,4,4,4,5,6,6,7,8,8,9,10,10,11,11,11,12,13], mineurs: n => n >= 10 ? 3 : n >= 3 ? 2 : 0 },
+  'Rogue|Arcane Trickster':  { liste: 'Wizard', caract: 'INT',
+    prepares: [0,0,3,4,4,4,5,6,6,7,8,8,9,10,10,11,11,11,12,13], mineurs: n => n >= 10 ? 4 : n >= 3 ? 3 : 0 },
+};
+function tiersLanceur(classe, sousClasse) {
+  return TIERS_LANCEURS[(classe || '') + '|' + (sousClasse || '')] || null;
+}
+
 const STARTING_SPELLS = {
   'Artificer': { cantrips: 2 },
   'Bard':      { cantrips: 2 },

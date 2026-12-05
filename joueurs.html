@@ -3605,7 +3605,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
               <div class="exhaust-pip" data-ex="2" role="button" tabindex="0" title="Level 2 — −4 to all d20 Tests · Speed −10 ft" aria-label="Exhaustion 2"></div>
               <div class="exhaust-pip" data-ex="3" role="button" tabindex="0" title="Level 3 — −6 to all d20 Tests · Speed −15 ft" aria-label="Exhaustion 3"></div>
               <div class="exhaust-pip" data-ex="4" role="button" tabindex="0" title="Level 4 — −8 to all d20 Tests · Speed −20 ft" aria-label="Exhaustion 4"></div>
-              <div class="exhaust-pip" data-ex="5" role="button" tabindex="0" title="Level 5 — −5 + Speed halved" aria-label="Exhaustion 5"></div>
+              <div class="exhaust-pip" data-ex="5" role="button" tabindex="0" title="Level 5 — −10 to all d20 Tests · Speed −25 ft" aria-label="Exhaustion 5"></div>
               <div class="exhaust-pip" data-ex="6" role="button" tabindex="0" title="Level 6 — Death" aria-label="Exhaustion 6"></div>
             </div>
             <span class="exhaustion-desc" id="exhaustion-desc"></span>
@@ -4617,10 +4617,75 @@ let saveTimer   = null;
 let _lastSaveAt = 0;  // timestamp de la dernière sauvegarde (pour ignorer l'écho Realtime)
 let _saveScheduledAt = 0; // timestamp du dernier triggerSave() appelé (debounce en cours)
 
+/* ── Fusion a trois versions (meme principe que l'ecran du MJ) ──
+   _baseJoueur : la derniere version de la fiche connue du serveur. Quand le
+   MJ ou un autre appareil ecrit entre-temps, on rejoue sur sa version ce que
+   CET appareil a change depuis la base, au lieu de jeter l'un ou l'autre. */
+let _baseJoueur = null, _baseJoueurRev = -1;
+function _estObjet(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function cheminsModifies(base, mine, prefixe = [], out = []) {
+  const cles = new Set([...Object.keys(base || {}), ...Object.keys(mine || {})]);
+  cles.forEach(k => {
+    if (!prefixe.length && k === '_rev') return;
+    const b = base ? base[k] : undefined, m = mine ? mine[k] : undefined;
+    if (JSON.stringify(b) === JSON.stringify(m)) return;
+    if (_estObjet(b) && _estObjet(m)) cheminsModifies(b, m, [...prefixe, k], out);
+    else out.push({ chemin: [...prefixe, k], valeur: m, suppr: !(mine && Object.prototype.hasOwnProperty.call(mine, k)) });
+  });
+  return out;
+}
+function appliquerChemins(cible, chemins) {
+  chemins.forEach(({ chemin, valeur, suppr }) => {
+    let o = cible;
+    for (let i = 0; i < chemin.length - 1; i++) {
+      if (!_estObjet(o[chemin[i]])) o[chemin[i]] = {};
+      o = o[chemin[i]];
+    }
+    const k = chemin[chemin.length - 1];
+    if (suppr) delete o[k];
+    else o[k] = valeur === undefined ? undefined : JSON.parse(JSON.stringify(valeur));
+  });
+  return cible;
+}
+function fusionDonnees(base, mine, serveur) {
+  return appliquerChemins(JSON.parse(JSON.stringify(serveur || {})), cheminsModifies(base || {}, mine || {}));
+}
+/* Ne recule jamais : une reponse lente ne remplace pas une version plus recente. */
+function poserBaseJoueur(json, force) {
+  if (json == null) return;
+  const txt = typeof json === 'string' ? json : JSON.stringify(json);
+  let rev = -1;
+  try { rev = parseInt(JSON.parse(txt)._rev) || 0; } catch { return; }
+  if (!force && rev < _baseJoueurRev) return;
+  _baseJoueur = txt; _baseJoueurRev = rev;
+}
+function baseJoueur() { try { return _baseJoueur ? JSON.parse(_baseJoueur) : null; } catch { return null; } }
+/* Remplace le contenu de playerData sans changer l'objet (des references y pointent). */
+function remplacerDonnees(nouveau) {
+  if (!playerData || !nouveau) return;
+  Object.keys(playerData).forEach(k => { if (!(k in nouveau)) delete playerData[k]; });
+  Object.assign(playerData, nouveau);
+}
+/* Rendu differe quand une mise a jour arrive pendant une saisie. */
+let _rendreApresSaisie = false;
+function rendreFicheDistante() {
+  renderAll(); updateHpBar(); renderHero();
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (!_rendreApresSaisie) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  _rendreApresSaisie = false;
+  if (playerData) rendreFicheDistante();
+}, 0), true);
+let _chaineSauvegarde = Promise.resolve();
+let _envoiEnVol = null;   // JSON en cours d'envoi (pour reconnaitre son propre echo)
+
 /* ── État admin ── */
 let adminEditUser   = null;
 let adminEditData   = null;
 let adminEditCharId = null;
+let adminEditBase   = null;   // la fiche telle qu'a l'ouverture : base de la fusion a l'enregistrement
 let adminActiveTab  = 'fiche';
 
 /* ── Supabase helpers ── */
@@ -5023,6 +5088,7 @@ function demarrerSession(savedUser) {
       let local = null;
       try { local = JSON.parse(localStorage.getItem(localKey(savedUser)) || 'null')?.data || null; } catch (e) {}
       const choix = choisirAuDemarrage(local, row.data, lireAttente(savedUser));
+      poserBaseJoueur(row.data, true);   // la version du cloud : base des fusions
       if (choix === 'local') {
         playerData = local;
         openDashboard();
@@ -5048,6 +5114,27 @@ function demarrerSession(savedUser) {
       } catch(e) { clearSession(); }
     } else clearSession();
   });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentUser && playerData) rattraperFicheDistante();
+});
+/* Relit la fiche : le temps reel ne rejoue pas ce qui s'est passe pendant
+   une veille ou une coupure. */
+async function rattraperFicheDistante() {
+  try {
+    const row = await sbGetPlayer(currentUser);
+    if (!row?.data || !playerData) return;
+    const rev = parseInt(row.data._rev) || 0;
+    if (rev <= _baseJoueurRev) return;
+    const base = baseJoueur();
+    remplacerDonnees(base ? fusionDonnees(base, playerData, row.data) : row.data);
+    poserBaseJoueur(row.data);
+    _undoStack.length = 0; _hpUndo = null; _updateUndoBtn();
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') _rendreApresSaisie = true;
+    else rendreFicheDistante();
+  } catch {}
 }
 
 /* ── Indicateur de connexion ── */
@@ -5104,15 +5191,30 @@ function showConflictBanner(user) {
   const snap = getConflictSnapshot(user);
   if (!snap) return;
   document.getElementById('conflict-banner')?.remove();
+  /* Une copie de plus de 7 jours n'est plus proposee : la restaurer
+     effacerait une semaine de jeu (montees, objets). */
+  const age = Date.now() - (parseInt(snap.ts) || 0);
+  if (snap.ts && age > 7 * 864e5) { clearConflictSnapshot(user); return; }
   const perdu = diffNotes(snap.data, playerData);
-  const detail = perdu.length
-    ? perdu.map(p => `${p.nom}: ${p.pagesEnPlus ? p.pagesEnPlus + ' page(s), ' : ''}${p.caracteresEnPlus} characters of notes`).join(' — ')
-    : 'no difference found in the notes';
+  const autres = [];
+  Object.entries(snap.data?.characters || {}).forEach(([id, sl]) => {
+    const ici = playerData?.characters?.[id];
+    const nom = sl?.name || 'Character';
+    if (!ici) { autres.push(nom + ' (not on this version)'); return; }
+    const niv = x => (x?.character?.classes || []).reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0) || parseInt(x?.character?.niveau) || 0;
+    if (niv(sl) !== niv(ici)) autres.push(`${nom}: level ${niv(sl)} here vs ${niv(ici)}`);
+    if ((parseInt(sl.character?.pvActuel) || 0) !== (parseInt(ici.character?.pvActuel) || 0)) autres.push(`${nom}: ${sl.character?.pvActuel} HP vs ${ici.character?.pvActuel}`);
+  });
+  const quand = !snap.ts ? '' : age < 36e5 ? Math.max(1, Math.round(age / 6e4)) + ' min ago' : age < 864e5 ? Math.round(age / 36e5) + ' h ago' : Math.round(age / 864e5) + ' day(s) ago';
+  const detail = [
+    ...perdu.map(p => `${p.nom}: ${p.pagesEnPlus ? p.pagesEnPlus + ' page(s), ' : ''}${p.caracteresEnPlus} characters of notes`),
+    ...autres,
+  ].join(' — ') || 'no difference found in notes, levels or HP';
   const el = document.createElement('div');
   el.id = 'conflict-banner';
   el.className = 'conflict-banner';
   el.innerHTML =
-      `<div><strong>A version from another device was loaded.</strong> Your local version was set aside: `
+      `<div><strong>A version from another device was loaded.</strong> Your local version was set aside${quand ? ' ' + quand : ''}: `
     + `<span class="conflict-detail">${esc(detail)}</span></div>`
     + `<div class="conflict-actions">`
     + `<button type="button" id="conflict-restore">Restore my version</button>`
@@ -5121,6 +5223,7 @@ function showConflictBanner(user) {
   el.querySelector('#conflict-restore').addEventListener('click', () => {
     const s2 = getConflictSnapshot(user);
     if (!s2?.data) return;
+    if (!confirm('Replace the whole account with the version set aside' + (quand ? ' ' + quand : '') + '? Changes made since then will be lost.')) return;
     // On repart du _rev distant courant pour que la restauration soit acceptee
     const rev = playerData?._rev;
     playerData = s2.data;
@@ -5141,8 +5244,18 @@ function triggerSave() {
   const badge = document.getElementById('save-badge');
   badge.textContent = 'Sauvegarde…'; badge.className = 'save-badge';
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
+  saveTimer = setTimeout(() => {
+    /* Une seule sauvegarde a la fois : la suivante part sur la revision que
+       la precedente a reellement posee (deux envois en vol avec la meme
+       revision donnaient un faux conflit, ou une modification perdue). */
+    _chaineSauvegarde = _chaineSauvegarde.then(envoyerSauvegarde, envoyerSauvegarde);
+  }, 900);
+}
+
+async function envoyerSauvegarde() {
+    const badge = document.getElementById('save-badge');
     if (!currentUser || !playerData) return;
+    const baseEnvoi = baseJoueur();
     const prevRev = playerData._rev ?? null;
     playerData._rev = (prevRev || 0) + 1;
     const _json = JSON.stringify(playerData); // stringify une seule fois (peut peser plusieurs MB avec images)
@@ -5158,8 +5271,34 @@ function triggerSave() {
       return;
     }
     try {
+      _envoiEnVol = _json;
       const res = await sbUpdateDataGuarded(currentUser, _json, attente.base);
       if (res === 'conflict') {
+        /* Le MJ ou un autre appareil a ecrit entre-temps. On rejoue nos
+           changements (depuis la derniere version connue) sur la sienne. */
+        try {
+          const row = await sbGetPlayer(currentUser);
+          if (row?.data && baseEnvoi) {
+            const fusion = fusionDonnees(baseEnvoi, JSON.parse(_json), row.data);
+            fusion._rev = (parseInt(row.data._rev) || 0) + 1;
+            const j2 = JSON.stringify(fusion);
+            _envoiEnVol = j2;
+            if (await sbUpdateDataGuarded(currentUser, j2, row.data._rev ?? null) === 'ok') {
+              /* Ce qui a ete modifie pendant l'envoi reste par-dessus. */
+              remplacerDonnees(fusionDonnees(JSON.parse(_json), playerData, fusion));
+              poserBaseJoueur(j2, true);
+              saveLocal(currentUser, null, JSON.stringify(playerData));
+              effacerAttente(currentUser);
+              _lastSaveAt = Date.now();
+              _undoStack.length = 0; _updateUndoBtn();
+              rendreFicheDistante();
+              badge.textContent = 'Saved ✓ (merged)'; badge.className = 'save-badge ok';
+              updateConnIndicator('online');
+              setTimeout(() => { badge.textContent = ''; badge.className = 'save-badge'; }, 2500);
+              return;
+            }
+          }
+        } catch {}
         // Écriture concurrente (autre appareil / admin DM) : on recharge le distant
         // plutôt que de l'écraser. Mais on met notre version de côté d'abord :
         // sans ça, des notes en cours de frappe disparaissaient sans un mot.
@@ -5168,7 +5307,8 @@ function triggerSave() {
         try {
           const row = await sbGetPlayer(currentUser);
           if (row?.data) {
-            Object.assign(playerData, row.data);
+            remplacerDonnees(row.data);
+            poserBaseJoueur(row.data, true);
             renderAll(); updateHpBar(); renderHero();
           }
         } catch {}
@@ -5178,6 +5318,7 @@ function triggerSave() {
         return;
       }
       _lastSaveAt = Date.now();
+      poserBaseJoueur(_json);
       effacerAttente(currentUser); // le cloud a tout recu
       badge.textContent = 'Saved ✓'; badge.className = 'save-badge ok';
       updateConnIndicator('online');
@@ -5185,8 +5326,9 @@ function triggerSave() {
     } catch(e) {
       badge.innerHTML = ic('warn') + ' Local'; badge.className = 'save-badge err';
       updateConnIndicator('local');
+    } finally {
+      _envoiEnVol = null;
     }
-  }, 900);
 }
 
 /* ── Flush immédiat à la fermeture / mise en arrière-plan ──
@@ -5950,9 +6092,7 @@ async function doLogin() {
     const hash = await hashPwd(password);
     if (hash !== row.password_hash) { showAuthError('Incorrect password.'); return; }
     saveSession(username);
-    currentUser = username;
-    playerData = row.data;
-    await openDashboard();
+    await demarrerSession(username);
   } catch(e) {
     showAuthError('Erreur : ' + e.message);
   } finally {
@@ -5982,6 +6122,7 @@ async function doRegister() {
     saveSession(username);
     currentUser = username;
     playerData = data;
+    poserBaseJoueur(data, true);
     await openDashboard();
   } catch(e) {
     showAuthError('Erreur : ' + e.message);
@@ -6354,6 +6495,7 @@ function migrateToMulticlass(c) {
      que ce soit s'en serve. */
   if (migrerChoixCapacites(c)) migre = true;
   if (migrerNomsAttaques(c)) migre = true;
+  if (migrerDegatsObjets(c)) migre = true;
   if (migrerEmplacements(c)) migre = true;
   if (migrerRessources2024(c)) migre = true;
   if (migre) triggerSave();
@@ -6640,7 +6782,9 @@ function ficheSort(item, extra) {
    - Clerc, Druide, Artificier : 0 — toute leur liste est ajoutee d'office ;
    - Magicien : 2 sorts de plus dans le grimoire par niveau (6 au niveau 1) ;
    - les autres : la hausse de leur nombre de sorts prepares. */
-function quotaNouveauxSorts(classe, de, a) {
+function quotaNouveauxSorts(classe, de, a, sousClasse) {
+  const tl = typeof tiersLanceur === 'function' ? tiersLanceur(classe, sousClasse) : null;
+  if (tl) return Math.max(0, (tl.prepares[a - 1] || 0) - (de > 0 ? (tl.prepares[de - 1] || 0) : 0));
   if (CLASSES_LISTE_COMPLETE.includes(classe)) return 0;
   if (classe === 'Wizard') return de < 1 ? 6 : 2 * Math.max(0, a - de);
   const t = (typeof PREPARED_SPELLS !== 'undefined' && PREPARED_SPELLS[classe]) || null;
@@ -6653,7 +6797,10 @@ function quotaNouveauxSorts(classe, de, a) {
 function sortsProposables(c, classe, sousClasse, niveau, liste, mineurs) {
   const max = niveauSortMax(classe, sousClasse, niveau);
   const deja = new Set((c.spells || []).map(sp => normNomSort(sp.name)));
-  const ok = (liste || []).filter(sp => !sp.ua && (sp.classes || []).includes(classe)
+  /* Chevalier occulte, Filou arcanique : la liste du Magicien. */
+  const tl = typeof tiersLanceur === 'function' ? tiersLanceur(classe, sousClasse) : null;
+  const listeClasse = tl ? tl.liste : classe;
+  const ok = (liste || []).filter(sp => !sp.ua && (sp.classes || []).includes(listeClasse)
     && (mineurs ? sp.level === 0 : sp.level >= 1 && sp.level <= max)
     && (!sp.sousClasse || sp.sousClasse === sousClasse)
     && !deja.has(normNomSort(sp.name)))
@@ -6928,7 +7075,13 @@ function renderHero() {
   const initEl = document.getElementById('vb-hero-init');
   const spdEl  = document.getElementById('vb-hero-speed');
   if (caEl)   caEl.textContent  = (parseInt(c.ca) || 10) + getMod('ac') || '10';
-  if (spdEl)  spdEl.textContent = c.vitesse || '30';
+  if (spdEl) {
+    /* Epuisement 2024 : −5 ft par niveau. */
+    const ex = Math.min(5, parseInt(c.exhaustion) || 0);
+    const v = parseInt(c.vitesse) || 30;
+    spdEl.textContent = ex ? Math.max(0, v - 5 * ex) : (c.vitesse || '30');
+    spdEl.title = ex ? `${v} ft − ${5 * ex} ft (Exhaustion ${ex})` : '';
+  }
   if (initEl) {
     /* c.initiative EST le bonus total (DEX en auto, saisie en manuel), et le MJ
        le lit ainsi. Y rajouter la DEX faisait passer +3 a +6 des le second
@@ -7045,12 +7198,12 @@ function updateModifier(key) {
   if (key === 'dex') {
     const c = C();
     if (!c.initiativeManuelle) {
-      const dexMod = mod(abilScore('dex'));
+      const dexMod = initiativeAuto(c);
       c.initiative = dexMod;
       const inp = document.getElementById('inp-initiative');
       if (inp) inp.value = dexMod >= 0 ? '+' + dexMod : dexMod;
       const lbl = document.getElementById('init-auto-label');
-      if (lbl) lbl.textContent = (dexMod >= 0 ? '+' : '') + dexMod + ' DEX';
+      if (lbl) lbl.textContent = (dexMod >= 0 ? '+' : '') + dexMod + (aLeDon(c, 'Alert') ? ' DEX + PB (Alert)' : ' DEX');
     }
   }
 }
@@ -7301,8 +7454,12 @@ function bonusSauvegarde(c, key, attr) {
 /** Bonus total d'initiative. c.initiative est le total saisi en mode manuel ;
     en automatique c'est la DEX courante. Plus les modificateurs. */
 function bonusInitiative(c) {
-  const base = c.initiativeManuelle ? (parseInt(c.initiative) || 0) : mod(parseInt(c.dex) || 10);
+  const base = c.initiativeManuelle ? (parseInt(c.initiative) || 0) : initiativeAuto(c);
   return base + modsDe(c, 'init');
+}
+/** Initiative automatique : DEX, plus le bonus de maitrise avec le don Alert (2024). */
+function initiativeAuto(c) {
+  return mod(parseInt(c.dex) || 10) + (aLeDon(c, 'Alert') ? pb(getTotalLevel(c)) : 0);
 }
 
 /** DD du jet de concentration apres des degats (regle 2024) : 10 ou la moitie
@@ -7366,12 +7523,12 @@ function renderCombat() {
   const c = C();
   // Initiative auto-DEX si pas de valeur manuelle
   if (!c.initiativeManuelle) {
-    const dexMod = mod(abilScore('dex'));
+    const dexMod = initiativeAuto(c);
     c.initiative = dexMod;
     const inp = document.getElementById('inp-initiative');
     if (inp) inp.value = dexMod >= 0 ? '+' + dexMod : String(dexMod);
     const lbl = document.getElementById('init-auto-label');
-    if (lbl) lbl.textContent = (dexMod >= 0 ? '+' : '') + dexMod + ' DEX';
+    if (lbl) lbl.textContent = (dexMod >= 0 ? '+' : '') + dexMod + (aLeDon(c, 'Alert') ? ' DEX + PB (Alert)' : ' DEX');
   } else {
     const inp = document.getElementById('inp-initiative');
     if (inp) inp.value = c.initiative || 0;
@@ -7493,6 +7650,33 @@ function renderPrepStyle() {
 }
 
 /* ── Attaques ── */
+/** Expression de degats d'une attaque : son de, le modificateur de
+    caracteristique pour une attaque d'objet (addMod), puis les mods de degats. */
+function degatsAttaque(c, atk) {
+  if (!atk?.degats) return '';
+  let e = String(atk.degats);
+  const t = (atk.atkType || '').toLowerCase();
+  if (atk.addMod && ['for', 'dex', 'con', 'int', 'sag', 'cha'].includes(t)) {
+    const m = mod(parseInt(c[t]) || 10);
+    if (m) e += (m > 0 ? '+' : '') + m;
+  }
+  return e + getDmgMod();
+}
+/** Attaque a distance : drapeau de l'objet, sinon la table des armes. */
+function attaqueADistance(atk) {
+  if (typeof atk?.ranged === 'boolean') return atk.ranged;
+  if (typeof STARTING_WEAPONS === 'undefined') return false;
+  const nom = atk?.fromItem || atk?.name || '';
+  const k = STARTING_WEAPONS[nom] ? nom : Object.keys(STARTING_WEAPONS).find(w => nom.includes(w));
+  const w = k && STARTING_WEAPONS[k];
+  return !!w && w.abil === 'dex' && !w.finesse;
+}
+/** Style de combat choisi (Fighting Style ou Additional Fighting Style), toutes classes. */
+function aLeStyle(c, style) {
+  return getClasses(c).some(cl => ['Fighting Style', 'Additional Fighting Style']
+    .some(f => (getFeatureChoice(c, f, cl.classe) || []).includes(style)));
+}
+
 function calcAtkBonus(atk) {
   const c = C(); const profBonus = pb(getTotalLevel(c));
   const t = (atk.atkType || '').toLowerCase();
@@ -7505,9 +7689,15 @@ function calcAtkBonus(atk) {
   const globalAtk = getMod('atk');
   if (abilLabels[t]) {
     const m = mod(abilScore(t));
-    const total = m + (atk.prof ? profBonus : 0) + globalAtk;
+    /* Mod « STR (stat) » : il porte sur les jets de cette caracteristique,
+       attaques comprises (il ne comptait que pour les competences et sauvegardes). */
+    const modStat = modsDe(c, t);
+    /* Archery : +2 aux attaques avec une arme a distance. */
+    const archerie = aLeStyle(c, 'Archery') && attaqueADistance(atk) ? 2 : 0;
+    const total = m + (atk.prof ? profBonus : 0) + globalAtk + modStat + archerie;
     const sign = total >= 0 ? '+' : '';
-    const tip = `${abilLabels[t]} ${m >= 0 ? '+' : ''}${m}` + (atk.prof ? ` + Prof. +${profBonus}` : '') + (globalAtk ? ` + Mod. ${globalAtk >= 0 ? '+' : ''}${globalAtk}` : '') + ` = ${sign}${total}`;
+    const tip = `${abilLabels[t]} ${m >= 0 ? '+' : ''}${m}` + (atk.prof ? ` + Prof. +${profBonus}` : '') + (globalAtk ? ` + Mod. ${globalAtk >= 0 ? '+' : ''}${globalAtk}` : '')
+      + (modStat ? ` + ${abilLabels[t]} mod ${modStat >= 0 ? '+' : ''}${modStat}` : '') + (archerie ? ' + Archery +2' : '') + ` = ${sign}${total}`;
     return { val: sign + total, tip, num: total };
   }
   const v = atk.bonus || '—';
@@ -7527,8 +7717,9 @@ function renderAttacks() {
   const isMobile = true;
   attacks.forEach((atk, i) => {
     const ab = calcAtkBonus(atk);
-    const sup = atk.degats ? getDmgMod() : '';
-    const dmgLine = [atk.degats + sup, atk.typeDegat].filter(Boolean).join(' ') || '—';
+    const expr = degatsAttaque(c, atk);
+    const sup = atk.degats ? expr.slice(String(atk.degats).length) : '';
+    const dmgLine = [expr, atk.typeDegat].filter(Boolean).join(' ') || '—';
     const statSelOpts = [['','—'],['for','STR'],['dex','DEX'],['int','INT'],['sag','WIS'],['cha','CHA'],['sort','Spell']].map(([val, lbl]) =>
       `<option value="${val}"${(atk.atkType||'') === val ? ' selected' : ''}>${lbl}</option>`
     ).join('');
@@ -7684,7 +7875,33 @@ async function hydrateCanvasFromRemote() {
 function canvasPageStorageKey() {
   return 'canvaspages-' + (currentUser||'?') + '-' + (playerData?.activeCharId||'0');
 }
+/* Le personnage a qui appartiennent les pages chargees. */
+let _canvasPourChar = null;
+/* Televerse les pages modifiees d'un personnage donne (celui qu'on quitte). */
+async function envoyerPagesCanvas(charId, pages, indices) {
+  const slot = playerData?.characters?.[charId];
+  if (!slot || !currentUser || !navigator.onLine) return;
+  if (!Array.isArray(slot.canvas)) slot.canvas = [];
+  for (const i of indices) {
+    const pg = pages[i];
+    if (!pg?.data) continue;
+    try {
+      const url = await sbUploadImage(`${currentUser}/${charId}-canvas-${pg.id}.png`, pg.data);
+      const m = slot.canvas.find(x => x.id === pg.id);
+      if (m) { m.url = url; m.title = pg.title; } else slot.canvas.push({ id: pg.id, title: pg.title, url });
+    } catch (e) {}
+  }
+  triggerSave();
+}
 function loadCanvasPages() {
+  /* Les dessins en attente d'envoi partent pour LEUR personnage ; puis on
+     repart d'une liste vide : sans cle locale, les pages du personnage
+     precedent restaient a l'ecran et s'enregistraient sous le nouveau. */
+  if (_canvasDirty.size && _canvasPourChar && _canvasPourChar !== playerData?.activeCharId) {
+    envoyerPagesCanvas(_canvasPourChar, canvasPages.slice(), [..._canvasDirty]);
+  }
+  canvasPages = [];
+  _canvasPourChar = playerData?.activeCharId || null;
   try {
     const raw = localStorage.getItem(canvasPageStorageKey());
     if (raw) { canvasPages = JSON.parse(raw); }
@@ -8907,6 +9124,45 @@ function undoDdbImport() {
 function doShortRest() {
   openShortRestModal();
 }
+/* Des de vie par taille (regles 2024 du multiclassage : chaque classe garde
+   les siens, seuls des des de meme taille se regroupent). c.desVieUtilises
+   = { 10: 2, 6: 1 } ; c.nbDeVieUtilises reste leur total (lu ailleurs). */
+function reserveDesDeVie(c) {
+  const parTaille = {};
+  getClasses(c).forEach(cl => {
+    const d = parseInt(String((typeof DND_CLASSES !== 'undefined' && DND_CLASSES[cl.classe]?.de) || '').replace(/^1?d/, ''));
+    if (d) parTaille[d] = (parTaille[d] || 0) + (parseInt(cl.niveau) || 0);
+  });
+  if (!Object.keys(parTaille).length) parTaille[deDeVie(c)] = parseInt(c.nbDeVie) || getTotalLevel(c) || 1;
+  const tailles = Object.keys(parTaille).map(Number).sort((a, b) => b - a);
+  let utilises = c.desVieUtilises;
+  if (!utilises || typeof utilises !== 'object') {
+    /* Fiche d'avant : le total depense est reparti en commencant par les plus gros des. */
+    utilises = {};
+    let reste = parseInt(c.nbDeVieUtilises) || 0;
+    tailles.forEach(t => { const n = Math.min(reste, parTaille[t]); utilises[t] = n; reste -= n; });
+  }
+  return tailles.map(t => ({ taille: t, total: parTaille[t], utilises: Math.min(parTaille[t], parseInt(utilises[t]) || 0) }));
+}
+function poserDesVieUtilises(c, reserve) {
+  c.desVieUtilises = {};
+  reserve.forEach(r => { c.desVieUtilises[r.taille] = r.utilises; });
+  c.nbDeVieUtilises = reserve.reduce((n, r) => n + r.utilises, 0);
+}
+/* Repos court : seuls les emplacements de pacte reviennent. Ils partagent le
+   compteur de leur niveau avec ceux des autres classes : on retire au plus
+   leur nombre, au lieu de remettre le niveau a zero. */
+function rendreEmplacementsPacte(c) {
+  const wl = getClasses(c).filter(cl => cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
+  if (!wl) return false;
+  const pacte = (typeof emplacementsClasse === 'function' && emplacementsClasse('Warlock', '', wl)) || [];
+  c.emplacementsUtilises = c.emplacementsUtilises || {};
+  pacte.forEach((n, i) => {
+    if (n > 0) c.emplacementsUtilises[i + 1] = Math.max(0, (parseInt(c.emplacementsUtilises[i + 1]) || 0) - n);
+  });
+  return true;
+}
+
 function openShortRestModal() {
   const c = C();
   const overlay = document.getElementById('sr-modal-overlay');
@@ -8914,28 +9170,33 @@ function openShortRestModal() {
   // Reset state
   let pendingHealing = 0;
   let diceRolled = 0;
-  const nbDice = parseInt(c.nbDeVie) || getTotalLevel(c) || 1;
-  const dieType = deDeVie(c);
+  const reserve = reserveDesDeVie(c);          // une reserve par taille de de
   const conMod  = Math.floor(((parseInt(c.con)||10) - 10) / 2);
   const maxHP   = parseInt(c.pvMax) || 0;
   const curHP   = parseInt(c.pvActuel) || 0;
-  const diceLeft = Math.max(0, nbDice - (parseInt(c.nbDeVieUtilises)||0));
+  const diceLeft = reserve.reduce((n, r) => n + r.total - r.utilises, 0);
 
   document.getElementById('sr-hp-cur').textContent   = curHP;
   document.getElementById('sr-hp-max').textContent   = maxHP;
-  document.getElementById('sr-dice-badge').textContent = 'd' + dieType;
+  document.getElementById('sr-dice-badge').textContent = reserve.map(r => 'd' + r.taille + ' ×' + (r.total - r.utilises)).join(' · ');
   document.getElementById('sr-dice-left').textContent = diceLeft;
   document.getElementById('sr-roll-result').textContent = '—';
   document.getElementById('sr-total').textContent = '';
   const applyBtn = document.getElementById('sr-btn-apply');
-  const rollBtn  = document.getElementById('sr-btn-roll');
   // Un repos court est valide même sans dépenser de dé de vie : il restaure
   // déjà les ressources « short » (Second Wind, Ki…) et les slots de Warlock.
   applyBtn.disabled = false;
-  rollBtn.disabled  = diceLeft <= diceRolled;
 
   // Aperçu de ce que le repos va restaurer
   const isWarlock = getClasses(c).some(cl => cl.classe === 'Warlock');
+  /* Un bouton par taille de de : chacun puise dans sa propre reserve. */
+  const boutons = document.getElementById('sr-des-boutons');
+  const majBoutons = () => {
+    boutons.innerHTML = reserve.map((r, i) => {
+      const reste = r.total - r.utilises;
+      return `<button class="btn btn-sm" data-srde="${i}" style="border-color:#3a6060;color:#7ababa;"${reste <= 0 || curHP + pendingHealing >= maxHP ? ' disabled' : ''}>${ic('die')} Roll d${r.taille} (${reste})</button>`;
+    }).join('');
+  };
   /* Apercu sur une copie : rien n'est touche avant « Appliquer ». */
   const shortRes  = reposCourtRessources((c.resources || []).map(r => ({ ...r })));
   const restoreBits = [
@@ -8949,16 +9210,23 @@ function openShortRestModal() {
   function updateDisplay() {
     const remaining = diceLeft - diceRolled;
     document.getElementById('sr-dice-left').textContent = remaining;
-    rollBtn.disabled = remaining <= 0 || curHP + pendingHealing >= maxHP;
+    document.getElementById('sr-dice-badge').textContent = reserve.map(r => 'd' + r.taille + ' ×' + (r.total - r.utilises)).join(' · ');
+    majBoutons();
     if (pendingHealing > 0) {
       const newHP = Math.min(maxHP, curHP + pendingHealing);
       document.getElementById('sr-total').textContent = `Soin total : +${pendingHealing} → ${newHP} PV`;
     }
   }
 
-  rollBtn.onclick = () => {
-    const roll = Math.ceil(Math.random() * dieType);
+  majBoutons();
+  boutons.onclick = e => {
+    const b = e.target.closest('[data-srde]');
+    if (!b || b.disabled) return;
+    const r = reserve[parseInt(b.dataset.srde)];
+    if (!r || r.utilises >= r.total) return;
+    const roll = Math.ceil(Math.random() * r.taille);
     const total = Math.max(1, roll + conMod);
+    r.utilises++;
     diceRolled++;
     pendingHealing += total;
     const conStr = conMod >= 0 ? `+${conMod}` : conMod;
@@ -8970,16 +9238,10 @@ function openShortRestModal() {
     if (!playerData) return;
     const c2 = C();
     c2.pvActuel = Math.min(parseInt(c2.pvMax)||0, (parseInt(c2.pvActuel)||0) + pendingHealing);
-    c2.nbDeVieUtilises = (parseInt(c2.nbDeVieUtilises)||0) + diceRolled;
+    poserDesVieUtilises(c2, reserve);
     reposCourtRessources(c2.resources);
     // PHB 2024 : la Magie de Pacte du Warlock récupère ses emplacements sur un repos court
-    if (getClasses(c2).some(cl => cl.classe === 'Warlock')) {
-      const wLvl  = getClasses(c2).find(cl => cl.classe === 'Warlock')?.niveau || 1;
-      const pact  = WARLOCK_SLOTS[Math.max(1, Math.min(20, parseInt(wLvl) || 1))] || [];
-      c2.emplacementsUtilises = c2.emplacementsUtilises || {};
-      // Seuls les niveaux couverts par le pacte sont rendus (les autres classes gardent leurs slots dépensés)
-      pact.forEach((n, i) => { if (n > 0) c2.emplacementsUtilises[i + 1] = 0; });
-    }
+    rendreEmplacementsPacte(c2);
     overlay.classList.remove('open');
     renderAll(); triggerSave();
     const bits = [pendingHealing > 0 ? `+${pendingHealing} PV` : null, restoreBits.length ? restoreBits.join(', ') : null]
@@ -9004,6 +9266,7 @@ function doLongRest() {
   const totalHd  = parseInt(c.nbDeVie) || getTotalLevel(c) || 1;
   const spentHd  = parseInt(c.nbDeVieUtilises) || 0;
   c.nbDeVieUtilises = 0;
+  c.desVieUtilises = {};
   // PV max
   c.pvActuel = c.pvMax || 0;
   c.pvTemp = 0;
@@ -9147,8 +9410,11 @@ function renderLvlupTab() {
        niveau et le createur : le plan donnait un autre total. */
     const sp        = (typeof SPECIES_DATA !== 'undefined' && SPECIES_DATA[c.species]) || null;
     const pvEspece  = parseInt(Object.assign({}, sp?.effects, sp?.lineages?.[c.lineage]?.effects || {}).hpPerLevel) || 0;
+    /* Robuste (+2) et Resilience draconique (+1 par niveau d'Ensorceleur des le 3) aussi. */
+    const sousCl    = (charClasses.find(cl => cl.classe === cls) || {}).sousClasse || '';
+    const bonusPv   = pvEspece + pvBonusParNiveau(c, cls, cls === 'Sorcerer' && classLv >= 3 ? sousCl : '');
     // Level 1: max HP; others: average (floor(die/2)+1+CON)
-    const avgHp = (i === 0 ? hitDieNum + conMod : Math.floor(hitDieNum/2)+1+conMod) + pvEspece;
+    const avgHp = (i === 0 ? hitDieNum + conMod : Math.floor(hitDieNum/2)+1+conMod) + bonusPv;
     const features = CLASS_DATA[cls]?.features?.[classLv] || [];
     const isAsi    = features.some(f => f.type==='asi'||f.type==='epic');
     const hasKnown = KNOWN_SPL_CLS.includes(cls);
@@ -9158,7 +9424,7 @@ function renderLvlupTab() {
     for (let j = 0; j < i; j++) { const rc = rows[j].cls||defaultCls; clsCntPrev[rc]=(clsCntPrev[rc]||0)+1; }
     const prevSlots = i > 0 ? slotsForCounts(clsCntPrev) : null;
     const isMultiHere = Object.keys(clsCnt).length > 1;
-    return { cls, classLv, totalLv, pb: pbLigne, hitDie, hitDieNum, conMod, avgHp,
+    return { cls, classLv, totalLv, pb: pbLigne, hitDie, hitDieNum, conMod, avgHp, bonusPv,
              features, isAsi, hasKnown, slots, prevSlots, isMultiHere, clsCnt };
   });
 
@@ -9238,7 +9504,7 @@ function renderLvlupTab() {
       <div class="lvlrow-sec-title">HP Gain — ${d.hitDie} + CON (${d.conMod>=0?'+':''}${d.conMod})${lvl===1?' · Max at Lv 1':''}</div>
       <div class="lvlrow-hp-row">
         ${lvl===1
-          ? `<button class="btn btn-sm btn-gold" data-roll="${i}" title="Take max at level 1">★ Take Max (+${d.hitDieNum+d.conMod})</button>`
+          ? `<button class="btn btn-sm btn-gold" data-roll="${i}" title="Take max at level 1">★ Take Max (+${d.hitDieNum+d.conMod+d.bonusPv})</button>`
           : `<button class="btn btn-sm btn-gold" data-roll="${i}">${ic('die')} Roll ${d.hitDie}</button>
              <button class="btn btn-sm" data-avg="${i}" style="background:rgba(201,169,110,0.08);border:1px solid var(--gold-dark);color:var(--gold);">⊘ Avg (+${d.avgHp})</button>`}
         ${row.hp!=null?`<span class="lvlrow-hp-result">✔ +${row.hp} HP</span>
@@ -9349,11 +9615,11 @@ function renderLvlupTab() {
       const i = +btn.dataset.roll;
       const d = rowData[i];
       let hp;
-      if (i===0) { hp = Math.max(1, d.hitDieNum + d.conMod); }
-      else { const r = rollDiceExpr(d.hitDie); hp = Math.max(1, r.total + d.conMod);
+      if (i===0) { hp = Math.max(1, d.hitDieNum + d.conMod + d.bonusPv); }
+      else { const r = rollDiceExpr(d.hitDie); hp = Math.max(1, r.total + d.conMod + d.bonusPv);
              /* Le de affiche est celui qui compte : showDiceRoll tirait un d20 a part. */
              showDamageRoll(`Lv ${i+1} HP (${d.hitDie}+CON)`,
-               { total: hp, detail: `${r.total} ${d.conMod >= 0 ? '+' : '−'} ${Math.abs(d.conMod)} = ${hp}` }); }
+               { total: hp, detail: `${r.total} ${d.conMod >= 0 ? '+' : '−'} ${Math.abs(d.conMod)}${d.bonusPv ? ' + ' + d.bonusPv : ''} = ${hp}` }); }
       rows[i].hp = hp; triggerSave();
       setTimeout(() => renderLvlupTab(), i===0?0:380);
     })
@@ -9405,7 +9671,7 @@ function renderLvlupTab() {
     sel.addEventListener('change', () => {
       paint(sel.value);
       if (!sel.value) return;
-      const f = GENERAL_FEATS[sel.value];
+      const f = ficheDon(sel.value) || {};
       // Note pré-remplie — le joueur reste libre de la réécrire
       const note = sel.value === 'Ability Score Improvement'
         ? 'ASI : '
@@ -9428,8 +9694,8 @@ function renderLvlupTab() {
   document.getElementById('lvlp-roll-all')?.addEventListener('click', () => {
     rows.forEach((row, i) => {
       const d = rowData[i];
-      row.hp = i===0 ? Math.max(1, d.hitDieNum+d.conMod)
-                     : Math.max(1, rollDiceExpr(d.hitDie).total + d.conMod);
+      row.hp = i===0 ? Math.max(1, d.hitDieNum + d.conMod + d.bonusPv)
+                     : Math.max(1, rollDiceExpr(d.hitDie).total + d.conMod + d.bonusPv);
     });
     triggerSave(); renderLvlupTab();
   });
@@ -9870,6 +10136,21 @@ function deDeVie(c) {
 
 /* Renomme les attaques ecrites par les imports avant que ceux-ci posent la
    bonne forme. Les SORTS gardent nom/degat : on ne touche qu'aux attaques. */
+function migrerDegatsObjets(c) {
+  let change = false;
+  (c?.attaques || []).forEach(a => {
+    if (!a || !a.fromItem || a.addMod) return;
+    const t = (a.atkType || '').toLowerCase();
+    if (!['for', 'dex'].includes(t)) return;
+    const m = /^(\d+d\d+)([+-]\d+)?$/.exec(String(a.degats || '').replace(/\s+/g, ''));
+    if (!m) return;
+    const fige = parseInt(m[2] || '0');
+    if (fige !== mod(parseInt(c[t]) || 10)) return;
+    a.degats = m[1]; a.addMod = true; change = true;
+  });
+  return change;
+}
+
 function migrerNomsAttaques(c) {
   if (!Array.isArray(c?.attaques)) return false;
   let change = false;
@@ -10162,7 +10443,10 @@ function applyLevelUp(c, plan, choices) {
 
   /* Releve avant toute ecriture : c'est lui qui dira si un ASI ou un don a
      fait monter la CON, et donc s'il faut rattraper les PV des niveaux passes. */
-  const conAvant = Math.floor(((parseInt(c.con) || 10) - 10) / 2);
+  /* Le score NATUREL : la part d'un objet (Amulet of Health…) est geree par
+     pvObjets. Avec la CON effective, un ASI sous l'amulette ne rattrapait rien
+     pendant que pvObjets retirait sa part : des PV max perdus pour de bon. */
+  const conAvant = Math.floor(((parseInt(scoreBase(c, 'con')) || 10) - 10) / 2);
 
   // ── Niveau ──
   /* Les entrees vides disparaissent : sans ca la vraie classe s'ajoutait A COTE
@@ -10207,6 +10491,14 @@ function applyLevelUp(c, plan, choices) {
       log.push(`+${pv} PV max (Draconic Resilience)`);
       if (poserCADraconique(c)) log.push('Unarmored AC : 10 + DEX + CHA (Draconic Resilience)');
     }
+  }
+
+  // ── Caracteristique d'incantation : posee quand la classe ou la sous-classe
+  //    devient lanceuse et que la fiche n'en a pas (DD et attaque de sort « — »).
+  if (!c.caractSort) {
+    const tl = typeof tiersLanceur === 'function' ? tiersLanceur(plan.className, c.classes[idx]?.sousClasse) : null;
+    const car = tl ? tl.caract : (typeof DND_CLASSES !== 'undefined' && DND_CLASSES[plan.className]?.sort) || '';
+    if (car) { c.caractSort = car; log.push(`Spellcasting ability : ${abrevAbil(car.toLowerCase() === 'sag' ? 'sag' : car.toLowerCase())}`); }
   }
 
   // ── Emplacements de sorts : recalcules, la sous-classe comprise ──
@@ -10298,7 +10590,7 @@ function applyLevelUp(c, plan, choices) {
 
      Le gain de ce niveau-ci a ete calcule avec l'ancien modificateur : il fait
      donc partie des niveaux a rattraper, d'ou le total APRES montee. */
-  const conApres = Math.floor(((parseInt(c.con) || 10) - 10) / 2);
+  const conApres = Math.floor(((parseInt(scoreBase(c, 'con')) || 10) - 10) / 2);
   if (conApres !== conAvant) {
     const rattrapage = (conApres - conAvant) * plan.totalAfter;
     c.pvMax    = Math.max(1, (parseInt(c.pvMax) || 0) + rattrapage);
@@ -10465,8 +10757,14 @@ function calculerCA(c) {
       formula = `10 + ${dex>=0?'+':''}${dex} DEX + ${con>=0?'+':''}${con} CON`;
       break;
     case 'unarmoredMonk':
-      base = 10 + dex + wis;
-      formula = `10 + ${dex>=0?'+':''}${dex} DEX + ${wis>=0?'+':''}${wis} SAG`;
+      /* 2024 : sans armure NI bouclier. Avec un bouclier, 10 + DEX. */
+      if (cfg.shield) {
+        base = 10 + dex;
+        formula = `10 + ${dex>=0?'+':''}${dex} DEX (Unarmored Defense lost with a shield)`;
+      } else {
+        base = 10 + dex + wis;
+        formula = `10 + ${dex>=0?'+':''}${dex} DEX + ${wis>=0?'+':''}${wis} WIS`;
+      }
       break;
     case 'unarmoredDraco': // Resilience draconique (Ensorceleur, 2024)
       base = 10 + dex + cha;
@@ -10487,9 +10785,12 @@ function calculerCA(c) {
 
   const shield = cfg.shield ? 2 : 0;
   const other  = parseInt(cfg.otherBonus) || 0;
-  if (shield) formula += ` + 2 (Bouclier)`;
+  /* Style de combat Defense : +1 en armure legere, intermediaire ou lourde. */
+  const defense = ['light', 'medium', 'heavy'].includes(mode) && c && typeof getFeatureChoice === 'function' && aLeStyle(c, 'Defense') ? 1 : 0;
+  if (shield) formula += ` + 2 (Shield)`;
+  if (defense) formula += ` + 1 (Defense)`;
   if (other)  formula += ` + ${other>=0?'+':''}${other} (Bonus)`;
-  base += shield + other;
+  base += shield + other + defense;
   return { ca: base, formula };
 }
 
@@ -10681,10 +10982,14 @@ function attackFromItem(item, c) {
   const m = k => Math.floor(((parseInt(c[k]) || 10) - 10) / 2);
   // Distance : toujours DEX. Finesse : la meilleure des deux. Sinon FOR.
   const abil = ranged ? 'dex' : (finesse ? (m('dex') > m('for') ? 'dex' : 'for') : 'for');
-  const bonus = m(abil);
+  /* Le de seul : le modificateur est ajoute au rendu et au jet (addMod), il
+     suit donc un ASI ou un objet de caracteristique. Fige dans le texte, il
+     gardait l'ancienne valeur. */
   return {
     name: nom,
-    degats: dmg + (bonus ? (bonus > 0 ? '+' : '') + bonus : ''),
+    degats: dmg,
+    addMod: true,
+    ranged,
     typeDegat: type || '',
     atkType: abil,
     prof: isProficientWith(c, cat, { finesse, light }),
@@ -11284,7 +11589,10 @@ document.addEventListener('focusin', e => {
 }, true);
 document.addEventListener('click', e => {
   if (!playerData || !e.target.closest) return;
-  const el = e.target.closest('button, input, select, [data-del-feat], [data-del-spell], [data-del-item], [data-del-res]');
+  /* Les pastilles (emplacements, maitrises, conditions, epuisement, jets de
+     mort, ressources) sont des <div role="button"> : sans photo, un seul ↩
+     defaisait d'un coup toutes celles cochees depuis la derniere saisie. */
+  const el = e.target.closest('button, input, select, [role="button"], .res-pip, .death-dot, .vb-death-pip, [data-del-feat], [data-del-spell], [data-del-item], [data-del-res]');
   if (!el || el.id === 'btn-undo') return;
   const surFiche = el.closest('#screen-dashboard') && !el.closest('.new-char-modal-overlay, #compendium-overlay');
   if (surFiche || el.id === 'lvlup-confirm' || el.classList.contains('btn-comp-add')) pushUndo();
@@ -11518,6 +11826,7 @@ async function renderAdminPanel() {
 function openAdminEdit(username, data) {
   adminEditUser   = username;
   adminEditData   = JSON.parse(JSON.stringify(data)); // deep copy
+  adminEditBase   = JSON.parse(JSON.stringify(data));
   adminEditCharId = data.activeCharId || Object.keys(data.characters || {})[0];
   adminActiveTab  = 'fiche';
   document.getElementById('modal-title').innerHTML = avatarHtml(data.avatar) + ' ' + esc(username);
@@ -11537,6 +11846,7 @@ function renderAdminCharBar() {
   html += '</select>';
   bar.innerHTML = html;
   document.getElementById('admin-char-select').addEventListener('change', e => {
+    collecterOngletAdmin();   // sinon la saisie de l'autre personnage partait
     adminEditCharId = e.target.value;
     renderAdminModalTab();
   });
@@ -11769,8 +12079,8 @@ function renderAdminModalTab() {
     const spells = c.spells || [];
     const spellRows = spells.map((sp, i) => `
       <tr>
-        <td style="text-align:center;color:var(--gold);">${sp.niveau||0}</td>
-        <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="nom" value="${esc(sp.nom)}" style="min-width:100px;"></td>
+        <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="level" type="number" min="0" max="9" value="${esc(sp.level ?? sp.niveau ?? 0)}" style="width:42px;text-align:center;"></td>
+        <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="name" value="${esc(sp.name ?? sp.nom ?? '')}" style="min-width:100px;"></td>
         <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="degat" value="${esc(sp.degat)}" style="width:70px;"></td>
         <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="typeDegat" value="${esc(sp.typeDegat)}" style="width:70px;"></td>
         <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="portee" value="${esc(sp.portee)}" style="width:70px;"></td>
@@ -11804,15 +12114,17 @@ function renderAdminModalTab() {
     `;
 
     document.getElementById('ae-add-spell').addEventListener('click', () => {
+      collecterOngletAdmin();
       const slot = (adminEditData.characters || {})[adminEditCharId];
       if (!slot.character.spells) slot.character.spells = [];
-      slot.character.spells.push({ niveau:0, nom:'', degat:'', typeDegat:'', portee:'', action:'Action', desc:'' });
+      slot.character.spells.push({ level:'1', name:'', degat:'', typeDegat:'', portee:'', action:'Action', desc:'', prepared:true });
       renderAdminModalTab();
     });
 
     document.getElementById('ae-spell-tbody').addEventListener('click', e => {
       const btn = e.target.closest('.ae-del-spell');
       if (!btn) return;
+      collecterOngletAdmin();
       const slot = (adminEditData.characters || {})[adminEditCharId];
       slot.character.spells.splice(parseInt(btn.dataset.delSpell), 1);
       renderAdminModalTab();
@@ -11853,6 +12165,7 @@ function renderAdminModalTab() {
     `;
 
     document.getElementById('ae-add-item').addEventListener('click', () => {
+      collecterOngletAdmin();
       const slot = (adminEditData.characters || {})[adminEditCharId];
       if (!slot.inventory) slot.inventory = { items:[], currency:{pp:0,gp:0,ep:0,sp:0,cp:0} };
       slot.inventory.items.push({ qty:1, name:'', notes:'' });
@@ -11862,6 +12175,7 @@ function renderAdminModalTab() {
     document.getElementById('ae-inv-tbody').addEventListener('click', e => {
       const btn = e.target.closest('.ae-del-item');
       if (!btn) return;
+      collecterOngletAdmin();
       const slot = (adminEditData.characters || {})[adminEditCharId];
       slot.inventory.items.splice(parseInt(btn.dataset.delItem), 1);
       renderAdminModalTab();
@@ -11894,8 +12208,11 @@ function renderAdminModalTab() {
 }
 
 /* ── Sauvegarde édition admin ── */
-async function adminSaveEdit() {
-  const slot = (adminEditData.characters || {})[adminEditCharId];
+/* Recopie les champs de l'onglet affiche dans adminEditData. Appele avant
+   chaque changement d'onglet, de personnage, ajout ou suppression de ligne :
+   sans ca, seule la saisie de l'onglet actif au moment de Save etait gardee. */
+function collecterOngletAdmin() {
+  const slot = (adminEditData?.characters || {})[adminEditCharId];
   if (!slot) return;
   const c = slot.character;
 
@@ -11965,7 +12282,11 @@ async function adminSaveEdit() {
     document.querySelectorAll('.ae-spell').forEach(inp => {
       const i = parseInt(inp.dataset.si);
       const k = inp.dataset.sk;
-      if (c.spells[i]) c.spells[i][k] = inp.value;
+      if (c.spells[i]) {
+        c.spells[i][k] = inp.value;
+        if (k === 'name') delete c.spells[i].nom;      // ancien champ que la fiche ne lit pas
+        if (k === 'level') delete c.spells[i].niveau;
+      }
     });
 
   } else if (adminActiveTab === 'inventaire') {
@@ -11993,11 +12314,27 @@ async function adminSaveEdit() {
     });
     slot.notes = pages;
   }
+}
 
+async function adminSaveEdit() {
+  if (!(adminEditData?.characters || {})[adminEditCharId]) return;
+  collecterOngletAdmin();
   const btn = document.getElementById('btn-admin-save');
   btn.disabled = true; btn.textContent = 'Sauvegarde…';
   try {
-    await sbUpdateData(adminEditUser, adminEditData);
+    /* Fusion : on relit la fiche et on n'y rejoue que ce que l'editeur a
+       change depuis son ouverture, sur la revision lue. Avant, la copie prise
+       a l'ouverture ecrasait tout (PV perdus par le joueur entre-temps…). */
+    let ecrit = false;
+    for (let essai = 0; essai < 3 && !ecrit; essai++) {
+      const row = await sbGetPlayer(adminEditUser);
+      if (!row?.data) throw new Error('player not found');
+      const fusion = fusionDonnees(adminEditBase, adminEditData, row.data);
+      fusion._rev = (parseInt(row.data._rev) || 0) + 1;
+      ecrit = await sbUpdateDataGuarded(adminEditUser, JSON.stringify(fusion), row.data._rev ?? null) === 'ok';
+      if (ecrit) { adminEditData = fusion; adminEditBase = JSON.parse(JSON.stringify(fusion)); }
+    }
+    if (!ecrit) throw new Error('the sheet changed at the same time — try again');
     btn.textContent = '✓ Saved';
     btn.style.background = 'var(--success)';
     setTimeout(() => {
@@ -13131,10 +13468,15 @@ function initChat() {
   async function doSend() {
     const msg = input?.value.trim();
     if (!msg || !_currentRoom) return;
-    input.value = '';
     send.disabled = true;
     try {
-      await chatSend(msg, 'text', _currentRoom.id);
+      /* Le champ n'est vide qu'une fois le message accepte : avant, un echec
+         reseau l'effacait sans un mot, et le joueur le retapait en double. */
+      const r = await chatSend(msg, 'text', _currentRoom.id);
+      if (!r || !r.ok) throw new Error(r ? 'HTTP ' + r.status : 'offline');
+      if (input.value.trim() === msg) input.value = '';
+    } catch (e) {
+      showToast('Message not sent — check the connection and try again', 'warn');
     } finally {
       send.disabled = false;
       input.focus();
@@ -13402,12 +13744,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   /* ── Déconnexion ── */
-  document.getElementById('btn-logout').addEventListener('click', () => {
+  document.getElementById('btn-logout').addEventListener('click', async () => {
     /* Une modification faite dans les 900 ms precedentes attendait encore son
        envoi : vider playerData avant la perdait. */
+    if (_saveScheduledAt > _lastSaveAt) {
+      clearTimeout(saveTimer);
+      _chaineSauvegarde = _chaineSauvegarde.then(envoyerSauvegarde, envoyerSauvegarde);
+      await Promise.race([_chaineSauvegarde, new Promise(r => setTimeout(r, 4000))]);
+    }
     flushPendingSave();
     clearSession(); currentUser = null; playerData = null;
-    showScreen('screen-auth');
+    /* Recharger : l'abonnement temps reel, les salons de chat, la pile
+       d'annulation et les dessins de l'ancien compte s'ecrivaient sinon dans
+       le suivant, connecte dans le meme onglet. */
+    location.reload();
   });
 
   /* ── Sélecteur de personnage ── */
@@ -13653,7 +14003,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const atk = (C().attaques || [])[parseInt(diceBtn.dataset.atk)];
       if (!atk?.degats) return;
       const sup = getDmgMod();
-      const expr = atk.degats + sup;
+      const expr = degatsAttaque(C(), atk);
       showDamageRoll((atk.name || 'Damage') + ' · ' + expr + (sup ? dmgModLabel() : ''), rollDiceExpr(expr));
     }
   });
@@ -13845,6 +14195,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const idx = C().conditions.indexOf(cond);
     if (idx === -1) C().conditions.push(cond);
     else C().conditions.splice(idx, 1);
+    /* Retirer « Concentrating » met fin au sort ; une condition qui rend
+       Incapacitated la rompt aussi (regle 2024). */
+    if ((cond === 'Concentrating' && idx !== -1)
+        || (idx === -1 && ['Incapacitated', 'Stunned', 'Paralyzed', 'Petrified', 'Unconscious'].includes(cond)
+            && (C().concentration || C().conditions.includes('Concentrating')))) {
+      breakConcentration(false);
+    }
     renderConditions(); renderHero(); triggerSave();
   });
 
@@ -14228,6 +14585,7 @@ ${car} characters of notes.
   document.querySelectorAll('.modal-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.modal-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      collecterOngletAdmin();
       adminActiveTab = btn.dataset.mtab;
       renderAdminModalTab();
     });
@@ -14247,6 +14605,10 @@ ${car} characters of notes.
        envoi forcait l'ecriture sans garde : il ecrasait ce que le MJ avait pu
        modifier pendant la coupure. */
     if (lireAttente(currentUser)) triggerSave();
+    /* Le temps reel n'avait peut-etre pas pu demarrer (page ouverte hors
+       ligne) ; et ce qui a change pendant la coupure n'est pas rejoue. */
+    if (!_canalJoueur) startRealtime(currentUser);
+    rattraperFicheDistante();
   });
   window.addEventListener('offline', () => updateConnIndicator('offline'));
   updateConnIndicator(navigator.onLine ? 'online' : 'offline');
@@ -14573,10 +14935,17 @@ ${car} characters of notes.
   document.getElementById('inp-initiative')?.addEventListener('change', e => {
     if (!playerData) return;
     const c = C();
+    /* Champ vide : retour au calcul automatique (DEX, Alert). Une saisie
+       restait manuelle pour toujours. */
+    if (String(e.target.value).trim() === '') {
+      c.initiativeManuelle = false;
+      renderCombat(); renderHero(); triggerSave();
+      return;
+    }
     c.initiative = parseInt(e.target.value) || 0;
     c.initiativeManuelle = true;
     const lbl = document.getElementById('init-auto-label');
-    if (lbl) lbl.textContent = 'manual';
+    if (lbl) lbl.textContent = 'manual — clear to go back to auto';
     triggerSave();
   });
 
@@ -14882,6 +15251,7 @@ ${car} characters of notes.
       box.querySelector('#wiz-sp-skill')?.addEventListener('change', e => { wizEspece.skill = e.target.value; });
       box.querySelector('#wiz-sp-feat')?.addEventListener('change', e => {
         wizEspece.feat = e.target.value;
+        renderWizFeatChoices();
         document.getElementById('wiz-sp-feat-desc').textContent = (ORIGIN_FEATS || {})[wizEspece.feat] || '';
       });
     }
@@ -14988,6 +15358,90 @@ ${car} characters of notes.
     }
     selSub1.addEventListener('change', previewSub1);
 
+    /* ── Sorts du niveau 1 : les memes menus que la montee de niveau. Avant,
+       un personnage cree au niveau 5 ne choisissait jamais ceux du niveau 1. ── */
+    let wizSorts = { mineurs: [], sorts: [] };
+    let wizListeSorts = null;
+    function renderWizSpells() {
+      const box = document.getElementById('wiz-class-spells');
+      if (!box) return;
+      const cls = selClass.value;
+      const nMin = cls ? cantripsAt(cls, 1) : 0;
+      const nSorts = cls ? quotaNouveauxSorts(cls, 0, 1) : 0;
+      if (!nMin && !nSorts) { box.innerHTML = ''; return; }
+      if (!wizListeSorts) {
+        box.innerHTML = '<div class="wiz-fc-note">Loading the spell list…</div>';
+        chargerSorts2024().then(l => { wizListeSorts = l; renderWizSpells(); }).catch(() => { box.innerHTML = ''; });
+        return;
+      }
+      const vide = { spells: [] };
+      const bloc = (cle, n, mineurs, titre) => {
+        if (!n) return '';
+        const o = sortsProposables(vide, cls, '', 1, wizListeSorts, mineurs);
+        wizSorts[cle] = (wizSorts[cle] || []).filter(x => o.options.includes(x)).slice(0, n);
+        return `<div class="wiz-fc"><div class="field-label">${titre} — choose ${n}</div>`
+          + `<div class="cf-fc-selects">${menusChoixHtml(titre, { pick: n, options: o.options, desc: o.desc, libelle: o.libelle }, wizSorts[cle], `data-wsp="${cle}"`)}</div></div>`;
+      };
+      box.innerHTML = bloc('mineurs', nMin, true, 'Cantrips') + bloc('sorts', nSorts, false, cls === 'Wizard' ? 'Spellbook' : 'Spells');
+      box.querySelectorAll('[data-wsp]').forEach(sel => sel.addEventListener('change', () => {
+        wizSorts[sel.dataset.wsp] = choixApresMenu(wizSorts[sel.dataset.wsp], sel);
+        renderWizSpells();
+      }));
+    }
+
+    /* ── Dons d'origine a choix : Skilled (3 competences) et Magic Initiate
+       (liste, 2 sorts mineurs, 1 sort de niveau 1). Ils etaient poses sans
+       leurs choix. ── */
+    let wizDons = {};   // { 'bg': {...}, 'versatile': {...} }
+    function donsOrigineChoisis() {
+      const out = [];
+      const bf = BACKGROUND_DATA[selBg.value]?.feat;
+      if (bf) out.push({ cle: 'bg', don: bf, source: selBg.value });
+      if (selSpecies.value === 'Human' && wizEspece.feat) out.push({ cle: 'versatile', don: wizEspece.feat, source: 'Versatile' });
+      return out.filter(d => d.don === 'Skilled' || d.don === 'Magic Initiate');
+    }
+    function renderWizFeatChoices() {
+      const box = document.getElementById('wiz-feat-choices');
+      if (!box) return;
+      const dons = donsOrigineChoisis();
+      if (!dons.length) { box.innerHTML = ''; return; }
+      const besoinSorts = dons.some(d => d.don === 'Magic Initiate');
+      if (besoinSorts && !wizListeSorts) {
+        chargerSorts2024().then(l => { wizListeSorts = l; renderWizFeatChoices(); }).catch(() => {});
+      }
+      const nomSk = k => (SKILLS.find(x => x.key === k) || {}).label || k;
+      box.innerHTML = dons.map(d => {
+        const etat = wizDons[d.cle] = Object.assign({ don: d.don, comp: [], liste: 'Wizard', mineurs: [], sort: [] }, wizDons[d.cle]?.don === d.don ? wizDons[d.cle] : {});
+        const titre = `${d.don} (${esc(d.source)})`;
+        if (d.don === 'Skilled') {
+          const opt = { pick: 3, options: SKILLS.map(x => x.key), desc: {}, libelle: Object.fromEntries(SKILLS.map(x => [x.key, x.label])) };
+          return `<div class="wiz-fc"><div class="field-label">${titre} — 3 skills</div><div class="cf-fc-selects">${menusChoixHtml(titre, opt, etat.comp, `data-wdon="${d.cle}" data-wdk="comp"`)}</div></div>`;
+        }
+        /* Magic Initiate : liste, puis 2 sorts mineurs et 1 sort de niveau 1. */
+        const listeSel = `<select class="cf-fc-select" data-wdliste="${d.cle}">${['Cleric', 'Druid', 'Wizard'].map(l => `<option${etat.liste === l ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+        if (!wizListeSorts) return `<div class="wiz-fc"><div class="field-label">${titre}</div>${listeSel}<div class="wiz-fc-note">Loading the spell list…</div></div>`;
+        const mins = sortsProposables({ spells: [] }, etat.liste, '', 1, wizListeSorts, true);
+        const uns = sortsProposables({ spells: [] }, etat.liste, '', 1, wizListeSorts, false);
+        const niv1 = { options: uns.options.filter(n => (wizListeSorts.find(x => x.name === n) || {}).level === 1), desc: uns.desc, libelle: uns.libelle };
+        etat.mineurs = etat.mineurs.filter(x => mins.options.includes(x)).slice(0, 2);
+        etat.sort = etat.sort.filter(x => niv1.options.includes(x)).slice(0, 1);
+        return `<div class="wiz-fc"><div class="field-label">${titre} — spell list</div>${listeSel}`
+          + `<div class="cf-fc-selects">${menusChoixHtml(titre + ' cantrips', { pick: 2, ...mins }, etat.mineurs, `data-wdon="${d.cle}" data-wdk="mineurs"`)}`
+          + `${menusChoixHtml(titre + ' level 1 spell', { pick: 1, ...niv1 }, etat.sort, `data-wdon="${d.cle}" data-wdk="sort"`)}</div></div>`;
+      }).join('');
+      box.querySelectorAll('[data-wdon]').forEach(sel => sel.addEventListener('change', () => {
+        const e = wizDons[sel.dataset.wdon];
+        e[sel.dataset.wdk] = choixApresMenu(e[sel.dataset.wdk], sel);
+        renderWizFeatChoices();
+      }));
+      box.querySelectorAll('[data-wdliste]').forEach(sel => sel.addEventListener('change', () => {
+        const e = wizDons[sel.dataset.wdliste];
+        e.liste = sel.value; e.mineurs = []; e.sort = [];
+        renderWizFeatChoices();
+      }));
+    }
+    selBg.addEventListener('change', () => renderWizFeatChoices());
+
     function previewClass() {
       refreshSub1();
       wizSkills = new Set();   // la classe change → on repart de zéro
@@ -14995,6 +15449,8 @@ ${car} characters of notes.
       renderWizSkills();
       wizFc = {};
       renderWizFeatureChoices();
+      wizSorts = { mineurs: [], sorts: [] };
+      renderWizSpells();
       const box = document.getElementById('wiz-class-preview');
       const d = CLASS_DATA[selClass.value];
       if (!d) { box.innerHTML = ''; return; }
@@ -15237,6 +15693,10 @@ ${car} characters of notes.
       wizExp = new Set();
       wizBgOk = true;
       wizEspece = {};
+      wizSorts = { mineurs: [], sorts: [] };
+      wizDons = {};
+      document.getElementById('wiz-class-spells').innerHTML = '';
+      document.getElementById('wiz-feat-choices').innerHTML = '';
       selLevel.value = '1';
       document.getElementById('wiz-level-note').textContent = '';
       document.getElementById('wiz-species-choices').innerHTML = '';
@@ -15349,7 +15809,7 @@ ${car} characters of notes.
         }
         if (bg.feat) {
           c.customFeatures = c.customFeatures || [];
-          if (!c.customFeatures.some(f => f.name === bg.feat)) {
+          if (bg.feat === 'Skilled' || !c.customFeatures.some(f => f.name === bg.feat)) {
             c.customFeatures.push({
               name: bg.feat,
               source: `Origin feat — ${selBg.value}`,
@@ -15362,6 +15822,22 @@ ${car} characters of notes.
             if (pv) { c.pvMax = (parseInt(c.pvMax) || 0) + pv; c.pvActuel = c.pvMax; }
           }
         }
+      }
+
+      /* Sorts du niveau 1 et choix des dons d'origine. */
+      {
+        const liste = wizListeSorts || [];
+        const trouve = n => liste.find(x => x.name === n);
+        c.spells = c.spells || [];
+        const deja = new Set(c.spells.map(sp => normNomSort(sp.name)));
+        const ajouter = (n, extra) => { const it = trouve(n); if (it && !deja.has(normNomSort(n))) { c.spells.push(ficheSort(it, extra)); deja.add(normNomSort(n)); } };
+        const livre = selClass.value && SPELL_PREP_STYLE[selClass.value]?.book;
+        wizSorts.mineurs.forEach(n => ajouter(n, { prepared: true }));
+        wizSorts.sorts.forEach(n => ajouter(n, { prepared: !livre }));
+        Object.values(wizDons).forEach(d => {
+          if (d.don === 'Skilled') d.comp.forEach(k => { if (!(parseInt(c[k]) >= 1)) c[k] = 1; });
+          if (d.don === 'Magic Initiate') [...d.mineurs, ...d.sort].forEach(n => ajouter(n, { prepared: true, always: (trouve(n)?.level || 0) > 0 }));
+        });
       }
 
       /* Expertise de niveau 1 (Roublard), choisie a l'etape 4 : apres les
@@ -15512,8 +15988,10 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
   function renderLvlSpells() {
     const bloc = $('lvlup-spells-block'), box = $('lvlup-spells');
     if (!plan?.ok) { bloc.style.display = 'none'; return; }
-    const nMin = plan.cantripsGained || 0;
-    const nSorts = quotaNouveauxSorts(plan.className, plan.fromLevel, plan.toLevel);
+    const subPlan = chosenSub || getClasses(C()).find(cl => cl.classe === plan.className)?.sousClasse || '';
+    const tl = tiersLanceur(plan.className, subPlan);
+    const nMin = tl ? Math.max(0, tl.mineurs(plan.toLevel) - tl.mineurs(plan.fromLevel)) : (plan.cantripsGained || 0);
+    const nSorts = quotaNouveauxSorts(plan.className, plan.fromLevel, plan.toLevel, subPlan);
     if (!nMin && !nSorts) { bloc.style.display = 'none'; box.innerHTML = ''; return; }
     bloc.style.display = '';
     if (!listeSorts) {
@@ -15667,7 +16145,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     $('lvlup-hp-roll').addEventListener('click', () => {
       const r = rollDiceExpr(plan.hitDie);
       showDamageRoll(`HP level ${plan.totalAfter} · ${plan.hitDie}`, r);
-      poserHp(r.total + plan.conMod + plan.speciesHp);
+      poserHp(Math.max(1, r.total + plan.conMod + plan.speciesHp + (plan.featHp || 0)));
     });
     /* Pendant la frappe le champ reste libre : un champ vide ou a zero ne
        change pas chosenHp, il attend la suite de la saisie. */
@@ -15704,7 +16182,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     if (plan.isAsi) {
       // Une caractéristique déjà à 20 ne peut plus monter : on le dit au lieu de perdre le gain
       const opt = (sel) => ABIL.map(([k, l]) => {
-        const v = parseInt(C()[k]) || 10;
+        const v = parseInt(scoreBase(C(), k)) || 10;   // le score naturel : c'est lui que l'ASI monte
         return `<option value="${k}"${sel === k ? ' selected' : ''}${v >= 20 ? ' disabled' : ''}>${l} ${v}${v >= 20 ? ' (max)' : v === 19 ? ' (+1 max)' : ''}</option>`;
       }).join('');
       $('lvlup-asi-a').innerHTML = '<option value="">— +2 here, or +1/+1 —</option>' + opt();
@@ -15756,7 +16234,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
 
   function syncAsiNote() {
     const a = $('lvlup-asi-a').value, b = $('lvlup-asi-b').value;
-    const val = k => parseInt(C()[k]) || 10;
+    const val = k => parseInt(scoreBase(C(), k)) || 10;
     $('lvlup-asi-note').innerHTML = !a ? 'Pick at least one ability.'
       : (b && b !== a) ? `<strong>+1</strong> ${abrevAbil(a)} and <strong>+1</strong> ${abrevAbil(b)}`
       : (b && b === a) ? ic('warn') + ' Same one twice — it will just be a +2.'
@@ -15791,7 +16269,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
          caracteristique a 20 alors que le don epique peut la monter a 30. */
       const plafond = f.epic ? 30 : 20;
       $('lvlup-feat-abil').innerHTML = keys.map(k => {
-        const v = parseInt(C()[k]) || 10;
+        const v = parseInt(scoreBase(C(), k)) || 10;
         const bloque = v >= plafond;
         return `<option value="${k}"${bloque ? ' disabled' : ''}>${abrevAbil(k)} ${v}${bloque ? ' (max)' : ''}</option>`;
       }).join('');
@@ -15809,7 +16287,13 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
 
   /* Changer de classe repart de zero : la sous-classe retenue etait celle de
      l'autre classe. */
-  $('lvlup-class').addEventListener('change', () => { chosenHp = null; chosenSub = ''; sortPick = { mineurs: [], sorts: [] }; refresh(); });
+  $('lvlup-class').addEventListener('change', () => {
+    chosenHp = null; chosenSub = ''; sortPick = { mineurs: [], sorts: [] };
+    /* Les choix de capacites et l'Expertise etaient ceux de l'autre classe :
+       les maitrises du Guerrier s'ecrivaient sur le Barbare. */
+    fcPick = {}; expertisePick = new Set();
+    refresh();
+  });
   /* Fermer sans valider arrete une construction guidee (niveau de depart). */
   function fermerMontee() {
     overlay.classList.remove('open');
@@ -15873,7 +16357,10 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       const deja = new Set(cc.spells.map(sp => normNomSort(sp.name)));
       choisis.forEach(n => {
         const it = listeSorts.find(sp => sp.name === n);
-        if (it && !deja.has(normNomSort(n))) { cc.spells.push(ficheSort(it, { prepared: true })); deja.add(normNomSort(n)); }
+        /* Grimoire : ecrit dans le livre, prepare au choix du joueur (son
+           maximum ne monte que d'un par niveau, pas de deux). */
+        const livre = typeof SPELL_PREP_STYLE !== 'undefined' && SPELL_PREP_STYLE[plan.className]?.book && (it.level || 0) > 0;
+        if (it && !deja.has(normNomSort(n))) { cc.spells.push(ficheSort(it, { prepared: !livre })); deja.add(normNomSort(n)); }
       });
       res.log.push(`Spells: ${choisis.join(', ')}`);
     }
@@ -16070,6 +16557,9 @@ document.addEventListener('keydown', e => {
   /* Ctrl+Z hors saisie → annuler la derniere modification de la fiche. */
   if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey && !typing && playerData && _undoStack.length) {
     e.preventDefault();
+    /* Une fenetre ouverte (montee de niveau, createur…) : la fiche derriere
+       ne doit pas changer sous elle — la montee validee ensuite sautait un niveau. */
+    if (typeof fondsModauxOuverts === 'function' && fondsModauxOuverts().length) return;
     popUndo();
     return;
   }
@@ -16508,6 +16998,20 @@ window._rollMode = 'normal';
   };
 })();
 
+/* ── Epuisement (2024) : −2 par niveau a tous les tests de d20. La fiche
+   l'affichait sans l'appliquer. Une relance d'Inspiration (des imposes)
+   reprend le bonus deja ajuste. ── */
+(function () {
+  const _orig = window.showDiceRoll;
+  window.showDiceRoll = function (label, bonus, modeOverride, des) {
+    const ex = playerData ? Math.min(5, parseInt(C()?.exhaustion) || 0) : 0;
+    if (ex && !des) {
+      return _orig.call(this, label + ` (Exhaustion −${2 * ex})`, (parseInt(bonus) || 0) - 2 * ex, modeOverride, des);
+    }
+    return _orig.apply(this, arguments);
+  };
+})();
+
 // ADV/DIS/NORM button handlers
 ['adv', 'norm', 'dis'].forEach(mode => {
   document.getElementById('drm-' + mode)?.addEventListener('click', () => {
@@ -16618,7 +17122,7 @@ document.addEventListener('keydown', e => {
            superieur (25 degats → 13 au lieu de 12). */
         const dc = ddConcentration(dmg);
         /* Le meme bonus que la liste des sauvegardes, mods compris. */
-        const saveBonus = bonusSauvegarde(c, 'saveCon', 'con');
+        const saveBonus = bonusSauvegarde(c, 'saveCon', 'con') - 2 * Math.min(5, parseInt(c.exhaustion) || 0);
         /* Le jet est tire ici et affiche tel quel. Il etait relu dans
            l'affichage apres showDiceRoll, qui consommait au passage
            l'Inspiration du joueur sur ce jet qu'il n'a pas demande. */
@@ -16629,6 +17133,8 @@ document.addEventListener('keydown', e => {
           { total, detail: `${roll} ${saveBonus >= 0 ? '+' : '−'} ${Math.abs(saveBonus)} = ${total} · `
                          + (succeeded ? '✓ Concentration kept' : '✗ Concentration broken') },
           roll === 20 ? ' nat20' : roll === 1 ? ' nat1' : '');
+        /* Jet rate, ou tombe a 0 PV (inconscient) : la concentration est rompue. */
+        if (!succeeded || (parseInt(c.pvActuel) || 0) <= 0) breakConcentration();
       }
     }
   };
@@ -16679,6 +17185,7 @@ document.addEventListener('keydown', e => {
           </div>
           <div class="wiz-skills" id="wiz-class-skills"></div>
           <div class="wiz-skills" id="wiz-class-fc"></div>
+          <div class="wiz-skills" id="wiz-class-spells"></div>
           <div class="auth-field" id="wiz-sub1-wrap" style="display:none;">
             <label class="auth-label" for="wiz-sub1">Subclass with level 1 features (optional)</label>
             <select class="auth-input" id="wiz-sub1"></select>
@@ -16711,6 +17218,7 @@ document.addEventListener('keydown', e => {
           <div id="wiz-lang-classe" style="display:none;"></div>
           <div class="wiz-skills" id="wiz-expertise"></div>
           <div class="wiz-preview" id="wiz-bg-preview"></div>
+          <div class="wiz-skills" id="wiz-feat-choices"></div>
         </div>
 
         <!-- 5 · Abilities -->
@@ -16848,7 +17356,7 @@ document.addEventListener('keydown', e => {
         <div class="sr-roll-result" id="sr-roll-result">—</div>
         <div class="sr-total" id="sr-total"></div>
         <div class="sr-btn-row">
-          <button class="btn btn-sm" id="sr-btn-roll" style="border-color:#3a6060;color:#7ababa;"><svg class="ic" aria-hidden="true"><use href="#i-die"></use></svg> Roll 1 die</button>
+          <span id="sr-des-boutons" style="display:contents;"></span>
           <button class="btn btn-sm btn-gold" id="sr-btn-apply" disabled>✚ Apply</button>
           <button class="btn btn-sm" id="sr-btn-cancel" style="color:var(--text-dim);">Cancel</button>
         </div>
@@ -16874,7 +17382,7 @@ document.addEventListener('keydown', e => {
 <!-- ── Bannière mise à jour PWA ── -->
 <div id="sw-update-banner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:99999;background:var(--j-panel,#1a1408);border-top:1px solid var(--gold-dark);padding:0.55rem 1rem;align-items:center;justify-content:center;gap:0.8rem;font-size:0.82rem;color:var(--gold,#c9a96e);">
   <svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg> Une mise à jour est slot available.
-  <button onclick="document.getElementById('sw-update-banner').style.display='none';window._swReg&&window._swReg.waiting&&window._swReg.waiting.postMessage('skipWaiting');" style="background:var(--gold-dark);color:#fff;border:none;border-radius:4px;padding:0.25rem 0.7rem;font-size:0.78rem;cursor:pointer;font-family:'Cinzel',serif;">Actualiser</button>
+  <button onclick="document.getElementById('sw-update-banner').style.display='none';if(window._rechargerPlusTard){location.reload();}else{window._swReg&&window._swReg.waiting&&window._swReg.waiting.postMessage('skipWaiting');}" style="background:var(--gold-dark);color:#fff;border:none;border-radius:4px;padding:0.25rem 0.7rem;font-size:0.78rem;cursor:pointer;font-family:'Cinzel',serif;">Actualiser</button>
   <button onclick="document.getElementById('sw-update-banner').style.display='none';" style="background:none;border:none;color:var(--text-label);cursor:pointer;font-size:0.9rem;">✕</button>
 </div>
 
@@ -17278,7 +17786,9 @@ document.addEventListener('click', e => {
   if (e.target.id === 'btn-open-compendium-feat')  openCompendium('feats');
 });
 
+let _canalJoueur = null, _canalJoueurCoupe = false;
 function startRealtime(username, _retry = 0) {
+  if (_canalJoueur) return;
   const client = getSbClient();
   if (!client) {
     // Lib supabase (deferred) pas encore chargée → réessayer jusqu'à ~5s
@@ -17286,25 +17796,43 @@ function startRealtime(username, _retry = 0) {
     return;
   }
   try {
-    client.channel('joueur-sync-' + username)
+    _canalJoueur = client.channel('joueur-sync-' + username)
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
         table: 'players',
         filter: 'username=eq.' + username
       }, payload => {
-        if (Date.now() - _lastSaveAt < 3000) return;
-        if (Date.now() - _saveScheduledAt < 5000) return; // sauvegarde en cours ou récente
         const newData = payload.new?.data;
         if (!newData || !playerData) return;
+        /* Un autre compte (ancienne session de cet onglet) : ne touche a rien. */
+        if (payload.new?.username && payload.new.username !== currentUser) return;
+        const rev = parseInt(newData._rev) || 0;
+        /* Son propre echo, ou une version deja connue : rien a faire. */
+        if (rev <= _baseJoueurRev) return;
+        if (_envoiEnVol && JSON.stringify(newData) === _envoiEnVol) { poserBaseJoueur(newData); return; }
+        /* Changement du MJ ou d'un autre appareil. Avant, il etait jete s'il
+           tombait pendant une sauvegarde ou une saisie, et rien ne le
+           rattrapait. Maintenant on garde les changements locaux par-dessus. */
+        const base = baseJoueur();
+        remplacerDonnees(base ? fusionDonnees(base, playerData, newData) : newData);
+        poserBaseJoueur(newData);
+        /* Les photos d'annulation datent d'avant ce changement : les rejouer
+           effacerait les degats ou conditions poses par le MJ. */
+        _undoStack.length = 0; _hpUndo = null; _updateUndoBtn();
+        saveLocal(currentUser, null, JSON.stringify(playerData));
         const tag = document.activeElement?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-        Object.assign(playerData, newData);
-        renderAll();
-        updateHpBar();
-        renderHero();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') _rendreApresSaisie = true;
+        else rendreFicheDistante();
       })
-      .subscribe();
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') {
+          /* Reconnecte apres une coupure : rattraper ce qui a change pendant. */
+          if (_canalJoueurCoupe) { _canalJoueurCoupe = false; rattraperFicheDistante(); }
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          _canalJoueurCoupe = true;
+        }
+      });
   } catch(e) {}
 }
 </script>
@@ -17437,7 +17965,19 @@ if ('serviceWorker' in navigator) {
         }
       });
     });
-    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
+    /* Une nouvelle version prend la main : recharger tout de suite perdait une
+       creation, une montee de niveau ou un message en cours. Si quelque chose
+       est en cours, on propose « Actualiser » a la place. */
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const ae = document.activeElement;
+      const saisie = ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && ae.type !== 'checkbox')) && String(ae.value || '').trim();
+      const fenetre = typeof fondsModauxOuverts === 'function' && fondsModauxOuverts().length;
+      const sauvegarde = typeof _saveScheduledAt !== 'undefined' && _saveScheduledAt > _lastSaveAt;
+      if (saisie || fenetre || sauvegarde) {
+        window._rechargerPlusTard = true;
+        document.getElementById('sw-update-banner').style.display = 'flex';
+      } else location.reload();
+    });
   }).catch(() => {});
 }
 </script>

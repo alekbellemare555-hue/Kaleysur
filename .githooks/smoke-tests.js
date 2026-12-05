@@ -94,7 +94,9 @@ function ok(cond, label) {
     extract(J, 'function niveauSortMax(classe, sousClasse, niveau)'),
     extract(J, 'function sortsAutomatiques(c, liste)'),
     extract(J, 'function ficheSort(item, extra)'),
-    extract(J, 'function quotaNouveauxSorts(classe, de, a)'),
+    extract(R, 'const TIERS_LANCEURS'),
+    extract(R, 'function tiersLanceur(classe, sousClasse)'),
+    extract(J, 'function quotaNouveauxSorts(classe, de, a, sousClasse)'),
     extract(J, 'function sortsProposables(c, classe, sousClasse, niveau, liste, mineurs)'),
     extract(J, 'function prerempliPlan(rows, classes)'),
     extract(J, 'function ajouterSortsAuto(c, liste)'),
@@ -133,6 +135,9 @@ function ok(cond, label) {
     extract(J, 'function getFeatureChoice(c, featureName, className)'),
     extract(J, 'function migrerChoixCapacites(c)'),
     extract(J, 'function deDeVie(c)'),
+    extract(J, 'function reserveDesDeVie(c)'),
+    extract(J, 'function poserDesVieUtilises(c, reserve)'),
+    extract(J, 'function rendreEmplacementsPacte(c)'),
     extract(J, 'function attenteKey(u)'),
     extract(J, 'function lireAttente(u)'),
     extract(J, 'function marquerAttente(u, revCloud)'),
@@ -143,6 +148,7 @@ function ok(cond, label) {
     extract(J, 'function ddbCaracteristiques(d, mods)'),
     extract(J, 'function ddbPointsDeVie(d, stats, niveauTotal, mods)'),
     extract(J, 'function migrerNomsAttaques(c)'),
+    extract(J, 'function migrerDegatsObjets(c)'),
     extract(J, 'function setFeatureChoice(c, featureName, className, selection)'),
     extract(J, 'function pendingFeatureChoices(c)'),
     extract(J, 'function cantripsAt(className, level)'),
@@ -171,6 +177,8 @@ function ok(cond, label) {
     extract(J, 'function defaultArmorConfig(c)'),
     extract(J, 'function aResilienceDraconique(c)'),
     extract(J, 'function poserCADraconique(c)'),
+    extract(J, 'function aLeStyle(c, style)'),
+    extract(J, 'function attaqueADistance(atk)'),
     extract(J, 'function calculerCA(c)'),
     extract(J, 'function poserCAManuelle(c, valeur)'),
     extract(J, 'function equippedArmorMismatch(c, inv)'),
@@ -699,7 +707,7 @@ function ok(cond, label) {
     eq(avec('n\'importe quoi', [{ classe:'', niveau:1 }]), 8, 'de de vie : dernier recours');
 
     /* Le repos court doit passer par la, pas re-decouper la chaine. */
-    ok(/const dieType = deDeVie\(c\)/.test(J), 'repos court : lit la taille au lieu de la deviner');
+    ok(/const reserve = reserveDesDeVie\(c\);/.test(J), 'repos court : lit les tailles au lieu de les deviner');
     /* Les trois autres decoupages de « 1d » lisent DND_CLASSES[...].de, dont la
        forme est garantie. C'est la chaine STOCKEE sur le personnage qui ne doit
        plus etre decoupee a l'aveugle, puisqu'elle prend trois formes. */
@@ -1382,7 +1390,7 @@ function ok(cond, label) {
     ok(/const attente = marquerAttente\(currentUser, prevRev\);/.test(ts), 'triggerSave marque l attente');
     ok(/sbUpdateDataGuarded\(currentUser, _json, attente\.base\)/.test(ts),
        'triggerSave attend la revision ou le cloud etait reste');
-    ok(/_lastSaveAt = Date\.now\(\);\s*\n\s*effacerAttente\(currentUser\);/.test(ts), 'succes : l attente est effacee');
+    ok(/_lastSaveAt = Date\.now\(\);\s*\n\s*(?:poserBaseJoueur\(_json\);\s*\n\s*)?effacerAttente\(currentUser\);/.test(ts), 'succes : l attente est effacee');
     ok(/saveConflictSnapshot\(currentUser, _json\);\s*\n\s*effacerAttente\(currentUser\);/.test(ts),
        'conflit : la copie de conflit prend le relais');
     const fl = J.slice(J.indexOf('function flushPendingSave()'), J.indexOf('function flushPendingSave()') + 2600);
@@ -1436,6 +1444,7 @@ function ok(cond, label) {
     ok(/const total = bonusInitiative\(c\);/.test(h), 'bandeau : passe par bonusInitiative');
     eval(extract(J, 'function modsDe(c, cible)'));
     eval(extract(J, 'function bonusInitiative(c)'));
+    eval(extract(J, 'function initiativeAuto(c)'));
     eq(bonusInitiative({ dex:16 }), 3, 'auto : la DEX, une seule fois');
     eq(bonusInitiative({ dex:16, initiative:3 }), 3, 'auto : c.initiative deja ecrit n est pas ajoute a la DEX');
     eq(bonusInitiative({ dex:16, initiative:5, initiativeManuelle:true }), 5, 'manuel : la saisie seule (Alert)');
@@ -2319,6 +2328,8 @@ function ok(cond, label) {
     ok(/document\.getElementById\('btn-undo'\)\?\.addEventListener\('click', popUndo\)/.test(J), 'annuler : le bouton est branche');
     ok(/document\.addEventListener\('focusin', e => \{[\s\S]{0,300}pushUndo\(\);/.test(J), 'annuler : photo avant chaque saisie');
     ok(/el\.id === 'lvlup-confirm'/.test(J), 'annuler : la montee de niveau est annulable');
+    ok(/closest\('button, input, select, \[role="button"\], \.res-pip, \.death-dot, \.vb-death-pip,/.test(J), 'annuler : une photo par pastille cochee');
+    ok(/if \(typeof fondsModauxOuverts === 'function' && fondsModauxOuverts\(\)\.length\) return;\s+popUndo\(\);/.test(J), 'annuler : rien sous une fenetre ouverte');
     ok(/if \(_undoStack\.length && _undoStack\[_undoStack\.length-1\]\.id !== s\.id\) _undoStack\.length = 0;/.test(J), 'annuler : pas de photo d un autre personnage');
     ok(J.includes('role="dialog" aria-modal="true" aria-labelledby="new-char-title"'), 'createur : dialogue accessible');
     ok(J.includes('role="dialog" aria-modal="true" aria-labelledby="lvlup-title"'), 'montee : dialogue accessible');
@@ -2332,13 +2343,108 @@ function ok(cond, label) {
     ok(/doublons\.forEach\(k => wizSkills\.delete\(k\)\);/.test(J), 'createur : competence en double avec l historique rendue');
     ok(J.includes('id="wiz-level"') && /window\._monteeGuidee = \{ id, cible \};/.test(J), 'createur : niveau de depart superieur a 1');
     ok(/const pr = multiclassPrereqCheck\(c, n\);/.test(J), 'montee : prerequis de multiclassage dans la liste');
-    ok(/function renderLvlSpells\(\)/.test(J) && /cc\.spells\.push\(ficheSort\(it, \{ prepared: true \}\)\)/.test(J), 'montee : sorts choisis dans la modale');
+    ok(/function renderLvlSpells\(\)/.test(J) && /cc\.spells\.push\(ficheSort\(it, \{ prepared: !livre \}\)\)/.test(J), 'montee : sorts choisis dans la modale');
     ok(/\$\('lvlup-feat-desc'\)\.innerHTML = '';\s+\$\('lvlup-feat-abil'\)\.innerHTML = '';/.test(J), 'montee : description du don precedent effacee');
     ok(/c\[sel\.dataset\.skill\] = parseInt\(sel\.value\) \|\| 0;/.test(J), 'editeur MJ : l Expertise n est plus effacee');
-    ok(/const avgHp = \(i === 0 \? hitDieNum \+ conMod : Math\.floor\(hitDieNum\/2\)\+1\+conMod\) \+ pvEspece;/.test(J), 'plan : PV avec le bonus d espece');
+    ok(/const avgHp = \(i === 0 \? hitDieNum \+ conMod : Math\.floor\(hitDieNum\/2\)\+1\+conMod\) \+ bonusPv;/.test(J), 'plan : PV avec le bonus d espece');
+    ok(/const bonusPv   = pvEspece \+ pvBonusParNiveau\(c, cls,/.test(J), 'plan : Robuste et Resilience draconique comptees');
+    ok(/Math\.max\(1, rollDiceExpr\(d\.hitDie\)\.total \+ d\.conMod \+ d\.bonusPv\)/.test(J), 'plan : Roll All compte l espece et les dons');
     ['Langue 1', 'Suivant ›', '‹ Retour', 'Tableau standard', "Choisis d\\'a class", 'Outil : ', 'Bourse : ', '— Passer'].forEach(t =>
       ok(!J.includes(t), 'interface anglaise : plus de « ' + t + ' »'));
     ok(!R.includes('const ASI_LEVELS'), 'ASI_LEVELS : constante morte retiree');
+  }
+
+  /* ── Bilan de decembre : calculs de la fiche ── */
+  {
+    /* Des de vie par taille (multiclasse 2024). */
+    const gm = { classes:[{ classe:'Fighter', niveau:5 }, { classe:'Wizard', niveau:3 }], nbDeVie:8, nbDeVieUtilises:6 };
+    const res = reserveDesDeVie(gm);
+    eq(res.map(r => [r.taille, r.total, r.utilises]), [[10, 5, 5], [6, 3, 1]], 'des de vie : une reserve par taille, l ancien total reparti');
+    res[1].utilises = 2; poserDesVieUtilises(gm, res);
+    eq([gm.desVieUtilises, gm.nbDeVieUtilises], [{ 10: 5, 6: 2 }, 7], 'des de vie : total tenu a jour');
+    eq(reserveDesDeVie(gm).map(r => r.utilises), [5, 2], 'des de vie : relus depuis la fiche');
+
+    /* Repos court : seuls les emplacements de pacte reviennent. */
+    const mo = { classes:[{ classe:'Wizard', niveau:5 }, { classe:'Warlock', niveau:2 }], emplacementsUtilises:{ 1:6, 2:3, 3:2 } };
+    rendreEmplacementsPacte(mo);
+    eq(mo.emplacementsUtilises, { 1:4, 2:3, 3:2 }, 'repos court : 2 emplacements de pacte rendus, ceux du Magicien attendent');
+
+    /* CA : Defense et bouclier du Moine. */
+    const g = { dex:12, classes:[{ classe:'Fighter', niveau:3 }], armorConfig:{ mode:'heavy', baseAC:16 } };
+    setFeatureChoice(g, 'Fighting Style', 'Fighter', ['Defense']);
+    eq(calculerCA(g).ca, 17, 'Defense : +1 en armure');
+    g.armorConfig = { mode:'unarmored' };
+    eq(calculerCA(g).ca, 11, 'Defense : rien sans armure');
+    const moine = { dex:16, sag:16, classes:[{ classe:'Monk', niveau:3 }], armorConfig:{ mode:'unarmoredMonk' } };
+    eq(calculerCA(moine).ca, 16, 'Moine : 10 + DEX + SAG');
+    moine.armorConfig.shield = true;
+    eq(calculerCA(moine).ca, 15, 'Moine avec bouclier : 10 + DEX + 2, plus la SAG');
+
+    /* Alert : le bonus de maitrise a l'initiative. */
+    eval(extract(J, 'function initiativeAuto(c)'));
+    eq(initiativeAuto({ dex:14, classes:[{ classe:'Fighter', niveau:1 }], customFeatures:[{ name:'Alert' }] }), 4, 'Alert : DEX + bonus de maitrise');
+    eq(initiativeAuto({ dex:14, classes:[{ classe:'Fighter', niveau:1 }] }), 2, 'sans Alert : DEX seule');
+    ok(/if \(String\(e\.target\.value\)\.trim\(\) === ''\) \{\s+c\.initiativeManuelle = false;/.test(J), 'initiative : champ vide = retour a l automatique');
+
+    /* Degats : le modificateur suit la caracteristique. */
+    ok(/const expr = degatsAttaque\(C\(\), atk\);/.test(J), 'degats : le jet ajoute le modificateur courant');
+    const vieux = { for:16, attaques:[{ fromItem:'Longsword', degats:'1d8+3', atkType:'for' }, { fromItem:'Dagger', degats:'1d4+5', atkType:'for' }] };
+    eq(migrerDegatsObjets(vieux), true, 'migration : attaque d objet au modificateur courant');
+    eq([vieux.attaques[0].degats, vieux.attaques[0].addMod], ['1d8', true], 'migration : le de seul, modificateur dynamique');
+    eq(vieux.attaques[1].degats, '1d4+5', 'migration : une valeur saisie (+5) est gardee');
+
+    /* Epuisement, concentration, CON naturelle. */
+    ok(J.includes('(Exhaustion −') && /\(parseInt\(bonus\) \|\| 0\) - 2 \* ex, modeOverride, des\)/.test(J), 'epuisement : −2 par niveau sur les jets de d20');
+    ok(J.includes('title="Level 5 — −10 to all d20 Tests · Speed −25 ft"'), 'epuisement : regle 2024 au niveau 5');
+    ok(/if \(!succeeded \|\| \(parseInt\(c\.pvActuel\) \|\| 0\) <= 0\) breakConcentration\(\);/.test(J), 'concentration : rompue sur un jet rate ou a 0 PV');
+    ok(/\['Incapacitated', 'Stunned', 'Paralyzed', 'Petrified', 'Unconscious'\]\.includes\(cond\)/.test(J), 'concentration : rompue par Incapacitated et ses cousines');
+    ok(/const conAvant = Math\.floor\(\(\(parseInt\(scoreBase\(c, 'con'\)\) \|\| 10\) - 10\) \/ 2\);/.test(J), 'PV : rattrapage sur la CON naturelle');
+    {
+      /* Amulet of Health + ASI de CON : aucun PV max perdu. */
+      const m = hero({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:7, customSousClasse:'' }], con:14, pvMax:60, pvActuel:60 });
+      synchroniserObjets(m, { items:[{ name:'Amulet of Health', attuned:true }] });
+      const pvAvant = m.pvMax;
+      applyLevelUp(m, planLevelUp(m, 'Fighter'), { hp:10, asiMode:'abil', asiA:'con' });
+      eq(m.con, 19, 'Amulet : CON effective toujours 19');
+      eq(m.pvMax, pvAvant + 10, 'Amulet + ASI de CON : seulement les PV du niveau, rien de perdu');
+      eq(synchroniserObjets(m, { items:[{ name:'Amulet of Health', attuned:false }] }), true, 'amulette retiree');
+      /* Sans l'amulette : 60 au niveau 7 (CON 14), niveau 8 = 6 au de + 3 (CON 16), et +1 retroactif sur 7 niveaux = 76. */
+      eq(m.pvMax, 76, 'amulette retiree : les PV de la CON naturelle 16, rien de perdu');
+    }
+  }
+
+  /* ── Bilan de decembre : creation, montee, plan ── */
+  {
+    /* Tiers-lanceurs 2024 (tables du wiki 2024). */
+    const ek = tiersLanceur('Fighter', 'Eldritch Knight');
+    ok(!!ek && ek.liste === 'Wizard' && ek.caract === 'INT', 'Chevalier occulte : liste du Magicien, INT');
+    eq([3, 4, 7, 10, 13, 20].map(n => ek.prepares[n - 1]), [3, 4, 5, 7, 9, 13], 'Chevalier occulte : sorts prepares (table 2024)');
+    eq([ek.mineurs(3), ek.mineurs(10)], [2, 3], 'Chevalier occulte : 2 sorts mineurs, 3 au niveau 10');
+    eq([tiersLanceur('Rogue', 'Arcane Trickster').mineurs(3), tiersLanceur('Rogue', 'Arcane Trickster').mineurs(10)], [3, 4], 'Filou arcanique : 3 sorts mineurs (Mage Hand compris), 4 au 10');
+    eq(quotaNouveauxSorts('Fighter', 2, 3, 'Eldritch Knight'), 3, 'Chevalier occulte 3 : 3 sorts a choisir');
+    eq(quotaNouveauxSorts('Fighter', 6, 7, 'Eldritch Knight'), 1, 'Chevalier occulte 7 : 1 de plus');
+    eq(quotaNouveauxSorts('Fighter', 6, 7, 'Champion'), 0, 'Champion : aucun');
+    {
+      const L = JSON.parse(staged('spells-2024.json').replace(/^﻿/, ''));
+      const o = sortsProposables({ spells: [] }, 'Fighter', 'Eldritch Knight', 3, L, false);
+      ok(o.options.length > 5 && o.options.every(n => { const sp = L.find(x => x.name === n); return sp.classes.includes('Wizard') && sp.level === 1; }), 'Chevalier occulte 3 : sorts de Magicien de niveau 1');
+    }
+    {
+      /* Caracteristique d'incantation posee a la montee. */
+      const c = hero({ classes:[{ classe:'Fighter', sousClasse:'', niveau:2, customSousClasse:'' }], caractSort:'' });
+      applyLevelUp(c, planLevelUp(c, 'Fighter', { subclass:'Eldritch Knight' }), { hp:6, subclass:'Eldritch Knight' });
+      eq(c.caractSort, 'INT', 'Chevalier occulte : INT posee a la montee');
+      const m = hero({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:3, customSousClasse:'' }], caractSort:'' });
+      applyLevelUp(m, planLevelUp(m, 'Cleric'), { hp:5 });
+      eq(m.caractSort, 'SAG', 'Guerrier → Clerc : SAG posee au multiclassage');
+    }
+    ok(/fcPick = \{\}; expertisePick = new Set\(\);\s+refresh\(\);/.test(J), 'montee : changer de classe vide les choix de l autre classe');
+    ok(/poserHp\(Math\.max\(1, r\.total \+ plan\.conMod \+ plan\.speciesHp \+ \(plan\.featHp \|\| 0\)\)\)/.test(J), 'montee : le jet de PV compte Robuste, minimum 1');
+    ok(/const v = parseInt\(scoreBase\(C\(\), k\)\) \|\| 10;   \/\/ le score naturel/.test(J), 'ASI : juge le score naturel, pas celui d un objet');
+    ok(/const f = ficheDon\(sel\.value\) \|\| \{\};/.test(J), 'plan : un don d origine ne leve plus d erreur');
+    ok(/function renderWizSpells\(\)/.test(J) && /wizSorts\.sorts\.forEach\(n => ajouter\(n, \{ prepared: !livre \}\)\);/.test(J), 'createur : sorts du niveau 1 choisis');
+    ok(/if \(d\.don === 'Skilled'\) d\.comp\.forEach/.test(J) && /if \(d\.don === 'Magic Initiate'\)/.test(J), 'createur : choix de Skilled et Magic Initiate appliques');
+    ok(/if \(bg\.feat === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
   }
 
   /* ── Weapon Mastery : un choix, selon la classe et le niveau ── */
@@ -3156,7 +3262,7 @@ function ok(cond, label) {
     const magicien = { for:8,  dex:14, classes:[{ classe:'Wizard',  niveau:5 }] };
     const roublard = { for:10, dex:18, classes:[{ classe:'Rogue',   niveau:5 }] };
     eq(attackFromItem({ name:'Longsword', dmg:'1d8', dmgType:'Slashing', weaponCat:'martial' }, guerrier),
-       { name:'Longsword', degats:'1d8+3', typeDegat:'Slashing', atkType:'for', prof:true, bonus:'', fromItem:'Longsword' },
+       { name:'Longsword', degats:'1d8', addMod:true, ranged:false, typeDegat:'Slashing', atkType:'for', prof:true, bonus:'', fromItem:'Longsword' },
        'arme du compendium -> ligne d attaque');
     eq(attackFromItem({ name:'Rapier', dmg:'1d8', finesse:true }, roublard).atkType, 'dex',
        'finesse : la meilleure des deux caracteristiques');
@@ -3172,7 +3278,7 @@ function ok(cond, label) {
     eq(isProficientWith({ classes:[{ classe:'ClasseInconnue' }] }, 'martial'), true,
        'classe inconnue : aucun malus invente');
     // Repli sur STARTING_WEAPONS quand l'objet n'a pas ete importe du compendium
-    eq(attackFromItem({ name:'Greataxe' }, guerrier).degats, '1d12+3',
+    eq(attackFromItem({ name:'Greataxe' }, guerrier).degats, '1d12',
        'arme saisie a la main : repli sur les armes connues');
     eq(attackFromItem({ name:'Rope, Hempen' }, guerrier), null, 'un objet quelconque ne cree pas d attaque');
     eq(attackFromItem({ name:'Chain Mail' }, guerrier), null, 'une armure ne cree pas d attaque');
@@ -3708,8 +3814,42 @@ function ok(cond, label) {
     extract(D, 'const DM_SAVES'),
     extract(D, 'function dmMod(score)'),
     extract(D, 'function dmFmt(n)'),
+    extract(D, 'function dmSansArmure(c)'),
+    extract(D, 'function dmModsDe(c, cible)'),
+    extract(D, 'function dmClassesTexte(c)'),
     extract(D, 'function dmCalc(c)'),
   ].join('\n'));
+
+  /* Bilan de decembre : le MJ voit les modificateurs et les objets. */
+  {
+    const avecCape = { niveau: 5, dex: 14, sag: 12, ca: 16, initiative: 2, saveDex: true,
+      modsObjets: [{ cible: 'ac', val: 1 }, { cible: 'all_sv', val: 1 }], mods: [{ on: true, cible: 'init', val: '1' }] };
+    const k = dmCalc(avecCape);
+    eq(k.ac, 17, 'MJ : CA avec le Cloak of Protection');
+    eq(k.save({ key: 'saveDex', attr: 'dex' }).val, 2 + 3 + 1, 'MJ : sauvegarde avec l objet');
+    eq(k.init, 3, 'MJ : initiative avec les mods');
+    eq(dmCalc({ niveau: 5, ca: 12, modsObjets: [{ cible: 'ac', val: 2, sansArmure: true }], armorConfig: { mode: 'heavy' } }).ac, 12, 'MJ : Bracers en armure lourde, rien');
+    eq(dmClassesTexte({ classes: [{ classe: 'Fighter', niveau: 3 }, { classe: 'Wizard', niveau: 2 }] }), 'Fighter 3 / Wizard 2', 'MJ : toutes les classes');
+  }
+  {
+    const PACTE_OCCULTISTE = new Function(extract(D, 'const PACTE_OCCULTISTE') + ' return PACTE_OCCULTISTE;')();
+    eval(extract(D, 'function reposLongCommun(c)'));
+    const c = { nbDeVieUtilises: 4, desVieUtilises: { 10: 4 }, exhaustion: 2, concentration: 'Bless', conditions: ['Concentrating', 'Poisoned'] };
+    reposLongCommun(c);
+    eq([c.nbDeVieUtilises, c.exhaustion, c.concentration, c.conditions], [0, 1, '', ['Poisoned']], 'MJ : repos long rend les des de vie, un epuisement, finit la concentration');
+    eq([PACTE_OCCULTISTE[1], PACTE_OCCULTISTE[4], PACTE_OCCULTISTE[10], PACTE_OCCULTISTE[16]], [[2, 1], [2, 3], [3, 5], [4, 5]], 'MJ : magie de pacte 2024');
+    ok(/c\.emplacementsUtilises\[niv\] = Math\.max\(0, \(parseInt\(c\.emplacementsUtilises\[niv\]\) \|\| 0\) - nb\);/.test(D), 'MJ : repos court, seuls les emplacements de pacte');
+    ok(/const r = applyDamageWithTemp\(\{ hp: avant, temp: c\.pvTemp \}, -delta\);/.test(D), 'MJ : les PV temporaires absorbent les degats du panneau');
+    ok(/if \(avant === 0 && c\.pvActuel > 0\) \{ c\.mortSucces = 0; c\.mortEchecs = 0; \}/.test(D), 'MJ : un soin a 0 PV remet les jets de mort a zero');
+    ok(/function trierCombattants\(\)/.test(D) && (D.match(/trierCombattants\(\);/g) || []).length >= 5, 'MJ : ajouter un combattant garde le tour');
+    ok(/initState\.round = 1;\s+initState\.currentIdx = initState\.combatants\.length \? 0 : -1;/.test(D), 'MJ : Lancer tous demarre un combat neuf');
+    ok(!/saveLocalState/.test(D), 'MJ : les actions de groupe sur les monstres sont enregistrees');
+    ok(/const slot = persoRepresentatif\(p\)\[1\];/.test(D), 'MJ : le butin va au personnage de la campagne affichee');
+    ok(/async function changerVueTiroir\(changer\)/.test(D) && (D.match(/changerVueTiroir\(\(\) =>/g) || []).length === 3, 'MJ : changer de vue dans le tiroir enregistre d abord');
+    ok(/data-field="species"/.test(D) && /data-field="historique"/.test(D) && /data-field="traits"/.test(D) && !/data-field="race"/.test(D), 'MJ : champs du tiroir branches sur ceux de la fiche');
+    ok(/if \(Array\.isArray\(_chatRooms\) && !_chatRooms\.includes\(salon\)\) return;/.test(D), 'MJ : non-lus seulement pour les salons affiches');
+    ok(/#player-drawer\.open, \.modal-overlay\.open, #but-overlay\.open'\)\) return;/.test(D), 'MJ : pas de tour suivant derriere une fenetre');
+  }
 
   // Rogue niv 5 : DEX 16, SAG 13, expertise Perception, prof Discrétion, save DEX
   const rogue = { niveau: 5, for: 8, dex: 16, con: 14, int: 13, sag: 13, cha: 10,
@@ -5257,6 +5397,89 @@ function ok(cond, label) {
   ok(staged('service-worker.js').includes("'items-hors-srd-2024.json'"), 'service worker : objets hors SRD pre-caches');
 }
 
+/* ══════════ Synchro joueur ↔ MJ : fusion a trois versions ══════════ */
+{
+  const Dm = staged('dm.html');
+  const Jx = staged('joueurs.html');
+  const bout = (src, debut, fin) => src.slice(src.indexOf(debut), src.indexOf(fin));
+  /* Le moteur cote joueur. */
+  const { fusionDonnees, cheminsModifies } = new Function(
+    bout(Jx, 'function _estObjet(v)', 'function poserBaseJoueur(')
+    + ' return { fusionDonnees, cheminsModifies };')();
+  const base = { _rev: 4, characters: { a: { character: { pvActuel: 30, conditions: [], notes: 'x' }, inventory: { items: [1] } } } };
+  const joueur = JSON.parse(JSON.stringify(base)); joueur.characters.a.character.notes = 'nouvelle note'; joueur.characters.a.inventory.items.push(2);
+  const mj = JSON.parse(JSON.stringify(base)); mj._rev = 5; mj.characters.a.character.pvActuel = 18; mj.characters.a.character.conditions = ['Poisoned'];
+  const f = fusionDonnees(base, joueur, mj);
+  eq(f.characters.a.character.pvActuel, 18, 'fusion : les degats du MJ restent');
+  eq(f.characters.a.character.conditions, ['Poisoned'], 'fusion : la condition du MJ reste');
+  eq(f.characters.a.character.notes, 'nouvelle note', 'fusion : la note du joueur reste');
+  eq(f.characters.a.inventory.items, [1, 2], 'fusion : l objet ajoute par le joueur reste');
+  eq(f._rev, 5, 'fusion : la revision est celle du serveur');
+  const sansCle = JSON.parse(JSON.stringify(base)); delete sansCle.characters.a.character.notes;
+  ok(!('notes' in fusionDonnees(base, sansCle, mj).characters.a.character), 'fusion : une suppression est rejouee');
+  eq(cheminsModifies(base, JSON.parse(JSON.stringify(base))), [], 'fusion : rien de change, rien a rejouer');
+
+  /* L'ecriture du MJ : un joueur ecrit entre la lecture et l'envoi. */
+  {
+    const code = bout(Dm, 'const _baseMJ = {};', '/* ══════════════════════════════════════════\n   Session / Auth');
+    let serveur = { _rev: 7, characters: { a: { character: { pvActuel: 40, emplacementsUtilises: { 1: 0 } } } } };
+    let lectures = 0, envois = 0;
+    const sbGetPlayer = async () => {
+      lectures++;
+      /* Juste apres la premiere lecture du MJ, le joueur coche un emplacement. */
+      const copie = JSON.parse(JSON.stringify(serveur));
+      if (lectures === 1) { serveur.characters.a.character.emplacementsUtilises[1] = 1; serveur._rev = 8; }
+      return { data: copie };
+    };
+    const sbFetch = async (url, opts) => {
+      envois++;
+      const cond = /_rev=eq\.(\d+)/.exec(url);
+      const ecrit = JSON.parse(opts.body).data;
+      if (cond && parseInt(cond[1]) !== serveur._rev) return { ok: true, json: async () => [] };
+      serveur = ecrit;
+      return { ok: true, json: async () => [{ username: 'aria' }] };
+    };
+    const { sauverJoueurMJ, poserBase } = new Function('allPlayers', 'sbGetPlayer', 'sbFetch',
+      code + ' return { sauverJoueurMJ, poserBase };')(
+      globalThis.__joueursMJ = [{ username: 'aria', data: JSON.parse(JSON.stringify({ _rev: 7, characters: { a: { character: { pvActuel: 40, emplacementsUtilises: { 1: 0 } } } } })) }],
+      sbGetPlayer, sbFetch);
+    poserBase('aria', globalThis.__joueursMJ[0].data);
+    globalThis.__joueursMJ[0].data.characters.a.character.pvActuel = 33;   // le MJ inflige 7 degats
+    globalThis.__testMJ = sauverJoueurMJ('aria').then(() => {
+      eq(serveur.characters.a.character.pvActuel, 33, 'MJ : ses degats sont ecrits');
+      eq(serveur.characters.a.character.emplacementsUtilises[1], 1, 'MJ : l emplacement coche par le joueur entre-temps n est pas efface');
+      eq(serveur._rev, 9, 'MJ : ecrit apres la revision du joueur');
+      eq(envois, 2, 'MJ : premier envoi refuse, second accepte');
+    });
+  }
+
+  /* Branchements. */
+  ok(/schedulePlayerSave\(username\) \{[\s\S]{0,200}_commitPlayerSave\(username\)/.test(Dm), 'MJ : les panneaux passent par la fusion');
+  ok(!/await sbUpdateData\(/.test(Dm), 'MJ : plus d ecriture sans condition de revision');
+  ok(/allPlayers\[idx\]\.data = enAttente && base \? fusionMJ\(base, allPlayers\[idx\]\.data, row\.data\) : row\.data;/.test(Dm), 'MJ : ses changements en attente survivent a la mise a jour du joueur');
+  ok(/if \(_rtCoupe\) \{ _rtCoupe = false; rattraperApresCoupure\(\); \}/.test(Dm), 'MJ : rattrapage apres une coupure');
+  ok(/if \(document\.visibilityState === 'visible' && currentUser\) rattraperApresCoupure\(\);/.test(Dm), 'MJ : rattrapage au retour sur la page');
+  ok(Dm.indexOf('restoreDmState();\n  await refreshAllPlayers();') > 0, 'MJ : son etat local est restaure avant le chargement reseau');
+  ok(/_rendusDiffs\.chips = true/.test(Dm) && /_rendusDiffs\.tiroir = true/.test(Dm), 'MJ : pas de redessin sous une saisie, redessin a la sortie du champ');
+  ok(!/if \(Date\.now\(\) - _saveScheduledAt < 5000\) return;/.test(Jx), 'joueur : les mises a jour du MJ ne sont plus jetees');
+  ok(/if \(payload\.new\?\.username && payload\.new\.username !== currentUser\) return;/.test(Jx), 'joueur : un autre compte ne touche pas a la fiche');
+  ok(/_undoStack\.length = 0; _hpUndo = null; _updateUndoBtn\(\);/.test(Jx), 'joueur : l annulation n efface pas les changements du MJ');
+  ok(/_chaineSauvegarde = _chaineSauvegarde\.then\(envoyerSauvegarde, envoyerSauvegarde\);/.test(Jx), 'joueur : une sauvegarde a la fois');
+  ok(/const fusion = fusionDonnees\(baseEnvoi, JSON\.parse\(_json\), row\.data\);/.test(Jx), 'joueur : un conflit est fusionne avant la banniere');
+  ok(/saveSession\(username\);\s+await demarrerSession\(username\);/.test(Jx), 'joueur : la connexion par formulaire garde les modifications hors ligne');
+  ok(/location\.reload\(\);/.test(bout(Jx, "getElementById('btn-logout').addEventListener", "/* ── Sélecteur de personnage ── */")), 'joueur : la deconnexion repart d une page neuve');
+
+  /* Lot donnees cote joueur. */
+  ok(/const fusion = fusionDonnees\(adminEditBase, adminEditData, row\.data\);/.test(Jx), 'admin : enregistrement par fusion, sans ecraser la fiche');
+  ok((Jx.match(/collecterOngletAdmin\(\);/g) || []).length >= 7, 'admin : saisie recopiee avant chaque changement d onglet, de personnage, de ligne');
+  ok(/data-sk="name" value="\$\{esc\(sp\.name \?\? sp\.nom \?\? ''\)\}"/.test(Jx) && /data-sk="level"/.test(Jx), 'admin : onglet Spells sur les champs de la fiche');
+  ok(/if \(snap\.ts && age > 7 \* 864e5\) \{ clearConflictSnapshot\(user\); return; \}/.test(Jx), 'conflit : copie de plus de 7 jours oubliee');
+  ok(/Replace the whole account with the version set aside/.test(Jx), 'conflit : restaurer demande confirmation');
+  ok(/canvasPages = \[\];\s+_canvasPourChar = playerData\?\.activeCharId \|\| null;/.test(Jx), 'dessins : un personnage ne recoit plus ceux d un autre');
+  ok(/if \(!r \|\| !r\.ok\) throw new Error/.test(Jx) && /Message not sent/.test(Jx), 'chat : un message refuse reste dans le champ');
+  ok(/if \(saisie \|\| fenetre \|\| sauvegarde\) \{\s+window\._rechargerPlusTard = true;/.test(Jx), 'mise a jour : pas de rechargement en pleine saisie');
+}
+
 /* ══════════ Plaques 3D du calendrier (tools/calendrier-3d.js) ══════════ */
 {
   /* Le générateur se charge depuis la version stagée, comme tout le reste : le
@@ -5356,10 +5579,13 @@ function ok(cond, label) {
      'contrôle : une plaque plus grande que le plateau est signalée');
 }
 
-/* ══════════ Verdict ══════════ */
+/* ══════════ Verdict ══════════
+   Apres les tests asynchrones (ecriture du MJ sur un serveur simule). */
+(globalThis.__testMJ || Promise.resolve()).catch(e => { failures.push('test asynchrone : ' + e.message); }).then(() => {
 if (failures.length) {
   console.error(`✗ Smoke-tests : ${failures.length} échec(s) sur ${assertions} assertions`);
   failures.forEach(f => console.error('  • ' + f));
   process.exit(1);
 }
 console.log(`✓ Smoke-tests OK (${assertions} assertions)`);
+});
