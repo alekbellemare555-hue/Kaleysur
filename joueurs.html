@@ -3605,7 +3605,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
               <div class="exhaust-pip" data-ex="2" role="button" tabindex="0" title="Level 2 — −4 to all d20 Tests · Speed −10 ft" aria-label="Exhaustion 2"></div>
               <div class="exhaust-pip" data-ex="3" role="button" tabindex="0" title="Level 3 — −6 to all d20 Tests · Speed −15 ft" aria-label="Exhaustion 3"></div>
               <div class="exhaust-pip" data-ex="4" role="button" tabindex="0" title="Level 4 — −8 to all d20 Tests · Speed −20 ft" aria-label="Exhaustion 4"></div>
-              <div class="exhaust-pip" data-ex="5" role="button" tabindex="0" title="Level 5 — −5 + Speed halved" aria-label="Exhaustion 5"></div>
+              <div class="exhaust-pip" data-ex="5" role="button" tabindex="0" title="Level 5 — −10 to all d20 Tests · Speed −25 ft" aria-label="Exhaustion 5"></div>
               <div class="exhaust-pip" data-ex="6" role="button" tabindex="0" title="Level 6 — Death" aria-label="Exhaustion 6"></div>
             </div>
             <span class="exhaustion-desc" id="exhaustion-desc"></span>
@@ -6478,6 +6478,7 @@ function migrateToMulticlass(c) {
      que ce soit s'en serve. */
   if (migrerChoixCapacites(c)) migre = true;
   if (migrerNomsAttaques(c)) migre = true;
+  if (migrerDegatsObjets(c)) migre = true;
   if (migrerEmplacements(c)) migre = true;
   if (migrerRessources2024(c)) migre = true;
   if (migre) triggerSave();
@@ -7052,7 +7053,13 @@ function renderHero() {
   const initEl = document.getElementById('vb-hero-init');
   const spdEl  = document.getElementById('vb-hero-speed');
   if (caEl)   caEl.textContent  = (parseInt(c.ca) || 10) + getMod('ac') || '10';
-  if (spdEl)  spdEl.textContent = c.vitesse || '30';
+  if (spdEl) {
+    /* Epuisement 2024 : −5 ft par niveau. */
+    const ex = Math.min(5, parseInt(c.exhaustion) || 0);
+    const v = parseInt(c.vitesse) || 30;
+    spdEl.textContent = ex ? Math.max(0, v - 5 * ex) : (c.vitesse || '30');
+    spdEl.title = ex ? `${v} ft − ${5 * ex} ft (Exhaustion ${ex})` : '';
+  }
   if (initEl) {
     /* c.initiative EST le bonus total (DEX en auto, saisie en manuel), et le MJ
        le lit ainsi. Y rajouter la DEX faisait passer +3 a +6 des le second
@@ -7169,12 +7176,12 @@ function updateModifier(key) {
   if (key === 'dex') {
     const c = C();
     if (!c.initiativeManuelle) {
-      const dexMod = mod(abilScore('dex'));
+      const dexMod = initiativeAuto(c);
       c.initiative = dexMod;
       const inp = document.getElementById('inp-initiative');
       if (inp) inp.value = dexMod >= 0 ? '+' + dexMod : dexMod;
       const lbl = document.getElementById('init-auto-label');
-      if (lbl) lbl.textContent = (dexMod >= 0 ? '+' : '') + dexMod + ' DEX';
+      if (lbl) lbl.textContent = (dexMod >= 0 ? '+' : '') + dexMod + (aLeDon(c, 'Alert') ? ' DEX + PB (Alert)' : ' DEX');
     }
   }
 }
@@ -7425,8 +7432,12 @@ function bonusSauvegarde(c, key, attr) {
 /** Bonus total d'initiative. c.initiative est le total saisi en mode manuel ;
     en automatique c'est la DEX courante. Plus les modificateurs. */
 function bonusInitiative(c) {
-  const base = c.initiativeManuelle ? (parseInt(c.initiative) || 0) : mod(parseInt(c.dex) || 10);
+  const base = c.initiativeManuelle ? (parseInt(c.initiative) || 0) : initiativeAuto(c);
   return base + modsDe(c, 'init');
+}
+/** Initiative automatique : DEX, plus le bonus de maitrise avec le don Alert (2024). */
+function initiativeAuto(c) {
+  return mod(parseInt(c.dex) || 10) + (aLeDon(c, 'Alert') ? pb(getTotalLevel(c)) : 0);
 }
 
 /** DD du jet de concentration apres des degats (regle 2024) : 10 ou la moitie
@@ -7490,12 +7501,12 @@ function renderCombat() {
   const c = C();
   // Initiative auto-DEX si pas de valeur manuelle
   if (!c.initiativeManuelle) {
-    const dexMod = mod(abilScore('dex'));
+    const dexMod = initiativeAuto(c);
     c.initiative = dexMod;
     const inp = document.getElementById('inp-initiative');
     if (inp) inp.value = dexMod >= 0 ? '+' + dexMod : String(dexMod);
     const lbl = document.getElementById('init-auto-label');
-    if (lbl) lbl.textContent = (dexMod >= 0 ? '+' : '') + dexMod + ' DEX';
+    if (lbl) lbl.textContent = (dexMod >= 0 ? '+' : '') + dexMod + (aLeDon(c, 'Alert') ? ' DEX + PB (Alert)' : ' DEX');
   } else {
     const inp = document.getElementById('inp-initiative');
     if (inp) inp.value = c.initiative || 0;
@@ -7617,6 +7628,33 @@ function renderPrepStyle() {
 }
 
 /* ── Attaques ── */
+/** Expression de degats d'une attaque : son de, le modificateur de
+    caracteristique pour une attaque d'objet (addMod), puis les mods de degats. */
+function degatsAttaque(c, atk) {
+  if (!atk?.degats) return '';
+  let e = String(atk.degats);
+  const t = (atk.atkType || '').toLowerCase();
+  if (atk.addMod && ['for', 'dex', 'con', 'int', 'sag', 'cha'].includes(t)) {
+    const m = mod(parseInt(c[t]) || 10);
+    if (m) e += (m > 0 ? '+' : '') + m;
+  }
+  return e + getDmgMod();
+}
+/** Attaque a distance : drapeau de l'objet, sinon la table des armes. */
+function attaqueADistance(atk) {
+  if (typeof atk?.ranged === 'boolean') return atk.ranged;
+  if (typeof STARTING_WEAPONS === 'undefined') return false;
+  const nom = atk?.fromItem || atk?.name || '';
+  const k = STARTING_WEAPONS[nom] ? nom : Object.keys(STARTING_WEAPONS).find(w => nom.includes(w));
+  const w = k && STARTING_WEAPONS[k];
+  return !!w && w.abil === 'dex' && !w.finesse;
+}
+/** Style de combat choisi (Fighting Style ou Additional Fighting Style), toutes classes. */
+function aLeStyle(c, style) {
+  return getClasses(c).some(cl => ['Fighting Style', 'Additional Fighting Style']
+    .some(f => (getFeatureChoice(c, f, cl.classe) || []).includes(style)));
+}
+
 function calcAtkBonus(atk) {
   const c = C(); const profBonus = pb(getTotalLevel(c));
   const t = (atk.atkType || '').toLowerCase();
@@ -7629,9 +7667,15 @@ function calcAtkBonus(atk) {
   const globalAtk = getMod('atk');
   if (abilLabels[t]) {
     const m = mod(abilScore(t));
-    const total = m + (atk.prof ? profBonus : 0) + globalAtk;
+    /* Mod « STR (stat) » : il porte sur les jets de cette caracteristique,
+       attaques comprises (il ne comptait que pour les competences et sauvegardes). */
+    const modStat = modsDe(c, t);
+    /* Archery : +2 aux attaques avec une arme a distance. */
+    const archerie = aLeStyle(c, 'Archery') && attaqueADistance(atk) ? 2 : 0;
+    const total = m + (atk.prof ? profBonus : 0) + globalAtk + modStat + archerie;
     const sign = total >= 0 ? '+' : '';
-    const tip = `${abilLabels[t]} ${m >= 0 ? '+' : ''}${m}` + (atk.prof ? ` + Prof. +${profBonus}` : '') + (globalAtk ? ` + Mod. ${globalAtk >= 0 ? '+' : ''}${globalAtk}` : '') + ` = ${sign}${total}`;
+    const tip = `${abilLabels[t]} ${m >= 0 ? '+' : ''}${m}` + (atk.prof ? ` + Prof. +${profBonus}` : '') + (globalAtk ? ` + Mod. ${globalAtk >= 0 ? '+' : ''}${globalAtk}` : '')
+      + (modStat ? ` + ${abilLabels[t]} mod ${modStat >= 0 ? '+' : ''}${modStat}` : '') + (archerie ? ' + Archery +2' : '') + ` = ${sign}${total}`;
     return { val: sign + total, tip, num: total };
   }
   const v = atk.bonus || '—';
@@ -7651,8 +7695,9 @@ function renderAttacks() {
   const isMobile = true;
   attacks.forEach((atk, i) => {
     const ab = calcAtkBonus(atk);
-    const sup = atk.degats ? getDmgMod() : '';
-    const dmgLine = [atk.degats + sup, atk.typeDegat].filter(Boolean).join(' ') || '—';
+    const expr = degatsAttaque(c, atk);
+    const sup = atk.degats ? expr.slice(String(atk.degats).length) : '';
+    const dmgLine = [expr, atk.typeDegat].filter(Boolean).join(' ') || '—';
     const statSelOpts = [['','—'],['for','STR'],['dex','DEX'],['int','INT'],['sag','WIS'],['cha','CHA'],['sort','Spell']].map(([val, lbl]) =>
       `<option value="${val}"${(atk.atkType||'') === val ? ' selected' : ''}>${lbl}</option>`
     ).join('');
@@ -9031,6 +9076,45 @@ function undoDdbImport() {
 function doShortRest() {
   openShortRestModal();
 }
+/* Des de vie par taille (regles 2024 du multiclassage : chaque classe garde
+   les siens, seuls des des de meme taille se regroupent). c.desVieUtilises
+   = { 10: 2, 6: 1 } ; c.nbDeVieUtilises reste leur total (lu ailleurs). */
+function reserveDesDeVie(c) {
+  const parTaille = {};
+  getClasses(c).forEach(cl => {
+    const d = parseInt(String((typeof DND_CLASSES !== 'undefined' && DND_CLASSES[cl.classe]?.de) || '').replace(/^1?d/, ''));
+    if (d) parTaille[d] = (parTaille[d] || 0) + (parseInt(cl.niveau) || 0);
+  });
+  if (!Object.keys(parTaille).length) parTaille[deDeVie(c)] = parseInt(c.nbDeVie) || getTotalLevel(c) || 1;
+  const tailles = Object.keys(parTaille).map(Number).sort((a, b) => b - a);
+  let utilises = c.desVieUtilises;
+  if (!utilises || typeof utilises !== 'object') {
+    /* Fiche d'avant : le total depense est reparti en commencant par les plus gros des. */
+    utilises = {};
+    let reste = parseInt(c.nbDeVieUtilises) || 0;
+    tailles.forEach(t => { const n = Math.min(reste, parTaille[t]); utilises[t] = n; reste -= n; });
+  }
+  return tailles.map(t => ({ taille: t, total: parTaille[t], utilises: Math.min(parTaille[t], parseInt(utilises[t]) || 0) }));
+}
+function poserDesVieUtilises(c, reserve) {
+  c.desVieUtilises = {};
+  reserve.forEach(r => { c.desVieUtilises[r.taille] = r.utilises; });
+  c.nbDeVieUtilises = reserve.reduce((n, r) => n + r.utilises, 0);
+}
+/* Repos court : seuls les emplacements de pacte reviennent. Ils partagent le
+   compteur de leur niveau avec ceux des autres classes : on retire au plus
+   leur nombre, au lieu de remettre le niveau a zero. */
+function rendreEmplacementsPacte(c) {
+  const wl = getClasses(c).filter(cl => cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
+  if (!wl) return false;
+  const pacte = (typeof emplacementsClasse === 'function' && emplacementsClasse('Warlock', '', wl)) || [];
+  c.emplacementsUtilises = c.emplacementsUtilises || {};
+  pacte.forEach((n, i) => {
+    if (n > 0) c.emplacementsUtilises[i + 1] = Math.max(0, (parseInt(c.emplacementsUtilises[i + 1]) || 0) - n);
+  });
+  return true;
+}
+
 function openShortRestModal() {
   const c = C();
   const overlay = document.getElementById('sr-modal-overlay');
@@ -9038,28 +9122,33 @@ function openShortRestModal() {
   // Reset state
   let pendingHealing = 0;
   let diceRolled = 0;
-  const nbDice = parseInt(c.nbDeVie) || getTotalLevel(c) || 1;
-  const dieType = deDeVie(c);
+  const reserve = reserveDesDeVie(c);          // une reserve par taille de de
   const conMod  = Math.floor(((parseInt(c.con)||10) - 10) / 2);
   const maxHP   = parseInt(c.pvMax) || 0;
   const curHP   = parseInt(c.pvActuel) || 0;
-  const diceLeft = Math.max(0, nbDice - (parseInt(c.nbDeVieUtilises)||0));
+  const diceLeft = reserve.reduce((n, r) => n + r.total - r.utilises, 0);
 
   document.getElementById('sr-hp-cur').textContent   = curHP;
   document.getElementById('sr-hp-max').textContent   = maxHP;
-  document.getElementById('sr-dice-badge').textContent = 'd' + dieType;
+  document.getElementById('sr-dice-badge').textContent = reserve.map(r => 'd' + r.taille + ' ×' + (r.total - r.utilises)).join(' · ');
   document.getElementById('sr-dice-left').textContent = diceLeft;
   document.getElementById('sr-roll-result').textContent = '—';
   document.getElementById('sr-total').textContent = '';
   const applyBtn = document.getElementById('sr-btn-apply');
-  const rollBtn  = document.getElementById('sr-btn-roll');
   // Un repos court est valide même sans dépenser de dé de vie : il restaure
   // déjà les ressources « short » (Second Wind, Ki…) et les slots de Warlock.
   applyBtn.disabled = false;
-  rollBtn.disabled  = diceLeft <= diceRolled;
 
   // Aperçu de ce que le repos va restaurer
   const isWarlock = getClasses(c).some(cl => cl.classe === 'Warlock');
+  /* Un bouton par taille de de : chacun puise dans sa propre reserve. */
+  const boutons = document.getElementById('sr-des-boutons');
+  const majBoutons = () => {
+    boutons.innerHTML = reserve.map((r, i) => {
+      const reste = r.total - r.utilises;
+      return `<button class="btn btn-sm" data-srde="${i}" style="border-color:#3a6060;color:#7ababa;"${reste <= 0 || curHP + pendingHealing >= maxHP ? ' disabled' : ''}>${ic('die')} Roll d${r.taille} (${reste})</button>`;
+    }).join('');
+  };
   /* Apercu sur une copie : rien n'est touche avant « Appliquer ». */
   const shortRes  = reposCourtRessources((c.resources || []).map(r => ({ ...r })));
   const restoreBits = [
@@ -9073,16 +9162,23 @@ function openShortRestModal() {
   function updateDisplay() {
     const remaining = diceLeft - diceRolled;
     document.getElementById('sr-dice-left').textContent = remaining;
-    rollBtn.disabled = remaining <= 0 || curHP + pendingHealing >= maxHP;
+    document.getElementById('sr-dice-badge').textContent = reserve.map(r => 'd' + r.taille + ' ×' + (r.total - r.utilises)).join(' · ');
+    majBoutons();
     if (pendingHealing > 0) {
       const newHP = Math.min(maxHP, curHP + pendingHealing);
       document.getElementById('sr-total').textContent = `Soin total : +${pendingHealing} → ${newHP} PV`;
     }
   }
 
-  rollBtn.onclick = () => {
-    const roll = Math.ceil(Math.random() * dieType);
+  majBoutons();
+  boutons.onclick = e => {
+    const b = e.target.closest('[data-srde]');
+    if (!b || b.disabled) return;
+    const r = reserve[parseInt(b.dataset.srde)];
+    if (!r || r.utilises >= r.total) return;
+    const roll = Math.ceil(Math.random() * r.taille);
     const total = Math.max(1, roll + conMod);
+    r.utilises++;
     diceRolled++;
     pendingHealing += total;
     const conStr = conMod >= 0 ? `+${conMod}` : conMod;
@@ -9094,16 +9190,10 @@ function openShortRestModal() {
     if (!playerData) return;
     const c2 = C();
     c2.pvActuel = Math.min(parseInt(c2.pvMax)||0, (parseInt(c2.pvActuel)||0) + pendingHealing);
-    c2.nbDeVieUtilises = (parseInt(c2.nbDeVieUtilises)||0) + diceRolled;
+    poserDesVieUtilises(c2, reserve);
     reposCourtRessources(c2.resources);
     // PHB 2024 : la Magie de Pacte du Warlock récupère ses emplacements sur un repos court
-    if (getClasses(c2).some(cl => cl.classe === 'Warlock')) {
-      const wLvl  = getClasses(c2).find(cl => cl.classe === 'Warlock')?.niveau || 1;
-      const pact  = WARLOCK_SLOTS[Math.max(1, Math.min(20, parseInt(wLvl) || 1))] || [];
-      c2.emplacementsUtilises = c2.emplacementsUtilises || {};
-      // Seuls les niveaux couverts par le pacte sont rendus (les autres classes gardent leurs slots dépensés)
-      pact.forEach((n, i) => { if (n > 0) c2.emplacementsUtilises[i + 1] = 0; });
-    }
+    rendreEmplacementsPacte(c2);
     overlay.classList.remove('open');
     renderAll(); triggerSave();
     const bits = [pendingHealing > 0 ? `+${pendingHealing} PV` : null, restoreBits.length ? restoreBits.join(', ') : null]
@@ -9128,6 +9218,7 @@ function doLongRest() {
   const totalHd  = parseInt(c.nbDeVie) || getTotalLevel(c) || 1;
   const spentHd  = parseInt(c.nbDeVieUtilises) || 0;
   c.nbDeVieUtilises = 0;
+  c.desVieUtilises = {};
   // PV max
   c.pvActuel = c.pvMax || 0;
   c.pvTemp = 0;
@@ -9994,6 +10085,21 @@ function deDeVie(c) {
 
 /* Renomme les attaques ecrites par les imports avant que ceux-ci posent la
    bonne forme. Les SORTS gardent nom/degat : on ne touche qu'aux attaques. */
+function migrerDegatsObjets(c) {
+  let change = false;
+  (c?.attaques || []).forEach(a => {
+    if (!a || !a.fromItem || a.addMod) return;
+    const t = (a.atkType || '').toLowerCase();
+    if (!['for', 'dex'].includes(t)) return;
+    const m = /^(\d+d\d+)([+-]\d+)?$/.exec(String(a.degats || '').replace(/\s+/g, ''));
+    if (!m) return;
+    const fige = parseInt(m[2] || '0');
+    if (fige !== mod(parseInt(c[t]) || 10)) return;
+    a.degats = m[1]; a.addMod = true; change = true;
+  });
+  return change;
+}
+
 function migrerNomsAttaques(c) {
   if (!Array.isArray(c?.attaques)) return false;
   let change = false;
@@ -10286,7 +10392,10 @@ function applyLevelUp(c, plan, choices) {
 
   /* Releve avant toute ecriture : c'est lui qui dira si un ASI ou un don a
      fait monter la CON, et donc s'il faut rattraper les PV des niveaux passes. */
-  const conAvant = Math.floor(((parseInt(c.con) || 10) - 10) / 2);
+  /* Le score NATUREL : la part d'un objet (Amulet of Health…) est geree par
+     pvObjets. Avec la CON effective, un ASI sous l'amulette ne rattrapait rien
+     pendant que pvObjets retirait sa part : des PV max perdus pour de bon. */
+  const conAvant = Math.floor(((parseInt(scoreBase(c, 'con')) || 10) - 10) / 2);
 
   // ── Niveau ──
   /* Les entrees vides disparaissent : sans ca la vraie classe s'ajoutait A COTE
@@ -10422,7 +10531,7 @@ function applyLevelUp(c, plan, choices) {
 
      Le gain de ce niveau-ci a ete calcule avec l'ancien modificateur : il fait
      donc partie des niveaux a rattraper, d'ou le total APRES montee. */
-  const conApres = Math.floor(((parseInt(c.con) || 10) - 10) / 2);
+  const conApres = Math.floor(((parseInt(scoreBase(c, 'con')) || 10) - 10) / 2);
   if (conApres !== conAvant) {
     const rattrapage = (conApres - conAvant) * plan.totalAfter;
     c.pvMax    = Math.max(1, (parseInt(c.pvMax) || 0) + rattrapage);
@@ -10589,8 +10698,14 @@ function calculerCA(c) {
       formula = `10 + ${dex>=0?'+':''}${dex} DEX + ${con>=0?'+':''}${con} CON`;
       break;
     case 'unarmoredMonk':
-      base = 10 + dex + wis;
-      formula = `10 + ${dex>=0?'+':''}${dex} DEX + ${wis>=0?'+':''}${wis} SAG`;
+      /* 2024 : sans armure NI bouclier. Avec un bouclier, 10 + DEX. */
+      if (cfg.shield) {
+        base = 10 + dex;
+        formula = `10 + ${dex>=0?'+':''}${dex} DEX (Unarmored Defense lost with a shield)`;
+      } else {
+        base = 10 + dex + wis;
+        formula = `10 + ${dex>=0?'+':''}${dex} DEX + ${wis>=0?'+':''}${wis} WIS`;
+      }
       break;
     case 'unarmoredDraco': // Resilience draconique (Ensorceleur, 2024)
       base = 10 + dex + cha;
@@ -10611,9 +10726,12 @@ function calculerCA(c) {
 
   const shield = cfg.shield ? 2 : 0;
   const other  = parseInt(cfg.otherBonus) || 0;
-  if (shield) formula += ` + 2 (Bouclier)`;
+  /* Style de combat Defense : +1 en armure legere, intermediaire ou lourde. */
+  const defense = ['light', 'medium', 'heavy'].includes(mode) && c && typeof getFeatureChoice === 'function' && aLeStyle(c, 'Defense') ? 1 : 0;
+  if (shield) formula += ` + 2 (Shield)`;
+  if (defense) formula += ` + 1 (Defense)`;
   if (other)  formula += ` + ${other>=0?'+':''}${other} (Bonus)`;
-  base += shield + other;
+  base += shield + other + defense;
   return { ca: base, formula };
 }
 
@@ -10805,10 +10923,14 @@ function attackFromItem(item, c) {
   const m = k => Math.floor(((parseInt(c[k]) || 10) - 10) / 2);
   // Distance : toujours DEX. Finesse : la meilleure des deux. Sinon FOR.
   const abil = ranged ? 'dex' : (finesse ? (m('dex') > m('for') ? 'dex' : 'for') : 'for');
-  const bonus = m(abil);
+  /* Le de seul : le modificateur est ajoute au rendu et au jet (addMod), il
+     suit donc un ASI ou un objet de caracteristique. Fige dans le texte, il
+     gardait l'ancienne valeur. */
   return {
     name: nom,
-    degats: dmg + (bonus ? (bonus > 0 ? '+' : '') + bonus : ''),
+    degats: dmg,
+    addMod: true,
+    ranged,
     typeDegat: type || '',
     atkType: abil,
     prof: isProficientWith(c, cat, { finesse, light }),
@@ -13788,7 +13910,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const atk = (C().attaques || [])[parseInt(diceBtn.dataset.atk)];
       if (!atk?.degats) return;
       const sup = getDmgMod();
-      const expr = atk.degats + sup;
+      const expr = degatsAttaque(C(), atk);
       showDamageRoll((atk.name || 'Damage') + ' · ' + expr + (sup ? dmgModLabel() : ''), rollDiceExpr(expr));
     }
   });
@@ -13980,6 +14102,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const idx = C().conditions.indexOf(cond);
     if (idx === -1) C().conditions.push(cond);
     else C().conditions.splice(idx, 1);
+    /* Retirer « Concentrating » met fin au sort ; une condition qui rend
+       Incapacitated la rompt aussi (regle 2024). */
+    if ((cond === 'Concentrating' && idx !== -1)
+        || (idx === -1 && ['Incapacitated', 'Stunned', 'Paralyzed', 'Petrified', 'Unconscious'].includes(cond)
+            && (C().concentration || C().conditions.includes('Concentrating')))) {
+      breakConcentration(false);
+    }
     renderConditions(); renderHero(); triggerSave();
   });
 
@@ -14712,10 +14841,17 @@ ${car} characters of notes.
   document.getElementById('inp-initiative')?.addEventListener('change', e => {
     if (!playerData) return;
     const c = C();
+    /* Champ vide : retour au calcul automatique (DEX, Alert). Une saisie
+       restait manuelle pour toujours. */
+    if (String(e.target.value).trim() === '') {
+      c.initiativeManuelle = false;
+      renderCombat(); renderHero(); triggerSave();
+      return;
+    }
     c.initiative = parseInt(e.target.value) || 0;
     c.initiativeManuelle = true;
     const lbl = document.getElementById('init-auto-label');
-    if (lbl) lbl.textContent = 'manual';
+    if (lbl) lbl.textContent = 'manual — clear to go back to auto';
     triggerSave();
   });
 
@@ -16650,6 +16786,20 @@ window._rollMode = 'normal';
   };
 })();
 
+/* ── Epuisement (2024) : −2 par niveau a tous les tests de d20. La fiche
+   l'affichait sans l'appliquer. Une relance d'Inspiration (des imposes)
+   reprend le bonus deja ajuste. ── */
+(function () {
+  const _orig = window.showDiceRoll;
+  window.showDiceRoll = function (label, bonus, modeOverride, des) {
+    const ex = playerData ? Math.min(5, parseInt(C()?.exhaustion) || 0) : 0;
+    if (ex && !des) {
+      return _orig.call(this, label + ` (Exhaustion −${2 * ex})`, (parseInt(bonus) || 0) - 2 * ex, modeOverride, des);
+    }
+    return _orig.apply(this, arguments);
+  };
+})();
+
 // ADV/DIS/NORM button handlers
 ['adv', 'norm', 'dis'].forEach(mode => {
   document.getElementById('drm-' + mode)?.addEventListener('click', () => {
@@ -16760,7 +16910,7 @@ document.addEventListener('keydown', e => {
            superieur (25 degats → 13 au lieu de 12). */
         const dc = ddConcentration(dmg);
         /* Le meme bonus que la liste des sauvegardes, mods compris. */
-        const saveBonus = bonusSauvegarde(c, 'saveCon', 'con');
+        const saveBonus = bonusSauvegarde(c, 'saveCon', 'con') - 2 * Math.min(5, parseInt(c.exhaustion) || 0);
         /* Le jet est tire ici et affiche tel quel. Il etait relu dans
            l'affichage apres showDiceRoll, qui consommait au passage
            l'Inspiration du joueur sur ce jet qu'il n'a pas demande. */
@@ -16771,6 +16921,8 @@ document.addEventListener('keydown', e => {
           { total, detail: `${roll} ${saveBonus >= 0 ? '+' : '−'} ${Math.abs(saveBonus)} = ${total} · `
                          + (succeeded ? '✓ Concentration kept' : '✗ Concentration broken') },
           roll === 20 ? ' nat20' : roll === 1 ? ' nat1' : '');
+        /* Jet rate, ou tombe a 0 PV (inconscient) : la concentration est rompue. */
+        if (!succeeded || (parseInt(c.pvActuel) || 0) <= 0) breakConcentration();
       }
     }
   };
@@ -16990,7 +17142,7 @@ document.addEventListener('keydown', e => {
         <div class="sr-roll-result" id="sr-roll-result">—</div>
         <div class="sr-total" id="sr-total"></div>
         <div class="sr-btn-row">
-          <button class="btn btn-sm" id="sr-btn-roll" style="border-color:#3a6060;color:#7ababa;"><svg class="ic" aria-hidden="true"><use href="#i-die"></use></svg> Roll 1 die</button>
+          <span id="sr-des-boutons" style="display:contents;"></span>
           <button class="btn btn-sm btn-gold" id="sr-btn-apply" disabled>✚ Apply</button>
           <button class="btn btn-sm" id="sr-btn-cancel" style="color:var(--text-dim);">Cancel</button>
         </div>

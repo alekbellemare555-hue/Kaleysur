@@ -133,6 +133,9 @@ function ok(cond, label) {
     extract(J, 'function getFeatureChoice(c, featureName, className)'),
     extract(J, 'function migrerChoixCapacites(c)'),
     extract(J, 'function deDeVie(c)'),
+    extract(J, 'function reserveDesDeVie(c)'),
+    extract(J, 'function poserDesVieUtilises(c, reserve)'),
+    extract(J, 'function rendreEmplacementsPacte(c)'),
     extract(J, 'function attenteKey(u)'),
     extract(J, 'function lireAttente(u)'),
     extract(J, 'function marquerAttente(u, revCloud)'),
@@ -143,6 +146,7 @@ function ok(cond, label) {
     extract(J, 'function ddbCaracteristiques(d, mods)'),
     extract(J, 'function ddbPointsDeVie(d, stats, niveauTotal, mods)'),
     extract(J, 'function migrerNomsAttaques(c)'),
+    extract(J, 'function migrerDegatsObjets(c)'),
     extract(J, 'function setFeatureChoice(c, featureName, className, selection)'),
     extract(J, 'function pendingFeatureChoices(c)'),
     extract(J, 'function cantripsAt(className, level)'),
@@ -171,6 +175,8 @@ function ok(cond, label) {
     extract(J, 'function defaultArmorConfig(c)'),
     extract(J, 'function aResilienceDraconique(c)'),
     extract(J, 'function poserCADraconique(c)'),
+    extract(J, 'function aLeStyle(c, style)'),
+    extract(J, 'function attaqueADistance(atk)'),
     extract(J, 'function calculerCA(c)'),
     extract(J, 'function poserCAManuelle(c, valeur)'),
     extract(J, 'function equippedArmorMismatch(c, inv)'),
@@ -699,7 +705,7 @@ function ok(cond, label) {
     eq(avec('n\'importe quoi', [{ classe:'', niveau:1 }]), 8, 'de de vie : dernier recours');
 
     /* Le repos court doit passer par la, pas re-decouper la chaine. */
-    ok(/const dieType = deDeVie\(c\)/.test(J), 'repos court : lit la taille au lieu de la deviner');
+    ok(/const reserve = reserveDesDeVie\(c\);/.test(J), 'repos court : lit les tailles au lieu de les deviner');
     /* Les trois autres decoupages de « 1d » lisent DND_CLASSES[...].de, dont la
        forme est garantie. C'est la chaine STOCKEE sur le personnage qui ne doit
        plus etre decoupee a l'aveugle, puisqu'elle prend trois formes. */
@@ -1436,6 +1442,7 @@ function ok(cond, label) {
     ok(/const total = bonusInitiative\(c\);/.test(h), 'bandeau : passe par bonusInitiative');
     eval(extract(J, 'function modsDe(c, cible)'));
     eval(extract(J, 'function bonusInitiative(c)'));
+    eval(extract(J, 'function initiativeAuto(c)'));
     eq(bonusInitiative({ dex:16 }), 3, 'auto : la DEX, une seule fois');
     eq(bonusInitiative({ dex:16, initiative:3 }), 3, 'auto : c.initiative deja ecrit n est pas ajoute a la DEX');
     eq(bonusInitiative({ dex:16, initiative:5, initiativeManuelle:true }), 5, 'manuel : la saisie seule (Alert)');
@@ -2343,6 +2350,65 @@ function ok(cond, label) {
     ok(!R.includes('const ASI_LEVELS'), 'ASI_LEVELS : constante morte retiree');
   }
 
+  /* ── Bilan de decembre : calculs de la fiche ── */
+  {
+    /* Des de vie par taille (multiclasse 2024). */
+    const gm = { classes:[{ classe:'Fighter', niveau:5 }, { classe:'Wizard', niveau:3 }], nbDeVie:8, nbDeVieUtilises:6 };
+    const res = reserveDesDeVie(gm);
+    eq(res.map(r => [r.taille, r.total, r.utilises]), [[10, 5, 5], [6, 3, 1]], 'des de vie : une reserve par taille, l ancien total reparti');
+    res[1].utilises = 2; poserDesVieUtilises(gm, res);
+    eq([gm.desVieUtilises, gm.nbDeVieUtilises], [{ 10: 5, 6: 2 }, 7], 'des de vie : total tenu a jour');
+    eq(reserveDesDeVie(gm).map(r => r.utilises), [5, 2], 'des de vie : relus depuis la fiche');
+
+    /* Repos court : seuls les emplacements de pacte reviennent. */
+    const mo = { classes:[{ classe:'Wizard', niveau:5 }, { classe:'Warlock', niveau:2 }], emplacementsUtilises:{ 1:6, 2:3, 3:2 } };
+    rendreEmplacementsPacte(mo);
+    eq(mo.emplacementsUtilises, { 1:4, 2:3, 3:2 }, 'repos court : 2 emplacements de pacte rendus, ceux du Magicien attendent');
+
+    /* CA : Defense et bouclier du Moine. */
+    const g = { dex:12, classes:[{ classe:'Fighter', niveau:3 }], armorConfig:{ mode:'heavy', baseAC:16 } };
+    setFeatureChoice(g, 'Fighting Style', 'Fighter', ['Defense']);
+    eq(calculerCA(g).ca, 17, 'Defense : +1 en armure');
+    g.armorConfig = { mode:'unarmored' };
+    eq(calculerCA(g).ca, 11, 'Defense : rien sans armure');
+    const moine = { dex:16, sag:16, classes:[{ classe:'Monk', niveau:3 }], armorConfig:{ mode:'unarmoredMonk' } };
+    eq(calculerCA(moine).ca, 16, 'Moine : 10 + DEX + SAG');
+    moine.armorConfig.shield = true;
+    eq(calculerCA(moine).ca, 15, 'Moine avec bouclier : 10 + DEX + 2, plus la SAG');
+
+    /* Alert : le bonus de maitrise a l'initiative. */
+    eval(extract(J, 'function initiativeAuto(c)'));
+    eq(initiativeAuto({ dex:14, classes:[{ classe:'Fighter', niveau:1 }], customFeatures:[{ name:'Alert' }] }), 4, 'Alert : DEX + bonus de maitrise');
+    eq(initiativeAuto({ dex:14, classes:[{ classe:'Fighter', niveau:1 }] }), 2, 'sans Alert : DEX seule');
+    ok(/if \(String\(e\.target\.value\)\.trim\(\) === ''\) \{\s+c\.initiativeManuelle = false;/.test(J), 'initiative : champ vide = retour a l automatique');
+
+    /* Degats : le modificateur suit la caracteristique. */
+    ok(/const expr = degatsAttaque\(C\(\), atk\);/.test(J), 'degats : le jet ajoute le modificateur courant');
+    const vieux = { for:16, attaques:[{ fromItem:'Longsword', degats:'1d8+3', atkType:'for' }, { fromItem:'Dagger', degats:'1d4+5', atkType:'for' }] };
+    eq(migrerDegatsObjets(vieux), true, 'migration : attaque d objet au modificateur courant');
+    eq([vieux.attaques[0].degats, vieux.attaques[0].addMod], ['1d8', true], 'migration : le de seul, modificateur dynamique');
+    eq(vieux.attaques[1].degats, '1d4+5', 'migration : une valeur saisie (+5) est gardee');
+
+    /* Epuisement, concentration, CON naturelle. */
+    ok(J.includes('(Exhaustion −') && /\(parseInt\(bonus\) \|\| 0\) - 2 \* ex, modeOverride, des\)/.test(J), 'epuisement : −2 par niveau sur les jets de d20');
+    ok(J.includes('title="Level 5 — −10 to all d20 Tests · Speed −25 ft"'), 'epuisement : regle 2024 au niveau 5');
+    ok(/if \(!succeeded \|\| \(parseInt\(c\.pvActuel\) \|\| 0\) <= 0\) breakConcentration\(\);/.test(J), 'concentration : rompue sur un jet rate ou a 0 PV');
+    ok(/\['Incapacitated', 'Stunned', 'Paralyzed', 'Petrified', 'Unconscious'\]\.includes\(cond\)/.test(J), 'concentration : rompue par Incapacitated et ses cousines');
+    ok(/const conAvant = Math\.floor\(\(\(parseInt\(scoreBase\(c, 'con'\)\) \|\| 10\) - 10\) \/ 2\);/.test(J), 'PV : rattrapage sur la CON naturelle');
+    {
+      /* Amulet of Health + ASI de CON : aucun PV max perdu. */
+      const m = hero({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:7, customSousClasse:'' }], con:14, pvMax:60, pvActuel:60 });
+      synchroniserObjets(m, { items:[{ name:'Amulet of Health', attuned:true }] });
+      const pvAvant = m.pvMax;
+      applyLevelUp(m, planLevelUp(m, 'Fighter'), { hp:10, asiMode:'abil', asiA:'con' });
+      eq(m.con, 19, 'Amulet : CON effective toujours 19');
+      eq(m.pvMax, pvAvant + 10, 'Amulet + ASI de CON : seulement les PV du niveau, rien de perdu');
+      eq(synchroniserObjets(m, { items:[{ name:'Amulet of Health', attuned:false }] }), true, 'amulette retiree');
+      /* Sans l'amulette : 60 au niveau 7 (CON 14), niveau 8 = 6 au de + 3 (CON 16), et +1 retroactif sur 7 niveaux = 76. */
+      eq(m.pvMax, 76, 'amulette retiree : les PV de la CON naturelle 16, rien de perdu');
+    }
+  }
+
   /* ── Weapon Mastery : un choix, selon la classe et le niveau ── */
   {
     eq(Object.keys(ARMES_MAITRISE).length, 38, 'Weapon Mastery : 38 armes du PHB 2024');
@@ -3158,7 +3224,7 @@ function ok(cond, label) {
     const magicien = { for:8,  dex:14, classes:[{ classe:'Wizard',  niveau:5 }] };
     const roublard = { for:10, dex:18, classes:[{ classe:'Rogue',   niveau:5 }] };
     eq(attackFromItem({ name:'Longsword', dmg:'1d8', dmgType:'Slashing', weaponCat:'martial' }, guerrier),
-       { name:'Longsword', degats:'1d8+3', typeDegat:'Slashing', atkType:'for', prof:true, bonus:'', fromItem:'Longsword' },
+       { name:'Longsword', degats:'1d8', addMod:true, ranged:false, typeDegat:'Slashing', atkType:'for', prof:true, bonus:'', fromItem:'Longsword' },
        'arme du compendium -> ligne d attaque');
     eq(attackFromItem({ name:'Rapier', dmg:'1d8', finesse:true }, roublard).atkType, 'dex',
        'finesse : la meilleure des deux caracteristiques');
@@ -3174,7 +3240,7 @@ function ok(cond, label) {
     eq(isProficientWith({ classes:[{ classe:'ClasseInconnue' }] }, 'martial'), true,
        'classe inconnue : aucun malus invente');
     // Repli sur STARTING_WEAPONS quand l'objet n'a pas ete importe du compendium
-    eq(attackFromItem({ name:'Greataxe' }, guerrier).degats, '1d12+3',
+    eq(attackFromItem({ name:'Greataxe' }, guerrier).degats, '1d12',
        'arme saisie a la main : repli sur les armes connues');
     eq(attackFromItem({ name:'Rope, Hempen' }, guerrier), null, 'un objet quelconque ne cree pas d attaque');
     eq(attackFromItem({ name:'Chain Mail' }, guerrier), null, 'une armure ne cree pas d attaque');
