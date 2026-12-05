@@ -86,6 +86,15 @@ function ok(cond, label) {
     extract(J, 'function emplacementsTotaux(classes)'),
     extract(J, 'function poserEmplacements(c)'),
     extract(J, 'function migrerEmplacements(c)'),
+    extract(J, 'const CLASSES_LISTE_COMPLETE'),
+    extract(J, 'function normNomSort(n)'),
+    extract(J, 'function indexSorts(liste)'),
+    extract(J, 'function trouverSorts(txt, idx)'),
+    extract(J, 'function sortsDansCapacite(nom, desc, idx)'),
+    extract(J, 'function niveauSortMax(classe, sousClasse, niveau)'),
+    extract(J, 'function sortsAutomatiques(c, liste)'),
+    extract(J, 'function ficheSort(item, extra)'),
+    extract(J, 'function ajouterSortsAuto(c, liste)'),
     extract(R, 'const STARTING_ARMOR'),
     extract(R, 'const STARTING_WEAPONS'),
     extract(R, 'const STARTING_SPELLS'),
@@ -2170,6 +2179,89 @@ function ok(cond, label) {
     ok(/poserEmplacements\(c\);\s+\/\/ Paladin, Rodeur/.test(J), 'createur : emplacements poses au niveau 1');
     ok(/if \(migrerEmplacements\(c\)\) migre = true;/.test(J), 'migration branchee au chargement');
     ok(J.includes('id="btn-slots-auto"'), 'fiche : bouton de recalcul des emplacements');
+  }
+
+  /* ── Sorts ajoutes automatiquement (classe, sous-classe, espece) ── */
+  {
+    const L = JSON.parse(staged('spells-2024.json').replace(/^﻿/, ''));
+    const perso = (classe, niveau, sousClasse, extra) => hero(Object.assign({ classes:[{ classe, sousClasse: sousClasse || '', niveau, customSousClasse:'' }] }, extra || {}));
+    const auto = c => sortsAutomatiques(c, L);
+    const toujours = c => auto(c).filter(e => e.always).map(e => e.sort.name).sort();
+    const liste = c => auto(c).filter(e => !e.always);
+
+    /* Clerc : toute sa liste des niveaux qu'il peut lancer, non preparee. */
+    const c1 = liste(perso('Cleric', 1));
+    ok(c1.length > 10 && c1.every(e => e.sort.level === 1 && e.sort.classes.includes('Cleric')), 'Clerc 1 : toute la liste de niveau 1');
+    ok(c1.some(e => e.sort.name === 'Bless') && c1.some(e => e.sort.name === 'Cure Wounds'), 'Clerc 1 : Bless, Cure Wounds');
+    ok(!c1.some(e => e.sort.ua), 'Clerc 1 : rien du playtest');
+    const c3 = liste(perso('Cleric', 3));
+    eq(Math.max(...c3.map(e => e.sort.level)), 2, 'Clerc 3 : les sorts de niveau 2 arrivent');
+    ok(c3.some(e => e.sort.name === 'Spiritual Weapon'), 'Clerc 3 : Spiritual Weapon');
+    eq(Math.max(...liste(perso('Druid', 5)).map(e => e.sort.level)), 3, 'Druide 5 : jusqu au niveau 3');
+    eq(liste(perso('Wizard', 5)).length, 0, 'Magicien : pas toute la liste (grimoire)');
+    eq(liste(perso('Sorcerer', 5)).length, 0, 'Ensorceleur : pas toute la liste (sorts choisis)');
+
+    /* Domaine : toujours prepares, au rythme des emplacements. */
+    eq(toujours(perso('Cleric', 3, 'Life Domain')), ['Aid', 'Bless', 'Cure Wounds', 'Lesser Restoration'], 'Life Domain 3');
+    ok(toujours(perso('Cleric', 5, 'Life Domain')).includes('Revivify'), 'Life Domain 5 : Revivify');
+    ok(!toujours(perso('Cleric', 4, 'Life Domain')).includes('Revivify'), 'Life Domain 4 : pas encore Revivify');
+    const life = auto(perso('Cleric', 3, 'Life Domain'));
+    eq((life.find(e => e.sort.name === 'Bless') || {}).always, true, 'Bless du domaine : toujours prepare, pas en double avec la liste');
+    eq(life.filter(e => e.sort.name === 'Bless').length, 1, 'Bless une seule fois');
+
+    /* Serment : Paladin 5 = sorts de niveau 1 et 2, plus Find Steed (Faithful Steed). */
+    eq(toujours(perso('Paladin', 5, 'Oath of the Ancients')), ['Ensnaring Strike', 'Find Steed', 'Misty Step', 'Moonbeam', 'Speak with Animals'], 'Oath of the Ancients 5');
+    eq(toujours(perso('Paladin', 3, 'Oath of the Ancients')), ['Ensnaring Strike', 'Speak with Animals'], 'Oath of the Ancients 3');
+
+    /* Ensorceleur : niveaux de classe ecrits « (Sorcerer 3) ; … (5) ». */
+    eq(toujours(perso('Sorcerer', 3, 'Draconic Sorcery')), ['Alter Self', 'Chromatic Orb', 'Command', "Dragon's Breath"], 'Draconic Sorcery 3');
+    ok(toujours(perso('Sorcerer', 5, 'Draconic Sorcery')).includes('Fly'), 'Draconic Sorcery 5 : Fly');
+    ok(toujours(perso('Sorcerer', 3, 'Aberrant Sorcery')).includes('Mind Sliver'), 'Aberrant Sorcery : le sort mineur aussi');
+    /* Format « 3: … · 5: … ». */
+    eq(toujours(perso('Sorcerer', 3, 'Shadow Sorcery')), ['Bane', 'Darkness', 'Inflict Wounds', 'Pass without Trace'], 'Shadow Sorcery 3');
+    /* Patron, et capacite isolee (« Hex is always prepared »). */
+    ok(toujours(perso('Warlock', 5, 'Fiend Patron')).includes('Fireball'), 'Fiend Patron 5 : Fireball');
+    ok(toujours(perso('Warlock', 10, 'Great Old One Patron')).includes('Hex'), 'Great Old One 10 : Hex');
+    ok(!toujours(perso('Warlock', 5, 'Fiend Patron')).includes('Contact Other Plane') && toujours(perso('Warlock', 9, 'Fiend Patron')).includes('Contact Other Plane'), 'Contact Other Plane (niveau 5) : quand le pacte atteint le niveau 5, au niveau 9');
+    /* Une liste qui depend d'un choix n'est pas devinee. */
+    eq(toujours(perso('Warlock', 3, 'Primordial Patron')), [], 'Primordial Patron : element au choix, rien de devine');
+    /* Sous-classe sans emplacements, niveaux ecrits. */
+    eq(toujours(perso('Rogue', 5, 'House Agent')), ['Charm Person', 'Suggestion'], 'House Agent 5');
+    /* « You always have X and Y prepared ». */
+    eq(toujours(perso('Bard', 3, 'College of Glamour')), ['Charm Person', 'Mirror Image'], 'College of Glamour 3');
+    /* Format ordinal entre parentheses apres « (scales with level) ». */
+    ok(toujours(perso('Artificer', 5, 'Alchemist')).includes('Flaming Sphere'), 'Alchemist 5 : Flaming Sphere');
+
+    /* Especes et lignees. */
+    eq(toujours(perso('Fighter', 5, '', { species:'Elf', lineage:'Drow' })), ['Dancing Lights', 'Darkness', 'Faerie Fire'], 'Drow 5');
+    eq(toujours(perso('Fighter', 1, '', { species:'Elf', lineage:'Drow' })), ['Dancing Lights'], 'Drow 1 : le sort mineur seulement');
+    eq(toujours(perso('Fighter', 3, '', { species:'Tiefling', lineage:'Infernal' })), ['Fire Bolt', 'Hellish Rebuke', 'Thaumaturgy'], 'Tieffelin infernal 3');
+    eq(toujours(perso('Fighter', 1, '', { species:'Gnome', lineage:'Rock Gnome' })), ['Mending', 'Prestidigitation'], 'Gnome des roches');
+    eq(toujours(perso('Fighter', 1, '', { species:'Aasimar' })), ['Light'], 'Aasimar : Light');
+    eq(toujours(perso('Fighter', 5, '', { species:'Elf' })), [], 'Elfe sans lignee : rien');
+
+    /* Ajout sur la fiche : pas de doublon, toujours prepare libre du maximum. */
+    const cl = perso('Cleric', 3, 'Life Domain', { species:'Aasimar', spells:[{ level:'1', name:'Bless', prepared:true }] });
+    const aj = ajouterSortsAuto(cl, L);
+    ok(!aj.includes('Bless'), 'ajout : Bless deja note n est pas duplique');
+    eq(cl.spells.filter(sp => sp.name === 'Bless').length, 1, 'ajout : une seule ligne Bless');
+    eq((cl.spells.find(sp => sp.name === 'Bless') || {}).always, true, 'ajout : le Bless note devient toujours prepare');
+    eq((cl.spells.find(sp => sp.name === 'Aid') || {}).always, true, 'ajout : Aid du domaine, toujours prepare');
+    eq((cl.spells.find(sp => sp.name === 'Spiritual Weapon') || {}).prepared, false, 'ajout : sort de la liste, a preparer');
+    eq((cl.spells.find(sp => sp.name === 'Light') || {}).prepared, true, 'ajout : sort mineur d espece, utilisable');
+    eq(ajouterSortsAuto(cl, L), [], 'ajout : rien de nouveau la seconde fois');
+    /* Montee : Clerc 3 → 5, les sorts de niveau 3 arrivent. */
+    cl.classes[0].niveau = 5;
+    const aj5 = ajouterSortsAuto(cl, L);
+    ok(aj5.includes('Revivify') && aj5.includes('Spirit Guardians'), 'Clerc 5 : Revivify (domaine) et Spirit Guardians (liste)');
+    ok(aj5.length && aj5.every(n => (L.find(sp => sp.name === n) || {}).level === 3), 'Clerc 5 : seulement des sorts de niveau 3');
+    const fs1 = ficheSort(L.find(sp => sp.name === 'Fireball'));
+    eq([fs1.level, fs1.degat, fs1.typeDegat], ['3', '8d6', 'Fire'], 'ficheSort : niveau et degats lus');
+
+    /* Branchements. */
+    ok(/const sortsAjoutes = await completerSortsAuto\(C\(\), \{ silencieux: true \}\);/.test(J), 'montee de niveau : sorts ajoutes');
+    ok(/completerSortsAuto\(c, \{ silencieux: true \}\)\.then\(aj =>\s+finishCreate\(id/.test(J), 'creation : sorts ajoutes');
+    ok(J.includes('id="btn-sorts-auto"'), 'fiche : bouton des sorts de classe et d espece');
   }
 
   /* ── Weapon Mastery : un choix, selon la classe et le niveau ── */
