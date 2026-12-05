@@ -2357,7 +2357,7 @@ function renderCampModal() {
         ${chars.map(([cid, slot]) => {
           const cle = clePerso(p.username, cid);
           const c = slot.character || {};
-          const sub = [c.classe, c.niveau ? 'niv.' + c.niveau : ''].filter(Boolean).join(' ');
+          const sub = dmClassesTexte(c);
           // Un personnage peut être dans plusieurs campagnes : on le signale
           // plutôt que de l'interdire.
           const ailleurs = campagnesTriees()
@@ -2545,7 +2545,7 @@ function renderSidebar() {
           const key   = 'p::' + player.username + '::' + cid;
           const isOpen = !!openPanels[key];
           const c     = slot.character || {};
-          const sub   = [c.classe, c.niveau ? 'niv.'+c.niveau : ''].filter(Boolean).join(' ');
+          const sub   = dmClassesTexte(c);
           return `<div class="char-entry${isOpen?' open':''}" data-key="${esc(key)}">
             <span class="char-dot"></span>
             <span>${esc(slot.name||'Personnage')}</span>
@@ -2679,7 +2679,7 @@ function createFriendly() {
   openPanel('f::' + id);
   const initVal = Math.floor(Math.random() * 20) + 1 + (parseInt(init) || 0);
   initState.combatants.push({ id: 'f::' + id, label: name, avatar, type: 'friendly', initVal, hp, hpMax: hp, delayed: false });
-  initState.combatants.sort((a, b) => b.initVal - a.initVal);
+  trierCombattants();
   if (!initState.open) {
     initState.open = true;
     document.getElementById('init-bar').className = 'open';
@@ -2724,7 +2724,7 @@ function launchEncounter(id) {
   };
   spawn(enc.monsters   || [], localMonsters,   'm::', () => 'monster-'  + (++monsterCounter),  'monster');
   spawn(enc.friendlies || [], localFriendlies, 'f::', () => 'friendly-' + (++friendlyCounter), 'friendly');
-  initState.combatants.sort((a, b) => b.initVal - a.initVal);
+  trierCombattants();
   if (!initState.open) {
     initState.open = true;
     document.getElementById('init-bar').className = 'open';
@@ -2808,7 +2808,7 @@ function createMonster() {
   // Auto-ajout à l'initiative
   const initVal = Math.floor(Math.random() * 20) + 1 + (parseInt(init) || 0);
   initState.combatants.push({ id: 'm::' + id, label: name, avatar, type: 'monster', initVal, hp, hpMax: hp, delayed: false });
-  initState.combatants.sort((a, b) => b.initVal - a.initVal);
+  trierCombattants();
   if (!initState.open) {
     initState.open = true;
     document.getElementById('init-bar').className = 'open';
@@ -2960,7 +2960,7 @@ function renderPlayerPanel(panel, key) {
   const c        = slot?.character || {};
   const charName = slot?.name || 'Inconnu';
   const avatar   = pData?.avatar || 'swords';
-  const sub      = [c.classe, c.niveau ? 'Niv.'+c.niveau : '', c.species].filter(Boolean).join(' · ');
+  const sub      = [dmClassesTexte(c), c.species].filter(Boolean).join(' · ');
 
   const pvMax  = parseInt(c.pvMax)    || 0;
   const pvAct  = parseInt(c.pvActuel) || 0;
@@ -2994,9 +2994,9 @@ function renderPlayerPanel(panel, key) {
       <div class="panel-title">
         <div class="panel-char-name">${esc(charName)}</div>
         <div class="panel-badges">
-          ${c.ca !== undefined ? `<span class="pbadge">AC ${c.ca}</span>` : ''}
+          ${c.ca !== undefined ? `<span class="pbadge">AC ${dmCalc(c).ac}</span>` : ''}
           <span class="pbadge pbadge-pp" title="Perception passive">${ic('eye')} ${dmCalc(c).passivePerc}</span>
-          ${c.initiative !== undefined ? `<span class="pbadge">${fmtInit(c.initiative)} Init</span>` : ''}
+          ${c.initiative !== undefined ? `<span class="pbadge">${fmtInit(dmCalc(c).init)} Init</span>` : ''}
           ${c.vitesse ? `<span class="pbadge">${esc(String(c.vitesse))} ft</span>` : ''}
           ${c.concentration ? `<span class="pbadge pbadge-conc">${ic('target')} ${esc(String(c.concentration).slice(0,12))}</span>` : ''}
           ${c.inspiration ? `<span class="pbadge pbadge-insp">${ic('star')} Inspi.</span>` : ''}
@@ -3169,7 +3169,10 @@ function attachPlayerPanelEvents(panel, key, username, charId) {
     _panelNotesTimer = setTimeout(saveDmState, 600);
   });
 
-  panel.querySelector('[data-key].rest-long')?.addEventListener('click', () => longRest(username, charId, key));
+  panel.querySelector('[data-key].rest-long')?.addEventListener('click', () => {
+    /* Juste a cote de l'Inspiration : un clic de travers remettait tout a neuf. */
+    if (confirm(`Repos long pour ${charName} ? PV, emplacements, ressources et dés de vie reviennent.`)) longRest(username, charId, key);
+  });
 
   panel.querySelectorAll('.hp-qbtn').forEach(btn => {
     btn.addEventListener('click', () => applyHpDelta(username, charId, key, parseInt(btn.dataset.delta)));
@@ -3350,7 +3353,7 @@ function renderCombatantPanel(panel, key, kind) {
     openPanel(newKey);
     const initVal = Math.floor(Math.random() * 20) + 1 + (parseInt(e.initiative)||0);
     initState.combatants.push({ id: newKey, label: e.name, avatar: e.avatar, type: cfg.type, initVal, hp: e.hpMax, hpMax: e.hpMax, delayed: false });
-    initState.combatants.sort((a, b) => b.initVal - a.initVal);
+    trierCombattants();
     renderInitChips();
     saveDmState();
   });
@@ -3466,7 +3469,20 @@ function applyHpDelta(username, charId, key, delta) {
   const c = data.characters?.[charId]?.character;
   if (!c) return;
   const max = parseInt(c.pvMax) || 0;
-  c.pvActuel = Math.max(0, Math.min(max, (parseInt(c.pvActuel)||0) + delta));
+  const avant = parseInt(c.pvActuel) || 0;
+  if (delta < 0) {
+    /* Degats : les PV temporaires absorbent d'abord (regle 2024). A 0 PV,
+       des degats donnent un echec au jet de mort. */
+    const r = applyDamageWithTemp({ hp: avant, temp: c.pvTemp }, -delta);
+    c.pvActuel = r.hp; c.pvTemp = r.temp;
+    if (avant === 0 && r.applique > 0) c.mortEchecs = Math.min(3, (parseInt(c.mortEchecs) || 0) + 1);
+    if (r.applique > 0 && (c.concentration || (c.conditions || []).includes('Concentrating')))
+      dmToast(`${c.characterName || username} : jet de concentration DD ${Math.min(30, Math.max(10, Math.floor(r.applique / 2)))}`, false, 'target');
+  } else {
+    c.pvActuel = Math.max(0, Math.min(max, avant + delta));
+    /* Revenir au-dessus de 0 remet les jets de mort a zero. */
+    if (avant === 0 && c.pvActuel > 0) { c.mortSucces = 0; c.mortEchecs = 0; }
+  }
   updatePanel(key);
   renderInitChips();
   schedulePlayerSave(username, data);
@@ -3493,6 +3509,7 @@ function longRest(username, charId, key) {
   c.pvTemp   = 0;
   c.mortSucces = 0;
   c.mortEchecs = 0;
+  reposLongCommun(c);
   // Reset spell slots
   const max = c.emplacementsSort || {};
   c.emplacementsUtilises = {};
@@ -3625,6 +3642,11 @@ document.getElementById('init-prev').addEventListener('click', () => {
 });
 document.getElementById('init-roll-all').addEventListener('click', () => {
   buildInitCombatants(true);
+  /* Un nouveau combat : le round et le tour de l'ancien ne passent pas. */
+  initState.round = 1;
+  initState.currentIdx = initState.combatants.length ? 0 : -1;
+  document.getElementById('init-round-label').textContent = 'Tour 1';
+  renderInitChips();
   if (!initState.open) {
     initState.open = true;
     document.getElementById('init-bar').className = 'open';
@@ -3646,7 +3668,9 @@ document.getElementById('init-add-new').addEventListener('click', addNewCombatan
    → ou Espace : tour suivant · ← : tour précédent */
 document.addEventListener('keydown', e => {
   if (!initState.open || !initState.combatants.length) return;
+  if (document.querySelector('.group-overlay.open, .best-overlay.open, #player-drawer.open, .modal-overlay.open, #but-overlay.open')) return;
   const el = document.activeElement;
+  if (el && el.tagName === 'BUTTON') return;   // Espace active le bouton, pas le tour
   if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
       || el.getAttribute('role') === 'button')) return; // pips/dots focusés : Espace les active, pas le tour
   /* Un onglet focuse : les fleches changent d'onglet, Espace l'active — pas le tour. */
@@ -3669,17 +3693,18 @@ function setCombatantHp(key, hp, temp) {
     const data = getPlayerData(a);
     const c = data?.characters?.[b]?.character;
     if (!c) return null;
+    if ((parseInt(c.pvActuel) || 0) === 0 && hp > 0) { c.mortSucces = 0; c.mortEchecs = 0; }
     c.pvActuel = hp;
     if (temp !== undefined) c.pvTemp = temp;
     schedulePlayerSave(a, data);
   } else if (kind === 'm') {
     const m = localMonsters[a]; if (!m) return null;
     m.hp = hp; if (temp !== undefined) m.temp = temp;
-    if (typeof saveLocalState === 'function') saveLocalState();
+    saveDmState(); renderMonsterSidebar(); renderFriendlySidebar();
   } else if (kind === 'f') {
     const f = localFriendlies[a]; if (!f) return null;
     f.hp = hp; if (temp !== undefined) f.temp = temp;
-    if (typeof saveLocalState === 'function') saveLocalState();
+    saveDmState(); renderMonsterSidebar(); renderFriendlySidebar();
   } else return null;
   updatePanel(key);
   return true;
@@ -3713,7 +3738,7 @@ function setCombatantCondition(key, cond, add) {
     apresSauvegarde = () => schedulePlayerSave(a, data);
   } else {
     cible = kind === 'm' ? localMonsters[a] : localFriendlies[a];
-    apresSauvegarde = () => { if (typeof saveLocalState === 'function') saveLocalState(); };
+    apresSauvegarde = () => { saveDmState(); renderMonsterSidebar(); renderFriendlySidebar(); };
   }
   if (!cible) return false;
   cible.conditions = Array.isArray(cible.conditions) ? cible.conditions : [];
@@ -3730,6 +3755,18 @@ function setCombatantCondition(key, cond, add) {
    emplacements et ressources longues restaurees.
    Court : ressources a recharge courte et emplacements de pacte (Occultiste).
    Les des de vie restent au joueur — le MJ ne peut pas les depenser a sa place. */
+/* Magie de pacte 2024 : [nombre d'emplacements, niveau] par niveau d'Occultiste. */
+const PACTE_OCCULTISTE = [[1,1],[2,1],[2,2],[2,2],[2,3],[2,3],[2,4],[2,4],[2,5],[2,5],[3,5],[3,5],[3,5],[3,5],[3,5],[3,5],[4,5],[4,5],[4,5],[4,5]];
+/* Ce que le repos long de la fiche fait aussi (regles 2024) : tous les des
+   de vie, un niveau d'Epuisement en moins, fin de la concentration. */
+function reposLongCommun(c) {
+  c.nbDeVieUtilises = 0;
+  c.desVieUtilises = {};
+  if ((parseInt(c.exhaustion) || 0) > 0) c.exhaustion = (parseInt(c.exhaustion) || 0) - 1;
+  c.concentration = '';
+  if (Array.isArray(c.conditions)) c.conditions = c.conditions.filter(x => x !== 'Concentrating');
+}
+
 function restCombatant(key, type) {
   const [kind, a, b] = key.split('::');
   if (kind !== 'p') {
@@ -3737,7 +3774,7 @@ function restCombatant(key, type) {
     const src = kind === 'm' ? localMonsters[a] : localFriendlies[a];
     if (!src) return null;
     if (type === 'long') { src.hp = src.hpMax; src.conditions = []; }
-    if (typeof saveLocalState === 'function') saveLocalState();
+    saveDmState(); renderMonsterSidebar(); renderFriendlySidebar();
     updatePanel(key);
     return type === 'long' ? 'restaure' : 'aucun effet';
   }
@@ -3749,6 +3786,7 @@ function restCombatant(key, type) {
     c.pvActuel = parseInt(c.pvMax) || 0;
     c.pvTemp = 0;
     c.mortSucces = 0; c.mortEchecs = 0;
+    reposLongCommun(c);
     c.emplacementsUtilises = {};
     for (let i = 1; i <= 9; i++) c.emplacementsUtilises[i] = 0;
     if (Array.isArray(c.resources)) c.resources.forEach(r => { r.used = 0; });
@@ -3768,8 +3806,12 @@ function restCombatant(key, type) {
     const estOccultiste = (c.classes || [{ classe: c.classe }])
       .some(cl => cl && cl.classe === 'Warlock');
     if (estOccultiste) {
-      c.emplacementsUtilises = {};
-      for (let i = 1; i <= 9; i++) c.emplacementsUtilises[i] = 0;
+      /* Seuls les emplacements de pacte : ils partagent leur niveau avec ceux
+         des autres classes, on n'en retire que leur nombre. */
+      const wl = (c.classes || [{ classe: c.classe, niveau: c.niveau }]).filter(cl => cl && cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
+      const [nb, niv] = PACTE_OCCULTISTE[Math.max(1, Math.min(20, wl)) - 1];
+      c.emplacementsUtilises = c.emplacementsUtilises || {};
+      c.emplacementsUtilises[niv] = Math.max(0, (parseInt(c.emplacementsUtilises[niv]) || 0) - nb);
       notes.push('emplacements de pacte');
     }
     notes.push(n + ' ressource(s) courte(s)');
@@ -4021,7 +4063,7 @@ function enumerateOpenCombatants(roll = false, skip = null) {
       out.push({
         id: key, label: slot.name || player.username,
         avatar: data.avatar || 'swords', type: 'player',
-        initVal: rollInit(parseInt(c.initiative) || 0),
+        initVal: rollInit(dmCalc(c).init),
         hp: parseInt(c.pvActuel)||0, hpMax: parseInt(c.pvMax)||0
       });
     });
@@ -4039,6 +4081,14 @@ function enumerateOpenCombatants(roll = false, skip = null) {
       initVal: rollInit(parseInt(f.initiative)||0), hp: f.hp, hpMax: f.hpMax });
   });
   return out;
+}
+
+/* Trie l'ordre d'initiative en gardant la main au combattant qui l'avait :
+   ajouter une creature en plein combat deplacait le tour sur un autre. */
+function trierCombattants() {
+  const curId = initState.combatants[initState.currentIdx]?.id;
+  initState.combatants.sort((a, b) => b.initVal - a.initVal);
+  if (curId) { const i = initState.combatants.findIndex(c => c.id === curId); if (i >= 0) initState.currentIdx = i; }
 }
 
 function buildInitCombatants(roll = false) {
@@ -4279,7 +4329,7 @@ function ajouterDepuisBestiaire() {
       hp: m.hp, hpMax: m.hp, delayed: false
     });
   }
-  initState.combatants.sort((a, b) => b.initVal - a.initVal);
+  trierCombattants();
   if (!initState.open) {
     initState.open = true;
     document.getElementById('init-bar').className = 'open';
@@ -4387,12 +4437,12 @@ function renderButDest() {
   const joueurs = butJoueurs();
   if (!joueurs.length) { box.innerHTML = '<span class="group-empty">Aucun joueur.</span>'; return; }
   box.innerHTML = joueurs.map(p => {
-    const perso = p.data?.characters?.[p.data.activeCharId]?.name || p.username;
+    const perso = persoRepresentatif(p)[1]?.name || p.username;
     return `<button class="group-target${_butDest.has(p.username) ? ' on' : ''}" data-but-dest="${esc(p.username)}">${esc(perso)}</button>`;
   }).join('');
   const sel = document.getElementById('but-items-dest');
   sel.innerHTML = joueurs.map(p => {
-    const perso = p.data?.characters?.[p.data.activeCharId]?.name || p.username;
+    const perso = persoRepresentatif(p)[1]?.name || p.username;
     return `<option value="${esc(p.username)}">${esc(perso)}</option>`;
   }).join('');
 }
@@ -4445,7 +4495,7 @@ async function appliquerButin() {
     if (!recoitPieces && !recoitObjets) continue;
     try {
       const data = p.data || (p.data = {});
-      const slot = data.characters?.[data.activeCharId];
+      const slot = persoRepresentatif(p)[1];
       if (!slot) { rates.push(p.username + ' (pas de fiche active)'); continue; }
       if (!slot.inventory) slot.inventory = { items: [], currency: {} };
       if (!slot.inventory.currency) slot.inventory.currency = {};
@@ -4678,6 +4728,9 @@ function majBadgeChat() {
   if (onglet) onglet.setAttribute('aria-label', total ? `Chat, ${total} non lu${total > 1 ? 's' : ''}` : 'Chat');
 }
 function compterNonLu(salon) {
+  /* Un salon sans onglet chez le MJ (prive entre deux joueurs, joueur masque
+     par le filtre) allumait une pastille impossible a eteindre. */
+  if (Array.isArray(_chatRooms) && !_chatRooms.includes(salon)) return;
   _nonLusParSalon.set(salon, (_nonLusParSalon.get(salon) || 0) + 1);
   majBadgeChat();
   if (typeof renderChatRoomTabs === 'function') renderChatRoomTabs();
@@ -4935,6 +4988,24 @@ const DM_SAVES = [
   {key:'saveSag',attr:'sag',label:'SAG'},{key:'saveCha',attr:'cha',label:'CHA'},
 ];
 function dmMod(score){ return Math.floor(((parseInt(score)||10)-10)/2); }
+/* Modificateurs de la fiche (saisis par le joueur et donnes par ses objets
+   harmonises), comme modsDe dans joueurs.html : sans eux le MJ voyait une CA,
+   des sauvegardes et une initiative fausses. */
+function dmSansArmure(c) {
+  const m = c?.armorConfig?.mode || 'unarmored';
+  return !['light', 'medium', 'heavy'].includes(m) && !c?.armorConfig?.shield;
+}
+function dmModsDe(c, cible) {
+  const saisis = (c?.mods || []).filter(m => m.on && m.cible === cible).reduce((s, m) => s + (parseInt(m.val) || 0), 0);
+  const objets = (c?.modsObjets || []).filter(m => m.cible === cible && (!m.sansArmure || dmSansArmure(c))).reduce((s, m) => s + (parseInt(m.val) || 0), 0);
+  return saisis + objets;
+}
+/* « Fighter 3 / Wizard 2 » et niveau total, depuis c.classes (les champs
+   c.classe / c.niveau ne gardent que la premiere classe). */
+function dmClassesTexte(c) {
+  const cl = (c?.classes || []).filter(x => x && x.classe);
+  return cl.length ? cl.map(x => x.classe + ' ' + (parseInt(x.niveau) || 1)).join(' / ') : [c?.classe, c?.niveau ? 'niv.' + c.niveau : ''].filter(Boolean).join(' ');
+}
 function dmFmt(n){ return (n>=0?'+':'')+n; }
 function dmCalc(c){
   c = c || {};
@@ -4945,11 +5016,14 @@ function dmCalc(c){
   const skill = sk => {
     const prof = Math.min(2, Math.max(0, parseInt(c[sk.key]) || (c[sk.key]===true?1:0)));
     const jatB = (jat && prof===0) ? half : 0;
-    return { prof, val: dmMod(c[sk.attr]) + prof*pb + jatB };
+    return { prof, val: dmMod(c[sk.attr]) + prof*pb + jatB + dmModsDe(c, 'all_sk') + dmModsDe(c, sk.attr) };
   };
   return {
     pb, totalLevel: lvl,
-    save: sv => ({ prof: !!c[sv.key], val: dmMod(c[sv.attr]) + (c[sv.key]?pb:0) }),
+    /* CA et initiative telles que la fiche les affiche. */
+    ac: (parseInt(c.ca) || 10) + dmModsDe(c, 'ac'),
+    init: (parseInt(c.initiative) || 0) + dmModsDe(c, 'init'),
+    save: sv => ({ prof: !!c[sv.key], val: dmMod(c[sv.attr]) + (c[sv.key]?pb:0) + dmModsDe(c, 'all_sv') + dmModsDe(c, 'sv_' + sv.attr) + dmModsDe(c, sv.attr) }),
     skill,
     passivePerc: 10 + skill({key:'perception',attr:'sag'}).val,
     profSkills: DM_SKILLS.map(sk=>({sk, ...skill(sk)})).filter(x=>x.prof>0),
@@ -4994,6 +5068,17 @@ function openDrawer(username, charId, section) {
   renderDrawerTabs();
 }
 /* Ouvre la fiche complète depuis une clé de panneau joueur 'p::user::charId' */
+/* Changer d'onglet, de joueur ou de personnage redessinait le tiroir : la
+   saisie encore en attente (900 ms) disparaissait, puis « Sauvegardé ✓ »
+   s'affichait sur rien. On l'ecrit d'abord. */
+async function changerVueTiroir(changer) {
+  clearTimeout(_drawerSaveTimer);
+  if (document.getElementById('drawer-body')?.querySelector('[data-modifie]')) {
+    try { await commitDrawerSave(); } catch {}
+  }
+  changer();
+}
+
 function openSheetForKey(key) {
   const parts = key.split('::');
   if (parts[0] !== 'p') return;
@@ -5014,12 +5099,12 @@ function renderDrawerTabs() {
     return `<button class="drawer-tab${_drawerPlayer === p.username ? ' active' : ''}" data-du="${esc(p.username)}">${esc(name)}</button>`;
   }).join('');
   tabs.querySelectorAll('.drawer-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', () => changerVueTiroir(() => {
       _drawerPlayer = btn.dataset.du;
       _drawerChar = null;
       renderDrawerTabs();
       renderDrawerBody();
-    });
+    }));
   });
   if (!_drawerPlayer && players.length) {
     _drawerPlayer = players[0].username;
@@ -5059,7 +5144,7 @@ function renderDrawerBody() {
   const fv = (f, def='') => c[f] ?? def;
   const avatar   = pdata.avatar || 'hat';
   const charName = slot?.name || 'Personnage';
-  const charSub  = [c.classe, c.niveau ? 'Niv. '+c.niveau : '', c.race].filter(Boolean).join(' · ');
+  const charSub  = [dmClassesTexte(c), c.species || c.race].filter(Boolean).join(' · ');
 
   const CAT_OPTIONS = [
     {value:'',label:'—'},
@@ -5091,7 +5176,8 @@ function renderDrawerBody() {
 
     ${_drawerSection === 'sorts' ? (() => {
       const spells = c.spells || [];
-      const niveau = parseInt(c.niveau) || 1;
+      /* Niveau TOTAL (toutes classes) : le bonus de maitrise en depend. */
+      const niveau = dmCalc(c).totalLevel;
       const pb = Math.ceil(niveau / 4) + 1;
       // joueurs.html stores the casting stat in c.caractSort (uppercase: 'INT', 'SAG'…)
       const statKey = (c.caractSort || c.sortStat || c.spellcastingAbility || 'int').toLowerCase();
@@ -5141,11 +5227,10 @@ function renderDrawerBody() {
       <div class="ds-section-title">Infos</div>
       <div class="ds-grid ds-grid-3" style="margin-bottom:0.55rem;">
         <div class="ds-field"><label class="ds-label">Nom</label><input class="ds-input" data-field="name_slot" value="${esc(slot?.name||'')}"></div>
-        <div class="ds-field"><label class="ds-label">Classe</label><input class="ds-input" data-field="classe" value="${esc(fv('classe'))}"></div>
-        <div class="ds-field"><label class="ds-label">Niveau</label><input class="ds-input center" type="number" min="1" max="20" data-field="niveau" value="${esc(fv('niveau','1'))}"></div>
+        <div class="ds-field" style="grid-column: span 2;"><label class="ds-label">Classes (la montée de niveau se fait sur la fiche)</label><input class="ds-input" readonly value="${esc(dmClassesTexte(c))}"></div>
       </div>
       <div class="ds-grid ds-grid-2">
-        <div class="ds-field"><label class="ds-label">Race</label><input class="ds-input" data-field="race" value="${esc(fv('race'))}"></div>
+        <div class="ds-field"><label class="ds-label">Espèce</label><input class="ds-input" data-field="species" value="${esc(fv('species'))}"></div>
         <div class="ds-field"><label class="ds-label">Background</label><input class="ds-input" data-field="background" value="${esc(fv('background'))}"></div>
       </div>
     </div>
@@ -5221,8 +5306,8 @@ function renderDrawerBody() {
     </div>` : ''}
     <div class="ds-section">
       <div class="ds-section-title">${ic('pencil')} Notes</div>
-      <textarea class="ds-textarea" data-field="backstory" rows="4" placeholder="Backstory…">${esc(fv('backstory',''))}</textarea>
-      <textarea class="ds-textarea" data-field="personnalite" rows="2" placeholder="Personnalité…" style="margin-top:0.4rem;">${esc(fv('personnalite',''))}</textarea>
+      <textarea class="ds-textarea" data-field="historique" rows="4" placeholder="Backstory…">${esc(fv('historique', c.backstory || ''))}</textarea>
+      <textarea class="ds-textarea" data-field="traits" rows="2" placeholder="Personnalité…" style="margin-top:0.4rem;">${esc(fv('traits', c.personnalite || ''))}</textarea>
     </div>
     ` : `
     <!-- ══ ONGLET INVENTAIRE ══ -->
@@ -5268,11 +5353,11 @@ function renderDrawerBody() {
 
   // Char tab switch
   body.querySelectorAll('.ds-char-tab').forEach(btn => {
-    btn.addEventListener('click', () => { _drawerChar = btn.dataset.cid; renderDrawerBody(); });
+    btn.addEventListener('click', () => changerVueTiroir(() => { _drawerChar = btn.dataset.cid; renderDrawerBody(); }));
   });
   // Inner section switch
   body.querySelectorAll('.drawer-inner-tab').forEach(btn => {
-    btn.addEventListener('click', () => { _drawerSection = btn.dataset.sec; renderDrawerBody(); });
+    btn.addEventListener('click', () => changerVueTiroir(() => { _drawerSection = btn.dataset.sec; renderDrawerBody(); }));
   });
 
   if (_drawerSection === 'perso') {

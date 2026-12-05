@@ -3814,8 +3814,42 @@ function ok(cond, label) {
     extract(D, 'const DM_SAVES'),
     extract(D, 'function dmMod(score)'),
     extract(D, 'function dmFmt(n)'),
+    extract(D, 'function dmSansArmure(c)'),
+    extract(D, 'function dmModsDe(c, cible)'),
+    extract(D, 'function dmClassesTexte(c)'),
     extract(D, 'function dmCalc(c)'),
   ].join('\n'));
+
+  /* Bilan de decembre : le MJ voit les modificateurs et les objets. */
+  {
+    const avecCape = { niveau: 5, dex: 14, sag: 12, ca: 16, initiative: 2, saveDex: true,
+      modsObjets: [{ cible: 'ac', val: 1 }, { cible: 'all_sv', val: 1 }], mods: [{ on: true, cible: 'init', val: '1' }] };
+    const k = dmCalc(avecCape);
+    eq(k.ac, 17, 'MJ : CA avec le Cloak of Protection');
+    eq(k.save({ key: 'saveDex', attr: 'dex' }).val, 2 + 3 + 1, 'MJ : sauvegarde avec l objet');
+    eq(k.init, 3, 'MJ : initiative avec les mods');
+    eq(dmCalc({ niveau: 5, ca: 12, modsObjets: [{ cible: 'ac', val: 2, sansArmure: true }], armorConfig: { mode: 'heavy' } }).ac, 12, 'MJ : Bracers en armure lourde, rien');
+    eq(dmClassesTexte({ classes: [{ classe: 'Fighter', niveau: 3 }, { classe: 'Wizard', niveau: 2 }] }), 'Fighter 3 / Wizard 2', 'MJ : toutes les classes');
+  }
+  {
+    const PACTE_OCCULTISTE = new Function(extract(D, 'const PACTE_OCCULTISTE') + ' return PACTE_OCCULTISTE;')();
+    eval(extract(D, 'function reposLongCommun(c)'));
+    const c = { nbDeVieUtilises: 4, desVieUtilises: { 10: 4 }, exhaustion: 2, concentration: 'Bless', conditions: ['Concentrating', 'Poisoned'] };
+    reposLongCommun(c);
+    eq([c.nbDeVieUtilises, c.exhaustion, c.concentration, c.conditions], [0, 1, '', ['Poisoned']], 'MJ : repos long rend les des de vie, un epuisement, finit la concentration');
+    eq([PACTE_OCCULTISTE[1], PACTE_OCCULTISTE[4], PACTE_OCCULTISTE[10], PACTE_OCCULTISTE[16]], [[2, 1], [2, 3], [3, 5], [4, 5]], 'MJ : magie de pacte 2024');
+    ok(/c\.emplacementsUtilises\[niv\] = Math\.max\(0, \(parseInt\(c\.emplacementsUtilises\[niv\]\) \|\| 0\) - nb\);/.test(D), 'MJ : repos court, seuls les emplacements de pacte');
+    ok(/const r = applyDamageWithTemp\(\{ hp: avant, temp: c\.pvTemp \}, -delta\);/.test(D), 'MJ : les PV temporaires absorbent les degats du panneau');
+    ok(/if \(avant === 0 && c\.pvActuel > 0\) \{ c\.mortSucces = 0; c\.mortEchecs = 0; \}/.test(D), 'MJ : un soin a 0 PV remet les jets de mort a zero');
+    ok(/function trierCombattants\(\)/.test(D) && (D.match(/trierCombattants\(\);/g) || []).length >= 5, 'MJ : ajouter un combattant garde le tour');
+    ok(/initState\.round = 1;\s+initState\.currentIdx = initState\.combatants\.length \? 0 : -1;/.test(D), 'MJ : Lancer tous demarre un combat neuf');
+    ok(!/saveLocalState/.test(D), 'MJ : les actions de groupe sur les monstres sont enregistrees');
+    ok(/const slot = persoRepresentatif\(p\)\[1\];/.test(D), 'MJ : le butin va au personnage de la campagne affichee');
+    ok(/async function changerVueTiroir\(changer\)/.test(D) && (D.match(/changerVueTiroir\(\(\) =>/g) || []).length === 3, 'MJ : changer de vue dans le tiroir enregistre d abord');
+    ok(/data-field="species"/.test(D) && /data-field="historique"/.test(D) && /data-field="traits"/.test(D) && !/data-field="race"/.test(D), 'MJ : champs du tiroir branches sur ceux de la fiche');
+    ok(/if \(Array\.isArray\(_chatRooms\) && !_chatRooms\.includes\(salon\)\) return;/.test(D), 'MJ : non-lus seulement pour les salons affiches');
+    ok(/#player-drawer\.open, \.modal-overlay\.open, #but-overlay\.open'\)\) return;/.test(D), 'MJ : pas de tour suivant derriere une fenetre');
+  }
 
   // Rogue niv 5 : DEX 16, SAG 13, expertise Perception, prof Discrétion, save DEX
   const rogue = { niveau: 5, for: 8, dex: 16, con: 14, int: 13, sag: 13, cha: 10,
