@@ -5468,6 +5468,16 @@ function ok(cond, label) {
   ok(/const fusion = fusionDonnees\(baseEnvoi, JSON\.parse\(_json\), row\.data\);/.test(Jx), 'joueur : un conflit est fusionne avant la banniere');
   ok(/saveSession\(username\);\s+await demarrerSession\(username\);/.test(Jx), 'joueur : la connexion par formulaire garde les modifications hors ligne');
   ok(/location\.reload\(\);/.test(bout(Jx, "getElementById('btn-logout').addEventListener", "/* ── Sélecteur de personnage ── */")), 'joueur : la deconnexion repart d une page neuve');
+
+  /* Lot donnees cote joueur. */
+  ok(/const fusion = fusionDonnees\(adminEditBase, adminEditData, row\.data\);/.test(Jx), 'admin : enregistrement par fusion, sans ecraser la fiche');
+  ok((Jx.match(/collecterOngletAdmin\(\);/g) || []).length >= 7, 'admin : saisie recopiee avant chaque changement d onglet, de personnage, de ligne');
+  ok(/data-sk="name" value="\$\{esc\(sp\.name \?\? sp\.nom \?\? ''\)\}"/.test(Jx) && /data-sk="level"/.test(Jx), 'admin : onglet Spells sur les champs de la fiche');
+  ok(/if \(snap\.ts && age > 7 \* 864e5\) \{ clearConflictSnapshot\(user\); return; \}/.test(Jx), 'conflit : copie de plus de 7 jours oubliee');
+  ok(/Replace the whole account with the version set aside/.test(Jx), 'conflit : restaurer demande confirmation');
+  ok(/canvasPages = \[\];\s+_canvasPourChar = playerData\?\.activeCharId \|\| null;/.test(Jx), 'dessins : un personnage ne recoit plus ceux d un autre');
+  ok(/if \(!r \|\| !r\.ok\) throw new Error/.test(Jx) && /Message not sent/.test(Jx), 'chat : un message refuse reste dans le champ');
+  ok(/if \(saisie \|\| fenetre \|\| sauvegarde\) \{\s+window\._rechargerPlusTard = true;/.test(Jx), 'mise a jour : pas de rechargement en pleine saisie');
 }
 
 /* ══════════ Plaques 3D du calendrier (tools/calendrier-3d.js) ══════════ */

@@ -4685,6 +4685,7 @@ let _envoiEnVol = null;   // JSON en cours d'envoi (pour reconnaitre son propre 
 let adminEditUser   = null;
 let adminEditData   = null;
 let adminEditCharId = null;
+let adminEditBase   = null;   // la fiche telle qu'a l'ouverture : base de la fusion a l'enregistrement
 let adminActiveTab  = 'fiche';
 
 /* ── Supabase helpers ── */
@@ -5190,15 +5191,30 @@ function showConflictBanner(user) {
   const snap = getConflictSnapshot(user);
   if (!snap) return;
   document.getElementById('conflict-banner')?.remove();
+  /* Une copie de plus de 7 jours n'est plus proposee : la restaurer
+     effacerait une semaine de jeu (montees, objets). */
+  const age = Date.now() - (parseInt(snap.ts) || 0);
+  if (snap.ts && age > 7 * 864e5) { clearConflictSnapshot(user); return; }
   const perdu = diffNotes(snap.data, playerData);
-  const detail = perdu.length
-    ? perdu.map(p => `${p.nom}: ${p.pagesEnPlus ? p.pagesEnPlus + ' page(s), ' : ''}${p.caracteresEnPlus} characters of notes`).join(' — ')
-    : 'no difference found in the notes';
+  const autres = [];
+  Object.entries(snap.data?.characters || {}).forEach(([id, sl]) => {
+    const ici = playerData?.characters?.[id];
+    const nom = sl?.name || 'Character';
+    if (!ici) { autres.push(nom + ' (not on this version)'); return; }
+    const niv = x => (x?.character?.classes || []).reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0) || parseInt(x?.character?.niveau) || 0;
+    if (niv(sl) !== niv(ici)) autres.push(`${nom}: level ${niv(sl)} here vs ${niv(ici)}`);
+    if ((parseInt(sl.character?.pvActuel) || 0) !== (parseInt(ici.character?.pvActuel) || 0)) autres.push(`${nom}: ${sl.character?.pvActuel} HP vs ${ici.character?.pvActuel}`);
+  });
+  const quand = !snap.ts ? '' : age < 36e5 ? Math.max(1, Math.round(age / 6e4)) + ' min ago' : age < 864e5 ? Math.round(age / 36e5) + ' h ago' : Math.round(age / 864e5) + ' day(s) ago';
+  const detail = [
+    ...perdu.map(p => `${p.nom}: ${p.pagesEnPlus ? p.pagesEnPlus + ' page(s), ' : ''}${p.caracteresEnPlus} characters of notes`),
+    ...autres,
+  ].join(' — ') || 'no difference found in notes, levels or HP';
   const el = document.createElement('div');
   el.id = 'conflict-banner';
   el.className = 'conflict-banner';
   el.innerHTML =
-      `<div><strong>A version from another device was loaded.</strong> Your local version was set aside: `
+      `<div><strong>A version from another device was loaded.</strong> Your local version was set aside${quand ? ' ' + quand : ''}: `
     + `<span class="conflict-detail">${esc(detail)}</span></div>`
     + `<div class="conflict-actions">`
     + `<button type="button" id="conflict-restore">Restore my version</button>`
@@ -5207,6 +5223,7 @@ function showConflictBanner(user) {
   el.querySelector('#conflict-restore').addEventListener('click', () => {
     const s2 = getConflictSnapshot(user);
     if (!s2?.data) return;
+    if (!confirm('Replace the whole account with the version set aside' + (quand ? ' ' + quand : '') + '? Changes made since then will be lost.')) return;
     // On repart du _rev distant courant pour que la restauration soit acceptee
     const rev = playerData?._rev;
     playerData = s2.data;
@@ -7858,7 +7875,33 @@ async function hydrateCanvasFromRemote() {
 function canvasPageStorageKey() {
   return 'canvaspages-' + (currentUser||'?') + '-' + (playerData?.activeCharId||'0');
 }
+/* Le personnage a qui appartiennent les pages chargees. */
+let _canvasPourChar = null;
+/* Televerse les pages modifiees d'un personnage donne (celui qu'on quitte). */
+async function envoyerPagesCanvas(charId, pages, indices) {
+  const slot = playerData?.characters?.[charId];
+  if (!slot || !currentUser || !navigator.onLine) return;
+  if (!Array.isArray(slot.canvas)) slot.canvas = [];
+  for (const i of indices) {
+    const pg = pages[i];
+    if (!pg?.data) continue;
+    try {
+      const url = await sbUploadImage(`${currentUser}/${charId}-canvas-${pg.id}.png`, pg.data);
+      const m = slot.canvas.find(x => x.id === pg.id);
+      if (m) { m.url = url; m.title = pg.title; } else slot.canvas.push({ id: pg.id, title: pg.title, url });
+    } catch (e) {}
+  }
+  triggerSave();
+}
 function loadCanvasPages() {
+  /* Les dessins en attente d'envoi partent pour LEUR personnage ; puis on
+     repart d'une liste vide : sans cle locale, les pages du personnage
+     precedent restaient a l'ecran et s'enregistraient sous le nouveau. */
+  if (_canvasDirty.size && _canvasPourChar && _canvasPourChar !== playerData?.activeCharId) {
+    envoyerPagesCanvas(_canvasPourChar, canvasPages.slice(), [..._canvasDirty]);
+  }
+  canvasPages = [];
+  _canvasPourChar = playerData?.activeCharId || null;
   try {
     const raw = localStorage.getItem(canvasPageStorageKey());
     if (raw) { canvasPages = JSON.parse(raw); }
@@ -11783,6 +11826,7 @@ async function renderAdminPanel() {
 function openAdminEdit(username, data) {
   adminEditUser   = username;
   adminEditData   = JSON.parse(JSON.stringify(data)); // deep copy
+  adminEditBase   = JSON.parse(JSON.stringify(data));
   adminEditCharId = data.activeCharId || Object.keys(data.characters || {})[0];
   adminActiveTab  = 'fiche';
   document.getElementById('modal-title').innerHTML = avatarHtml(data.avatar) + ' ' + esc(username);
@@ -11802,6 +11846,7 @@ function renderAdminCharBar() {
   html += '</select>';
   bar.innerHTML = html;
   document.getElementById('admin-char-select').addEventListener('change', e => {
+    collecterOngletAdmin();   // sinon la saisie de l'autre personnage partait
     adminEditCharId = e.target.value;
     renderAdminModalTab();
   });
@@ -12034,8 +12079,8 @@ function renderAdminModalTab() {
     const spells = c.spells || [];
     const spellRows = spells.map((sp, i) => `
       <tr>
-        <td style="text-align:center;color:var(--gold);">${sp.niveau||0}</td>
-        <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="nom" value="${esc(sp.nom)}" style="min-width:100px;"></td>
+        <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="level" type="number" min="0" max="9" value="${esc(sp.level ?? sp.niveau ?? 0)}" style="width:42px;text-align:center;"></td>
+        <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="name" value="${esc(sp.name ?? sp.nom ?? '')}" style="min-width:100px;"></td>
         <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="degat" value="${esc(sp.degat)}" style="width:70px;"></td>
         <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="typeDegat" value="${esc(sp.typeDegat)}" style="width:70px;"></td>
         <td><input class="inv-inp ae-spell" data-si="${i}" data-sk="portee" value="${esc(sp.portee)}" style="width:70px;"></td>
@@ -12069,15 +12114,17 @@ function renderAdminModalTab() {
     `;
 
     document.getElementById('ae-add-spell').addEventListener('click', () => {
+      collecterOngletAdmin();
       const slot = (adminEditData.characters || {})[adminEditCharId];
       if (!slot.character.spells) slot.character.spells = [];
-      slot.character.spells.push({ niveau:0, nom:'', degat:'', typeDegat:'', portee:'', action:'Action', desc:'' });
+      slot.character.spells.push({ level:'1', name:'', degat:'', typeDegat:'', portee:'', action:'Action', desc:'', prepared:true });
       renderAdminModalTab();
     });
 
     document.getElementById('ae-spell-tbody').addEventListener('click', e => {
       const btn = e.target.closest('.ae-del-spell');
       if (!btn) return;
+      collecterOngletAdmin();
       const slot = (adminEditData.characters || {})[adminEditCharId];
       slot.character.spells.splice(parseInt(btn.dataset.delSpell), 1);
       renderAdminModalTab();
@@ -12118,6 +12165,7 @@ function renderAdminModalTab() {
     `;
 
     document.getElementById('ae-add-item').addEventListener('click', () => {
+      collecterOngletAdmin();
       const slot = (adminEditData.characters || {})[adminEditCharId];
       if (!slot.inventory) slot.inventory = { items:[], currency:{pp:0,gp:0,ep:0,sp:0,cp:0} };
       slot.inventory.items.push({ qty:1, name:'', notes:'' });
@@ -12127,6 +12175,7 @@ function renderAdminModalTab() {
     document.getElementById('ae-inv-tbody').addEventListener('click', e => {
       const btn = e.target.closest('.ae-del-item');
       if (!btn) return;
+      collecterOngletAdmin();
       const slot = (adminEditData.characters || {})[adminEditCharId];
       slot.inventory.items.splice(parseInt(btn.dataset.delItem), 1);
       renderAdminModalTab();
@@ -12159,8 +12208,11 @@ function renderAdminModalTab() {
 }
 
 /* ── Sauvegarde édition admin ── */
-async function adminSaveEdit() {
-  const slot = (adminEditData.characters || {})[adminEditCharId];
+/* Recopie les champs de l'onglet affiche dans adminEditData. Appele avant
+   chaque changement d'onglet, de personnage, ajout ou suppression de ligne :
+   sans ca, seule la saisie de l'onglet actif au moment de Save etait gardee. */
+function collecterOngletAdmin() {
+  const slot = (adminEditData?.characters || {})[adminEditCharId];
   if (!slot) return;
   const c = slot.character;
 
@@ -12230,7 +12282,11 @@ async function adminSaveEdit() {
     document.querySelectorAll('.ae-spell').forEach(inp => {
       const i = parseInt(inp.dataset.si);
       const k = inp.dataset.sk;
-      if (c.spells[i]) c.spells[i][k] = inp.value;
+      if (c.spells[i]) {
+        c.spells[i][k] = inp.value;
+        if (k === 'name') delete c.spells[i].nom;      // ancien champ que la fiche ne lit pas
+        if (k === 'level') delete c.spells[i].niveau;
+      }
     });
 
   } else if (adminActiveTab === 'inventaire') {
@@ -12258,11 +12314,27 @@ async function adminSaveEdit() {
     });
     slot.notes = pages;
   }
+}
 
+async function adminSaveEdit() {
+  if (!(adminEditData?.characters || {})[adminEditCharId]) return;
+  collecterOngletAdmin();
   const btn = document.getElementById('btn-admin-save');
   btn.disabled = true; btn.textContent = 'Sauvegarde…';
   try {
-    await sbUpdateData(adminEditUser, adminEditData);
+    /* Fusion : on relit la fiche et on n'y rejoue que ce que l'editeur a
+       change depuis son ouverture, sur la revision lue. Avant, la copie prise
+       a l'ouverture ecrasait tout (PV perdus par le joueur entre-temps…). */
+    let ecrit = false;
+    for (let essai = 0; essai < 3 && !ecrit; essai++) {
+      const row = await sbGetPlayer(adminEditUser);
+      if (!row?.data) throw new Error('player not found');
+      const fusion = fusionDonnees(adminEditBase, adminEditData, row.data);
+      fusion._rev = (parseInt(row.data._rev) || 0) + 1;
+      ecrit = await sbUpdateDataGuarded(adminEditUser, JSON.stringify(fusion), row.data._rev ?? null) === 'ok';
+      if (ecrit) { adminEditData = fusion; adminEditBase = JSON.parse(JSON.stringify(fusion)); }
+    }
+    if (!ecrit) throw new Error('the sheet changed at the same time — try again');
     btn.textContent = '✓ Saved';
     btn.style.background = 'var(--success)';
     setTimeout(() => {
@@ -13396,10 +13468,15 @@ function initChat() {
   async function doSend() {
     const msg = input?.value.trim();
     if (!msg || !_currentRoom) return;
-    input.value = '';
     send.disabled = true;
     try {
-      await chatSend(msg, 'text', _currentRoom.id);
+      /* Le champ n'est vide qu'une fois le message accepte : avant, un echec
+         reseau l'effacait sans un mot, et le joueur le retapait en double. */
+      const r = await chatSend(msg, 'text', _currentRoom.id);
+      if (!r || !r.ok) throw new Error(r ? 'HTTP ' + r.status : 'offline');
+      if (input.value.trim() === msg) input.value = '';
+    } catch (e) {
+      showToast('Message not sent — check the connection and try again', 'warn');
     } finally {
       send.disabled = false;
       input.focus();
@@ -14508,6 +14585,7 @@ ${car} characters of notes.
   document.querySelectorAll('.modal-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.modal-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      collecterOngletAdmin();
       adminActiveTab = btn.dataset.mtab;
       renderAdminModalTab();
     });
@@ -17304,7 +17382,7 @@ document.addEventListener('keydown', e => {
 <!-- ── Bannière mise à jour PWA ── -->
 <div id="sw-update-banner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:99999;background:var(--j-panel,#1a1408);border-top:1px solid var(--gold-dark);padding:0.55rem 1rem;align-items:center;justify-content:center;gap:0.8rem;font-size:0.82rem;color:var(--gold,#c9a96e);">
   <svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg> Une mise à jour est slot available.
-  <button onclick="document.getElementById('sw-update-banner').style.display='none';window._swReg&&window._swReg.waiting&&window._swReg.waiting.postMessage('skipWaiting');" style="background:var(--gold-dark);color:#fff;border:none;border-radius:4px;padding:0.25rem 0.7rem;font-size:0.78rem;cursor:pointer;font-family:'Cinzel',serif;">Actualiser</button>
+  <button onclick="document.getElementById('sw-update-banner').style.display='none';if(window._rechargerPlusTard){location.reload();}else{window._swReg&&window._swReg.waiting&&window._swReg.waiting.postMessage('skipWaiting');}" style="background:var(--gold-dark);color:#fff;border:none;border-radius:4px;padding:0.25rem 0.7rem;font-size:0.78rem;cursor:pointer;font-family:'Cinzel',serif;">Actualiser</button>
   <button onclick="document.getElementById('sw-update-banner').style.display='none';" style="background:none;border:none;color:var(--text-label);cursor:pointer;font-size:0.9rem;">✕</button>
 </div>
 
@@ -17887,7 +17965,19 @@ if ('serviceWorker' in navigator) {
         }
       });
     });
-    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
+    /* Une nouvelle version prend la main : recharger tout de suite perdait une
+       creation, une montee de niveau ou un message en cours. Si quelque chose
+       est en cours, on propose « Actualiser » a la place. */
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const ae = document.activeElement;
+      const saisie = ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && ae.type !== 'checkbox')) && String(ae.value || '').trim();
+      const fenetre = typeof fondsModauxOuverts === 'function' && fondsModauxOuverts().length;
+      const sauvegarde = typeof _saveScheduledAt !== 'undefined' && _saveScheduledAt > _lastSaveAt;
+      if (saisie || fenetre || sauvegarde) {
+        window._rechargerPlusTard = true;
+        document.getElementById('sw-update-banner').style.display = 'flex';
+      } else location.reload();
+    });
   }).catch(() => {});
 }
 </script>
