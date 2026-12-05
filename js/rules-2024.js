@@ -542,7 +542,144 @@ const ARMES_MAITRISE = {
    capacites « Weapon Mastery (N weapons) » de la table de classe. */
 const MAITRISES_BASE = { Barbarian: 2, Fighter: 3, Paladin: 2, Ranger: 2, Rogue: 2 };
 
+/* ── Invocations occultes (PHB 2024 + World of Warcraft) ──
+   niveau : niveau d'Occultiste minimum ; pacte : invocation requise ;
+   cantrip : demande un sort mineur d'Occultiste qui inflige des degats ;
+   repeat : peut se prendre plusieurs fois (une copie par sort mineur ou don). */
+const INVOCATIONS = {
+  "Agonizing Blast": { niveau: 2, cantrip: true, repeat: true, source: "Player's Handbook (2024)",
+    desc: "Pick one of your damaging Warlock cantrips: its damage rolls add your CHA modifier. Can be taken again for another cantrip." },
+  "Armor of Shadows": { niveau: 1, source: "Player's Handbook (2024)",
+    desc: "Cast Mage Armor on yourself at will, without a slot." },
+  "Ascendant Step": { niveau: 5, source: "Player's Handbook (2024)",
+    desc: "Cast Levitate on yourself at will, without a slot." },
+  "Call of the Void": { niveau: 5, pacte: "Pact of the Legion", source: "D&D: World of Warcraft (2026)",
+    desc: "Your Pact of the Legion familiar can be a Fel Imp or a Voidwalker. Bonus Action: it takes the Attack action, using your spell attack bonus. Reaction when your Voidwalker is damaged: it gains Resistance to that damage." },
+  "Curse of Corruption": { niveau: 2, source: "D&D: World of Warcraft (2026)",
+    desc: "An enemy that begins its turn under one of your Warlock curses (Hex…) makes a CHA save or takes Necrotic damage equal to your CHA modifier." },
+  "Devil's Sight": { niveau: 2, source: "Player's Handbook (2024)",
+    desc: "Normal vision in Dim Light and Darkness, magical or not, out to 120 ft." },
+  "Devouring Blade": { niveau: 12, pacte: "Thirsting Blade", source: "Player's Handbook (2024)",
+    desc: "Thirsting Blade's Extra Attack grants two extra attacks instead of one." },
+  "Eldritch Mind": { niveau: 1, source: "Player's Handbook (2024)",
+    desc: "Advantage on CON saves to keep Concentration." },
+  "Eldritch Smite": { niveau: 5, pacte: "Pact of the Blade", source: "Player's Handbook (2024)",
+    desc: "Once per turn on a pact weapon hit, spend a Pact Magic slot: +1d8 Force, +1d8 more per slot level, and you may knock a Huge or smaller target Prone." },
+  "Eldritch Spear": { niveau: 2, cantrip: true, repeat: true, source: "Player's Handbook (2024)",
+    desc: "Pick one of your damaging Warlock cantrips with a range of 10 ft or more: its range grows by 30 ft × your Warlock level. Can be taken again for another cantrip." },
+  "Expendable Minions": { niveau: 9, source: "D&D: World of Warcraft (2026)",
+    desc: "When your familiar or a creature you summoned and control dies, you or a creature within 60 ft regains HP equal to your Warlock level + CHA modifier." },
+  "Fiendish Vigor": { niveau: 2, source: "Player's Handbook (2024)",
+    desc: "Cast False Life on yourself at will, without a slot, taking the maximum Temporary HP instead of rolling." },
+  "Gaze of Two Minds": { niveau: 5, source: "Player's Handbook (2024)",
+    desc: "Bonus Action: touch a willing creature and share its senses (special senses included) until your next turn ends; renew it with a Bonus Action each turn while on the same plane. Within 60 ft of each other, you may cast spells from your space or theirs." },
+  "Gift of the Depths": { niveau: 5, source: "Player's Handbook (2024)",
+    desc: "You breathe underwater and gain a Swim Speed equal to your Speed. Once per Long Rest, cast Water Breathing without a slot." },
+  "Gift of the Protectors": { niveau: 9, pacte: "Pact of the Tome", source: "Player's Handbook (2024)",
+    desc: "Your Book of Shadows gains a page where up to CHA modifier creatures (min 1) may sign with an action. The first of them dropped to 0 HP without dying outright stays at 1 HP instead; once per Long Rest. Erase a name with a Magic action." },
+  "Health Funnel": { niveau: 2, source: "D&D: World of Warcraft (2026)",
+    desc: "Bonus Action: roll as many unused Hit Dice as you like, each + CHA modifier; your familiar or a Fiend you command gains the total as Temporary HP." },
+  "Investment of the Chain Master": { niveau: 5, pacte: "Pact of the Chain", source: "Player's Handbook (2024)",
+    desc: "Your Find Familiar familiar gains a 40-ft Fly or Swim Speed; Bonus Action to make it Attack; it may turn its Bludgeoning/Piercing/Slashing damage into Necrotic or Radiant; it uses your spell save DC; Reaction to give it Resistance to damage it takes." },
+  "Legion Summoning": { niveau: 9, pacte: "Pact of the Legion", source: "D&D: World of Warcraft (2026)",
+    desc: "Once per Long Rest, cast Planar Binding without a slot, calling a Felguard, Felhound, Incubus or Succubus as its target." },
+  "Lessons of the First Ones": { niveau: 2, repeat: true, source: "Player's Handbook (2024)",
+    desc: "Gain an Origin feat of your choice. Can be taken again for a different Origin feat." },
+  "Lifedrinker": { niveau: 9, pacte: "Pact of the Blade", source: "Player's Handbook (2024)",
+    desc: "Once per turn on a pact weapon hit: +1d6 Necrotic, Psychic or Radiant (your choice), and you may spend a Hit Die to heal its roll + CON modifier (min 1)." },
+  "Mask of Many Faces": { niveau: 2, source: "Player's Handbook (2024)",
+    desc: "Cast Disguise Self at will, without a slot." },
+  "Master Demonologist": { niveau: 5, source: "D&D: World of Warcraft (2026)",
+    desc: "Fiends under your command also deal your Hex bonus damage to its target." },
+  "Master of Myriad Forms": { niveau: 5, source: "Player's Handbook (2024)",
+    desc: "Cast Alter Self at will, without a slot." },
+  "Misty Visions": { niveau: 2, source: "Player's Handbook (2024)",
+    desc: "Cast Silent Image at will, without a slot." },
+  "One with Shadows": { niveau: 5, source: "Player's Handbook (2024)",
+    desc: "In Dim Light or Darkness, cast Invisibility on yourself without a slot." },
+  "Otherworldly Leap": { niveau: 2, source: "Player's Handbook (2024)",
+    desc: "Cast Jump on yourself at will, without a slot." },
+  "Pact of the Blade": { niveau: 1, source: "Player's Handbook (2024)",
+    desc: "Bonus Action: conjure a Simple or Martial Melee pact weapon, or bond with a magic weapon you touch (not one another creature is attuned to). You're proficient with it, it's a Spellcasting Focus, you may attack and deal damage with CHA, and its damage can be Necrotic, Psychic or Radiant. The bond ends if you use the feature again, stay more than 5 ft from it for 1 minute, or die; a conjured weapon then vanishes." },
+  "Pact of the Chain": { niveau: 1, source: "Player's Handbook (2024)",
+    desc: "You learn Find Familiar and cast it as a Magic action without a slot; besides the usual forms it can be a Sprite, Imp, Quasit, Pseudodragon, Venomous Snake, Skeleton, Sphinx of Wonder or Slaad Tadpole. When you take the Attack action, give up one attack so the familiar attacks with its Reaction." },
+  "Pact of the Legion": { niveau: 1, source: "D&D: World of Warcraft (2026)",
+    desc: "You learn Find Familiar and cast it as a Magic action without a slot, summoning a Fel Imp. When you take the Attack action, give up one attack so the familiar attacks with its Reaction." },
+  "Pact of the Tome": { niveau: 1, source: "Player's Handbook (2024)",
+    desc: "Whenever a Short or Long Rest ends, conjure a Book of Shadows only you can use (a new one replaces it; it vanishes if you die). Pick three cantrips and two level 1 Ritual spells from any class list that you don't already have prepared: while you carry the book they're prepared and count as Warlock spells. It's also a Spellcasting Focus." },
+  "Repelling Blast": { niveau: 2, cantrip: true, repeat: true, source: "Player's Handbook (2024)",
+    desc: "Pick one of your Warlock cantrips that uses an attack roll: when it hits a Large or smaller creature, you may push it up to 10 ft away. Can be taken again for another cantrip." },
+  "Thirsting Blade": { niveau: 5, pacte: "Pact of the Blade", source: "Player's Handbook (2024)",
+    desc: "Extra Attack with your pact weapon only: two attacks when you take the Attack action." },
+  "Visions of Distant Realms": { niveau: 9, source: "Player's Handbook (2024)",
+    desc: "Cast Arcane Eye at will, without a slot." },
+  "Whispers of the Grave": { niveau: 7, source: "Player's Handbook (2024)",
+    desc: "Cast Speak with Dead at will, without a slot." },
+  "Witch Sight": { niveau: 15, source: "Player's Handbook (2024)",
+    desc: "Truesight out to 30 ft." },
+};
+/* Nombre d'invocations connues par niveau d'Occultiste (table 2024). */
+const INVOCATIONS_PAR_NIVEAU = [1,3,3,3,5,5,6,6,7,7,7,8,8,8,9,9,9,10,10,10];
+
+/* ── Manoeuvres du Battle Master (PHB 2024 + World of Warcraft) ──
+   3 au niveau 3, puis 2 de plus aux niveaux 7, 10 et 15. */
+const MANOEUVRES = {
+  "Ambush": { source: "Player's Handbook (2024)",
+    desc: "Add a Superiority Die to a DEX (Stealth) check or an Initiative roll (not while Incapacitated)." },
+  "Bait and Switch": { source: "Player's Handbook (2024)",
+    desc: "On your turn, within 5 ft of a willing, non-Incapacitated creature: spend 5 ft of movement and a die to swap places without provoking. You or it (your choice) adds the die roll to AC until your next turn starts." },
+  "Battle Shout": { source: "D&D: World of Warcraft (2026)",
+    desc: "Bonus Action: allies within 30 ft who hear you add the die to the damage of their next melee hit before your next turn starts." },
+  "Commander's Strike": { source: "Player's Handbook (2024)",
+    desc: "Replace one of your attacks in the Attack action: a willing ally who sees or hears you uses its Reaction to make one weapon or Unarmed Strike attack, adding the die to its damage on a hit." },
+  "Commanding Presence": { source: "Player's Handbook (2024)",
+    desc: "Add the die to a CHA (Intimidation, Performance or Persuasion) check." },
+  "Demoralizing Shout": { source: "D&D: World of Warcraft (2026)",
+    desc: "Bonus Action: enemies within 30 ft who hear you subtract the die from the damage of their next melee hit against someone other than you, until your next turn ends." },
+  "Disarming Attack": { source: "Player's Handbook (2024)",
+    desc: "On a hit, add the die to damage; the target makes a STR save or drops an object you choose that it holds." },
+  "Distracting Strike": { source: "Player's Handbook (2024)",
+    desc: "On a hit, add the die to damage; the next attack against the target by someone else before your next turn starts has Advantage." },
+  "Evasive Footwork": { source: "Player's Handbook (2024)",
+    desc: "Bonus Action: Disengage and add the die roll to your AC until your next turn starts." },
+  "Feinting Attack": { source: "Player's Handbook (2024)",
+    desc: "Bonus Action: pick a creature within 5 ft; your next attack against it this turn has Advantage and adds the die to damage on a hit." },
+  "Goading Attack": { source: "Player's Handbook (2024)",
+    desc: "On a hit, add the die to damage; the target makes a WIS save or has Disadvantage attacking anyone but you until your next turn ends." },
+  "Heroic Leap": { source: "D&D: World of Warcraft (2026)",
+    desc: "Bonus Action: leap up to your STR score in feet; creatures within 5 ft where you land make a STR save, taking Bludgeoning damage equal to the die roll (half on a success)." },
+  "Lunging Attack": { source: "Player's Handbook (2024)",
+    desc: "Bonus Action: Dash. If you move 5+ ft in a straight line right before a melee hit with the Attack action this turn, add the die to that damage." },
+  "Maneuvering Attack": { source: "Player's Handbook (2024)",
+    desc: "On a hit, add the die to damage; a willing ally who sees or hears you may react by moving up to half its Speed, and your target can't make Opportunity Attacks against that move." },
+  "Menacing Attack": { source: "Player's Handbook (2024)",
+    desc: "On a hit, add the die to damage; the target makes a WIS save or is Frightened until your next turn ends." },
+  "Mortal Strike": { source: "D&D: World of Warcraft (2026)",
+    desc: "On a hit, add the die to damage; the target can't regain HP until your next turn ends." },
+  "Parry": { source: "Player's Handbook (2024)",
+    desc: "Reaction when a melee attack roll damages you: reduce the damage by the die roll + your STR or DEX modifier." },
+  "Precision Attack": { source: "Player's Handbook (2024)",
+    desc: "When you miss with an attack roll, add the die roll to it — it may hit." },
+  "Pushing Attack": { source: "Player's Handbook (2024)",
+    desc: "On a weapon or Unarmed Strike hit, add the die to damage; a Large or smaller target makes a STR save or is pushed up to 15 ft away." },
+  "Rally": { source: "Player's Handbook (2024)",
+    desc: "Bonus Action: an ally within 30 ft who sees or hears you gains Temporary HP equal to the die roll + half your Fighter level (rounded down)." },
+  "Riposte": { source: "Player's Handbook (2024)",
+    desc: "Reaction when a melee attack misses you: strike back with one melee weapon or Unarmed Strike attack, adding the die to damage on a hit." },
+  "Sweeping Attack": { source: "Player's Handbook (2024)",
+    desc: "On a melee weapon or Unarmed Strike hit, pick another creature within 5 ft of the target and your reach: if the original roll would hit it, it takes the die roll as damage of the same type." },
+  "Tactical Assessment": { source: "Player's Handbook (2024)",
+    desc: "Add the die to an INT (History or Investigation) or WIS (Insight) check." },
+  "Trip Attack": { source: "Player's Handbook (2024)",
+    desc: "On a weapon or Unarmed Strike hit, add the die to damage; a Large or smaller target makes a STR save or falls Prone." },
+  "Warding Maneuver": { source: "D&D: World of Warcraft (2026)",
+    desc: "Reaction when you or a creature within 5 ft is hit, while you wield a melee weapon or Shield: add the die to its AC against that attack; if it still hits, the target resists the damage." },
+};
+
 const FEATURE_CHOICES = {
+  /* Calcules par featureOptions selon la classe et le niveau. */
+  'Eldritch Invocations': { invocations: true },
+  'Maneuvers': { manoeuvres: true },
   /* Les armes viennent de ARMES_MAITRISE selon la classe, le nombre selon le
      niveau : featureOptions le calcule (maitrise: true). */
   'Weapon Mastery': { maitrise: true },
@@ -1548,21 +1685,23 @@ const CLASS_DATA = {
       { name:'Eldritch Invocations', type:'feature', desc:"You gain 1 Eldritch Invocation (gaining more at higher levels). Invocations grant permanent magical abilities such as Agonizing Blast (add CHA to Eldritch Blast damage), Devil's Sight (see in magical darkness), or Mask of Many Faces (cast Disguise Self at will)." },
       { name:'Pact Magic', type:'feature', desc:"You are a spellcaster using Charisma with a unique slot system. You know 2 cantrips and prepare 2 spells at level 1 (number set by your class table); your prepared list can only change when you gain a level. All your slots are the same level and recharge on a Short or Long Rest." }
     ],
-    2: [{ name:'Magical Cunning', type:'feature', desc:"As an action (once per Long Rest), if you have expended all your Pact Magic slots, you can regain half your maximum Pact Magic slots (rounded up)." }],
+    2: [{ name:'Eldritch Invocations (3)', type:'feature', desc:"You know 3 Eldritch Invocations." }, { name:'Magical Cunning', type:'feature', desc:"As an action (once per Long Rest), if you have expended all your Pact Magic slots, you can regain half your maximum Pact Magic slots (rounded up)." }],
     3: [{ name:'Warlock Subclass', type:'subclass', desc:"Choose your Otherworldly Patron: Archfey, Celestial, Fiend, Great Old One, or others. You gain Patron spells (always prepared) and the first subclass feature." }],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    5: [{ name:'Contact Patron', type:'feature', desc:"Contact Other Plane is always prepared for you. You can cast it as a ritual targeting your patron without the risk of damage, once per Long Rest without expending a spell slot." }],
+    5: [{ name:'Eldritch Invocations (5)', type:'feature', desc:"You know 5 Eldritch Invocations." }, { name:'Contact Patron', type:'feature', desc:"Contact Other Plane is always prepared for you. You can cast it as a ritual targeting your patron without the risk of damage, once per Long Rest without expending a spell slot." }],
     6: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Otherworldly Patron." }],
-    7: [{ name:'Eldritch Invocations', type:'feature', desc:"You gain additional Eldritch Invocations (total of 5). New invocations become available, including some that require a Pact Boon." }],
+    7: [{ name:'Eldritch Invocations (6)', type:'feature', desc:"You know 6 Eldritch Invocations." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
+    9: [{ name:'Eldritch Invocations (7)', type:'feature', desc:"You know 7 Eldritch Invocations." }],
     10: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Otherworldly Patron." }],
     11: [{ name:'Mystic Arcanum — 6th Level', type:'feature', desc:"Choose one 6th-level spell from the Warlock spell list. You can cast it once per Long Rest without expending a spell slot." }],
-    12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
+    12: [{ name:'Eldritch Invocations (8)', type:'feature', desc:"You know 8 Eldritch Invocations." }, { name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     13: [{ name:'Mystic Arcanum — 7th Level', type:'feature', desc:"Choose one 7th-level Warlock spell. Cast it once per Long Rest without a spell slot." }],
     14: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Otherworldly Patron." }],
-    15: [{ name:'Mystic Arcanum — 8th Level', type:'feature', desc:"Choose one 8th-level Warlock spell. Cast it once per Long Rest without a spell slot." }],
+    15: [{ name:'Eldritch Invocations (9)', type:'feature', desc:"You know 9 Eldritch Invocations." }, { name:'Mystic Arcanum — 8th Level', type:'feature', desc:"Choose one 8th-level Warlock spell. Cast it once per Long Rest without a spell slot." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     17: [{ name:'Mystic Arcanum — 9th Level', type:'feature', desc:"Choose one 9th-level Warlock spell. Cast it once per Long Rest without a spell slot." }],
+    18: [{ name:'Eldritch Invocations (10)', type:'feature', desc:"You know 10 Eldritch Invocations." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
     20: [{ name:'Eldritch Master', type:'feature', desc:"By spending 1 minute entreating your patron, you regain all expended Pact Magic slots. 1/Long Rest." }]
   }
@@ -2079,18 +2218,21 @@ const SUBCLASS_DATA = {
 'Fighter': {
   'Battle Master': {
     3:[
-      { name:'Combat Superiority', desc:'4 Superiority Dice (d8s), refill on Short or Long Rest. Save DC = 8+PB+STR or DEX.' },
-      { name:'Maneuvers (3)', desc:'Choose 3: Commander\'s Strike, Disarming Strike, Distracting Strike, Evasive Footwork, Feinting Attack, Goading Attack, Lunging Attack, Maneuvering Attack, Menacing Attack, Parry, Precision Attack, Pushing Attack, Rally, Riposte, Sweeping Attack, Tactical Assessment, Trip Attack.' },
+      { name:'Combat Superiority', desc:'4 Superiority Dice (d8), all regained on a Short or Long Rest; one more at levels 7 and 15. One maneuver per attack. Maneuver save DC = 8 + STR or DEX modifier + PB.' },
+      { name:'Maneuvers', desc:'Learn 3 maneuvers (5 at level 7, 7 at level 10, 9 at level 15). Each time you learn new ones, you may swap one you know.' },
       { name:'Student of War', desc:'Gain proficiency with one Artisan\'s Tool of your choice.' }
     ],
     7:[
-      { name:'Know Your Enemy', desc:'Bonus Action: study a creature for 1 minute. Learn if its STR/DEX/CON/AC/HP/levels are higher, lower, or equal to yours.' },
-      { name:'Maneuvers (+2)', desc:'Choose 2 more Maneuvers (5 total). Superiority Dice become d10s.' }
+      { name:'Know Your Enemy', desc:'Bonus Action: learn the Immunities, Resistances and Vulnerabilities of a creature you see within 30 ft. Once per Long Rest, or spend a Superiority Die to use it again.' },
+      { name:'Maneuvers (5)', desc:'You know 5 maneuvers, and gain a fifth Superiority Die.' }
     ],
     10:[
-      { name:'Improved Combat Superiority', desc:'Gain 2 more Maneuvers (7 total). Once per Short Rest, regain 1 Superiority Die when you roll initiative with none remaining.' }
+      { name:'Improved Combat Superiority', desc:'Your Superiority Dice become d10s.' },
+      { name:'Maneuvers (7)', desc:'You know 7 maneuvers.' }
     ],
-    15:[{ name:'Relentless', desc:'Superiority Dice become d12s. When you roll Initiative with none remaining, regain 1.' }],
+    15:[{ name:'Relentless', desc:'Once per turn when you use a maneuver, you may roll 1d8 and use it instead of spending a Superiority Die.' },
+        { name:'Maneuvers (9)', desc:'You know 9 maneuvers, and gain a sixth Superiority Die.' }],
+    18:[{ name:'Ultimate Combat Superiority', desc:'Your Superiority Dice become d12s.' }],
   },
   'Champion': {
     3:[
@@ -3301,10 +3443,13 @@ const CLASS_RESOURCES = {
   Druid: lvl => lvl < 2 ? [] : [
     { name:'Wild Shape', used:0, max:lvl>=17?4:lvl>=6?3:2, reset:'short1' }
   ],
-  Fighter: lvl => {
+  Fighter: (lvl, c) => {
     const r = [{ name:'Second Wind', used:0, max:lvl>=10?4:lvl>=4?3:2, reset:'short1' }];
     if (lvl >= 2) r.push({ name:'Action Surge', used:0, max:lvl>=17?2:1, reset:'short' });
     if (lvl >= 9) r.push({ name:'Indomitable', used:0, max:lvl>=17?3:lvl>=13?2:1, reset:'long' });
+    /* Battle Master : 4 des de superiorite, 5 au niveau 7, 6 au 15 (repos court). */
+    if (lvl >= 3 && (c?.classes || []).some(x => x.classe === 'Fighter' && x.sousClasse === 'Battle Master'))
+      r.push({ name:'Superiority Dice', used:0, max:lvl>=15?6:lvl>=7?5:4, reset:'short' });
     return r;
   },
   Monk: lvl => lvl < 2 ? [] : [

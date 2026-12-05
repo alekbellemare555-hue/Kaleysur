@@ -120,10 +120,15 @@ function ok(cond, label) {
     extract(R, 'const PROPRIETES_MAITRISE'),
     extract(R, 'const ARMES_MAITRISE'),
     extract(R, 'const MAITRISES_BASE'),
+    extract(R, 'const INVOCATIONS'),
+    extract(R, 'const INVOCATIONS_PAR_NIVEAU'),
+    extract(R, 'const MANOEUVRES'),
     extract(R, 'const FEATURE_CHOICES'),
     extract(J, 'function armesMaitrisables(className)'),
     extract(J, 'function nbMaitrises(className, niveau)'),
+    extract(J, 'function nbManoeuvres(niveau)'),
     extract(J, 'function featureOptions(featureName, className, niveau)'),
+    extract(J, 'function synchroniserArcanes(c)'),
     extract(J, 'function choixApresMenu(pris, sel)'),
     extract(J, 'function classeOffreCapacite(className, featureName)'),
     extract(J, 'function languesDeClasse(className, niveau)'),
@@ -347,14 +352,14 @@ function ok(cond, label) {
           /* typeLanceur n'est pas repris ici : les declarations de fonction
              d'un eval direct fuient deja dans cette portee, et le redeclarer en
              const provoquerait un conflit de nom au chargement. */
-          LANCEURS, ARMES_MAITRISE, PROPRIETES_MAITRISE } =
+          LANCEURS, ARMES_MAITRISE, PROPRIETES_MAITRISE, INVOCATIONS, MANOEUVRES } =
     new Function(R + '; return { CLASS_DATA, SPECIES_DATA, BACKGROUND_DATA, GENERAL_FEATS,'
       + ' ORIGIN_FEATS, STARTING_EQUIP, DND_CLASSES, SUBCLASS_DATA, PREPARED_SPELLS,'
       + ' STARTING_SPELLS, LANGUAGES, TOOL_CHOICES, MULTICLASS_PREREQ, STARTING_ARMOR,'
       + ' FEATURE_CHOICES, estUA, nomUA, sourceUA, titreUA, STARTING_WEAPONS,'
       + ' CANTRIPS_KNOWN, CLASS_RESOURCES, infoUA, UA_SUBCLASSES,'
       + ' SUBCLASS_RENOMMEES, SOURCE_LIVRE, livreSource, donsDisponibles, ficheDon,'
-      + ' LANCEURS, ARMES_MAITRISE, PROPRIETES_MAITRISE,'
+      + ' LANCEURS, ARMES_MAITRISE, PROPRIETES_MAITRISE, INVOCATIONS, MANOEUVRES,'
       + ' SPELL_PREP_STYLE };')();
   /* L'invariant qui empeche la divergence de revenir : une classe ne peut pas
      figurer dans deux categories. C'est exactement ce qui s'etait produit — le
@@ -2445,6 +2450,50 @@ function ok(cond, label) {
     ok(/function renderWizSpells\(\)/.test(J) && /wizSorts\.sorts\.forEach\(n => ajouter\(n, \{ prepared: !livre \}\)\);/.test(J), 'createur : sorts du niveau 1 choisis');
     ok(/if \(d\.don === 'Skilled'\) d\.comp\.forEach/.test(J) && /if \(d\.don === 'Magic Initiate'\)/.test(J), 'createur : choix de Skilled et Magic Initiate appliques');
     ok(/if \(bg\.feat === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
+  }
+
+  /* ── Invocations, manoeuvres, arcanes mystiques ── */
+  {
+    const i1 = featureOptions('Eldritch Invocations', 'Warlock', 1);
+    eq(i1.pick, 1, 'Occultiste 1 : une invocation');
+    ok(i1.options.includes('Pact of the Blade') && i1.options.includes('Armor of Shadows') && !i1.options.includes('Agonizing Blast'), 'Occultiste 1 : seulement les invocations sans niveau requis');
+    const i2 = featureOptions('Eldritch Invocations', 'Warlock', 2);
+    eq(i2.pick, 3, 'Occultiste 2 : trois invocations');
+    ok(i2.options.includes('Agonizing Blast') && !i2.options.includes('Thirsting Blade'), 'Occultiste 2 : Agonizing Blast, pas encore Thirsting Blade');
+    ok(/needs Pact of the Blade/.test(featureOptions('Eldritch Invocations', 'Warlock', 5).libelle['Thirsting Blade']), 'prerequis de pacte affiche');
+    eq([5, 7, 9, 12, 15, 18].map(n => featureOptions('Eldritch Invocations', 'Warlock', n).pick), [5, 6, 7, 8, 9, 10], 'nombre d invocations (table 2024)');
+    ok(featureOptions('Eldritch Invocations', 'Warlock', 12).options.includes('Devouring Blade'), 'Devouring Blade au niveau 12');
+    eq(featureOptions('Eldritch Invocations', 'Wizard', 5), null, 'Magicien : pas d invocations');
+    eq((featureChoicesAt('Warlock', '', 2).find(f => f.name === 'Eldritch Invocations') || {}).pick, 3, 'montee Occultiste 2 : les invocations a choisir');
+    eq(Object.keys(INVOCATIONS).length, 35, '35 invocations (PHB + World of Warcraft)');
+
+    eq([3, 7, 10, 15].map(n => featureOptions('Maneuvers', 'Fighter', n).pick), [3, 5, 7, 9], 'manoeuvres : 3, 5, 7, 9');
+    eq((featureChoicesAt('Fighter', 'Battle Master', 3).find(f => f.name === 'Maneuvers') || {}).pick, 3, 'Battle Master 3 : 3 manoeuvres a choisir');
+    eq((featureChoicesAt('Fighter', 'Battle Master', 10).find(f => f.name === 'Maneuvers') || {}).pick, 7, 'Battle Master 10 : le palier propose 7 manoeuvres');
+    eq(featureChoicesAt('Fighter', 'Champion', 3).filter(f => f.name === 'Maneuvers').length, 0, 'Champion : pas de manoeuvres');
+    eq(Object.keys(MANOEUVRES).length, 25, '25 manoeuvres (PHB + World of Warcraft)');
+    const bm = CLASS_RESOURCES.Fighter(7, { classes: [{ classe: 'Fighter', sousClasse: 'Battle Master', niveau: 7 }] }).find(r => r.name === 'Superiority Dice');
+    eq(bm && bm.max, 5, 'Battle Master 7 : 5 des de superiorite');
+
+    /* Arcanes : un sort d'Occultiste du bon niveau, ajoute a la liste de sorts. */
+    const L = JSON.parse(staged('spells-2024.json').replace(/^﻿/, ''));
+    globalThis._sorts2024Cache = L;
+    try {
+      const a6 = featureOptions('Mystic Arcanum — 6th Level', 'Warlock', 11);
+      ok(a6 && a6.pick === 1 && a6.options.length > 3 && a6.options.every(n => { const sp = L.find(x => x.name === n); return sp.level === 6 && sp.classes.includes('Warlock'); }), 'arcane du 6e niveau : sorts d Occultiste de niveau 6');
+      eq((featureChoicesAt('Warlock', '', 11).find(f => /Mystic Arcanum/.test(f.name)) || {}).pick, 1, 'montee Occultiste 11 : l arcane a choisir');
+      const c = { classes: [{ classe: 'Warlock', niveau: 11 }], spells: [] };
+      setFeatureChoice(c, 'Mystic Arcanum — 6th Level', 'Warlock', [a6.options[0]]);
+      eq(synchroniserArcanes(c), [a6.options[0]], 'arcane choisi : ajoute a la liste de sorts');
+      eq([c.spells[0].always, /^Mystic Arcanum/.test(c.spells[0].desc)], [true, true], 'arcane : toujours pret, note dans la description');
+      eq(synchroniserArcanes(c), [], 'arcane : pas de doublon');
+    } finally { delete globalThis._sorts2024Cache; }
+
+    /* Createur : scores saisis a la main ; PV a la main bien visibles. */
+    ok(/<option value="manual">Manual scores/.test(J) && /class="wiz-abil-sel wiz-abil-inp"/.test(J), 'createur : mode de scores manuels');
+    ok(/if \(x\.value && vus\.has\(x\.value\)\) x\.value = '';/.test(J), 'createur : retour au tableau sans doublon');
+    ok(/data-hpman="\$\{i\}"/.test(J) && /rows\[\+inp\.dataset\.hpman\]\.hp = /.test(J), 'plan : PV saisis a la main');
+    ok(/✎ or enter/.test(J), 'montee : champ de PV manuel signale');
   }
 
   /* ── Weapon Mastery : un choix, selon la classe et le niveau ── */

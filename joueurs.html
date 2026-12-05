@@ -2993,6 +2993,9 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
   font-family: 'Cinzel', serif; font-size: 1rem; text-align: center; cursor: pointer;
 }
 .wiz-abil-sel:focus { outline: none; }
+.wiz-abil-inp { -moz-appearance: textfield; border-bottom: 1px dashed var(--gold-dark, #8a6e1a); }
+.lvlrow-hp-inp { width: 4.2rem; background: var(--j-input, #0a0703); border: 1px solid var(--gold-dark, #8a6e1a); border-radius: 4px; color: var(--gold, #c9a227); font-size: 0.78rem; padding: 0.15rem 0.3rem; text-align: center; }
+.wiz-abil-mode { background: var(--j-input, #0a0703); border: 1px solid var(--j-border-col, #3a2810); color: var(--gold, #c9a227); border-radius: 4px; font-size: 0.78rem; padding: 0.2rem 0.3rem; max-width: 100%; }
 .wiz-abil-mod { font-size: 0.7rem; color: var(--text-dim); margin-top: 0.15rem; }
 .wiz-nav { display: flex; gap: 0.4rem; justify-content: flex-end; margin-top: 1rem; }
 /* Compétences de classe dans l'assistant */
@@ -5487,12 +5490,33 @@ function choixComplet(featureName, className, niveau) {
   return !!opt && getFeatureChoice(C(), featureName, className).length >= opt.pick;
 }
 
+/* Les sorts d'Arcanes mystiques choisis rejoignent la liste de sorts de la
+   fiche (toujours prets, lances une fois par repos long sans emplacement). */
+function synchroniserArcanes(c) {
+  if (!c || typeof _sorts2024Cache === 'undefined' || !_sorts2024Cache) return [];
+  const ajoutes = [];
+  c.spells = c.spells || [];
+  [6, 7, 8, 9].forEach(n => {
+    getFeatureChoice(c, `Mystic Arcanum — ${n}th Level`, 'Warlock').forEach(nom => {
+      if (c.spells.some(sp => normNomSort(sp.name) === normNomSort(nom))) return;
+      const it = _sorts2024Cache.find(sp => sp.name === nom);
+      if (!it) return;
+      const ligne = ficheSort(it, { prepared: true, always: true });
+      ligne.desc = 'Mystic Arcanum — once per Long Rest without a spell slot.\n\n' + ligne.desc;
+      c.spells.push(ligne);
+      ajoutes.push(nom);
+    });
+  });
+  return ajoutes;
+}
+
 function bindFeatureChoiceSelects(root) {
   root.querySelectorAll('[data-cfsel]').forEach(sel => sel.addEventListener('change', () => {
     const nom = sel.dataset.cfsel, cls = sel.dataset.cfcls;
     const g = sel.closest('.cf-level-group');
     if (g?.dataset.cle) _cfNiveauxBascules.set(g.dataset.cle, false);   // reste ouvert
     setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel));
+    if (synchroniserArcanes(C()).length) renderSpells();
     renderClassFeatures();
     triggerSave();
   }));
@@ -6837,6 +6861,7 @@ function chargerSorts2024() {
   if (!_sorts2024Promesse)
     _sorts2024Promesse = fetch('spells-2024.json')
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(l => { _sorts2024Cache = l; return l; })
       .catch(e => { _sorts2024Promesse = null; throw e; });
   return _sorts2024Promesse;
 }
@@ -9507,6 +9532,7 @@ function renderLvlupTab() {
           ? `<button class="btn btn-sm btn-gold" data-roll="${i}" title="Take max at level 1">★ Take Max (+${d.hitDieNum+d.conMod+d.bonusPv})</button>`
           : `<button class="btn btn-sm btn-gold" data-roll="${i}">${ic('die')} Roll ${d.hitDie}</button>
              <button class="btn btn-sm" data-avg="${i}" style="background:rgba(201,169,110,0.08);border:1px solid var(--gold-dark);color:var(--gold);">⊘ Avg (+${d.avgHp})</button>`}
+        <input type="number" class="lvlrow-hp-inp" data-hpman="${i}" min="1" step="1" inputmode="numeric" placeholder="✎ HP" value="${row.hp ?? ''}" title="Enter the HP gained by hand (rolled at the table, or given by your DM)" aria-label="Level ${lvl} HP gained">
         ${row.hp!=null?`<span class="lvlrow-hp-result">✔ +${row.hp} HP</span>
           <button class="btn btn-sm" data-clrhp="${i}" style="background:none;border:1px solid #444;color:var(--text-label);padding:0.1rem 0.35rem;font-size:0.7rem;">✕</button>`:''}
       </div>
@@ -9624,6 +9650,17 @@ function renderLvlupTab() {
       setTimeout(() => renderLvlupTab(), i===0?0:380);
     })
   );
+
+  // HP saisis a la main
+  rowsCont.querySelectorAll('[data-hpman]').forEach(inp => {
+    inp.addEventListener('click', e => e.stopPropagation());
+    inp.addEventListener('change', e => {
+      e.stopPropagation();
+      const v = parseInt(inp.value);
+      rows[+inp.dataset.hpman].hp = Number.isFinite(v) && v >= 1 ? v : null;
+      triggerSave(); renderLvlupTab();
+    });
+  });
 
   // HP Average
   rowsCont.querySelectorAll('[data-avg]').forEach(btn =>
@@ -10000,10 +10037,51 @@ function nbMaitrises(className, niveau) {
   return n;
 }
 
+/* Nombre de manoeuvres connues a ce niveau de Guerrier (Battle Master). */
+function nbManoeuvres(niveau) {
+  const n = parseInt(niveau) || 20;
+  return n >= 15 ? 9 : n >= 10 ? 7 : n >= 7 ? 5 : n >= 3 ? 3 : 0;
+}
+/* Sorts 2024 deja charges (Arcanes mystiques) ; null tant que le fichier n'est pas la. */
+let _sorts2024Cache = null;
+
 function featureOptions(featureName, className, niveau) {
   if (typeof FEATURE_CHOICES === 'undefined') return null;
+  /* Arcanes mystiques : un sort d'Occultiste du niveau de l'arcane. */
+  const arc = /^Mystic Arcanum — (\d)th Level$/.exec(featureName || '');
+  if (arc && className === 'Warlock') {
+    if (typeof _sorts2024Cache === 'undefined' || !_sorts2024Cache) {
+      if (typeof chargerSorts2024 === 'function') chargerSorts2024().then(() => { if (typeof renderClassFeatures === 'function' && playerData) renderClassFeatures(); }).catch(() => {});
+      return null;
+    }
+    const lvl = parseInt(arc[1]);
+    const sorts = _sorts2024Cache.filter(sp => !sp.ua && sp.level === lvl && (sp.classes || []).includes('Warlock'))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const desc = {};
+    sorts.forEach(sp => { desc[sp.name] = [sp.school, sp.castingTime, sp.range].filter(Boolean).join(' · ') + ' — once per Long Rest without a slot. ' + String(sp.desc || '').split('\n')[0].slice(0, 200); });
+    return { pick: 1, options: sorts.map(sp => sp.name), desc };
+  }
   let def = FEATURE_CHOICES[featureName];
   if (!def) return null;
+  if (def.invocations) {
+    if (className !== 'Warlock' || typeof INVOCATIONS === 'undefined') return null;
+    const niv = Math.max(1, Math.min(20, parseInt(niveau) || 20));
+    const dispo = Object.keys(INVOCATIONS).filter(n => INVOCATIONS[n].niveau <= niv);
+    const desc = {}, libelle = {};
+    dispo.forEach(n => {
+      const v = INVOCATIONS[n];
+      const pre = [v.niveau > 1 ? 'level ' + v.niveau + '+' : '', v.pacte ? 'needs ' + v.pacte : '', v.cantrip ? 'needs a damaging Warlock cantrip' : ''].filter(Boolean).join(', ');
+      desc[n] = (pre ? '(' + pre + ') ' : '') + v.desc;
+      libelle[n] = n + (v.pacte ? ' — needs ' + v.pacte : '');
+    });
+    return { pick: INVOCATIONS_PAR_NIVEAU[niv - 1], options: dispo, desc, libelle };
+  }
+  if (def.manoeuvres) {
+    if (className !== 'Fighter' || typeof MANOEUVRES === 'undefined') return null;
+    const desc = {};
+    Object.keys(MANOEUVRES).forEach(n => { desc[n] = MANOEUVRES[n].desc; });
+    return { pick: nbManoeuvres(niveau), options: Object.keys(MANOEUVRES), desc };
+  }
   if (def.maitrise) {
     const armes = armesMaitrisables(className);
     const pick = nbMaitrises(className, niveau);
@@ -10105,7 +10183,9 @@ function featureChoicesAt(className, subclassName, level, niveauClasse) {
      Mastery) : par defaut, celui ou la capacite apparait. */
   const voir = (liste) => (liste || []).forEach(f => {
     /* « Weapon Mastery (4 weapons) » agrandit le choix de Weapon Mastery. */
-    const nom = /^Weapon Mastery \(\d+ weapons\)$/.test(f.name || '') ? 'Weapon Mastery' : f.name;
+    const nom = /^Weapon Mastery \(\d+ weapons\)$/.test(f.name || '') ? 'Weapon Mastery'
+      : /^Eldritch Invocations \(\d+\)$/.test(f.name || '') ? 'Eldritch Invocations'
+      : /^Maneuvers \(\d+\)$/.test(f.name || '') ? 'Maneuvers' : f.name;
     const opt = featureOptions(nom, className, niveauClasse ?? level);
     if (opt && !out.some(o => o.name === nom)) out.push({ name: nom, ...opt });
   });
@@ -10514,6 +10594,7 @@ function applyLevelUp(c, plan, choices) {
     const retenus = setFeatureChoice(c, f.name, plan.className, sel);
     if (retenus.length) log.push(f.name + " : " + retenus.join(", "));
   });
+  synchroniserArcanes(c);
 
   // ── Expertise ── uniquement sur des competences deja maitrisees
   if (plan.expertiseCount && Array.isArray(ch.expertise)) {
@@ -15091,22 +15172,52 @@ ${car} characters of notes.
 
     /* ── Grille de caractéristiques (tableau standard) ── */
     const abilBox = document.getElementById('wiz-abils');
-    abilBox.innerHTML = ABILS.map(([k, lbl]) => `
+    /* Deux modes : le tableau standard (menus, chaque valeur une fois) ou une
+       saisie libre de 1 a 30 (des lances, achat de points, valeurs du MJ). */
+    const selAbilMode = document.getElementById('wiz-abil-mode');
+    const modeAbils = () => selAbilMode?.value === 'manual' ? 'manual' : 'std';
+    function construireGrilleAbils() {
+      const avant = {};
+      abilBox.querySelectorAll('.wiz-abil-sel').forEach(x => { avant[x.dataset.abil] = x.value; });
+      const manuel = modeAbils() === 'manual';
+      abilBox.innerHTML = ABILS.map(([k, lbl]) => `
       <div class="wiz-abil-cell">
         <div class="wiz-abil-lbl">${lbl}</div>
-        <select class="wiz-abil-sel" data-abil="${k}">
-          <option value="">—</option>${STD_ARRAY.map(v => `<option>${v}</option>`).join('')}
-        </select>
+        ${manuel
+          ? `<input type="number" class="wiz-abil-sel wiz-abil-inp" data-abil="${k}" min="1" max="30" step="1" inputmode="numeric" placeholder="—" aria-label="${lbl} score" value="${esc(avant[k] || '')}">`
+          : `<select class="wiz-abil-sel" data-abil="${k}" aria-label="${lbl} score">
+          <option value="">—</option>${STD_ARRAY.map(v => `<option${String(v) === avant[k] ? ' selected' : ''}>${v}</option>`).join('')}
+        </select>`}
         <div class="wiz-abil-mod" id="wiz-mod-${k}">—</div>
         <div class="wiz-abil-total"></div>
       </div>`).join('');
+      /* Passage au tableau : une valeur hors tableau, ou en double, est retiree. */
+      if (!manuel) {
+        const vus = new Set();
+        abilBox.querySelectorAll('.wiz-abil-sel').forEach(x => {
+          if (x.value && vus.has(x.value)) x.value = '';
+          if (x.value) vus.add(x.value);
+        });
+      }
+      document.getElementById('wiz-suggest-abils').style.display = manuel ? 'none' : '';
+    }
+    construireGrilleAbils();
+    selAbilMode?.addEventListener('change', () => { construireGrilleAbils(); refreshAbils(); });
 
     function refreshAbils() {
       const sels = [...abilBox.querySelectorAll('.wiz-abil-sel')];
+      const manuel = modeAbils() === 'manual';
+      /* Saisie libre : bornee a 1–30, sinon le champ est vide. */
+      if (manuel) sels.forEach(x => {
+        if (x.value === '') return;
+        const v = parseInt(x.value);
+        if (!Number.isFinite(v)) x.value = '';
+        else if (v < 1 || v > 30) x.value = String(Math.max(1, Math.min(30, v)));
+      });
       const used = sels.map(s => s.value).filter(Boolean);
       sels.forEach(s => {
         // Griser les valeurs déjà prises ailleurs (chaque score du tableau est unique)
-        [...s.options].forEach(o => {
+        [...(s.options || [])].forEach(o => {
           if (!o.value) return;
           const takenElsewhere = used.includes(o.value) && s.value !== o.value;
           o.disabled = takenElsewhere;
@@ -15116,12 +15227,27 @@ ${car} characters of notes.
           mod === null ? '—' : (mod >= 0 ? '+' : '') + mod;
       });
       const remaining = STD_ARRAY.length - used.length;
+      if (manuel) {
+        document.getElementById('wiz-abil-note').innerHTML = remaining
+          ? `Enter each score (1–30) before the background bonus — <strong>${remaining}</strong> still empty. You can adjust everything later on the sheet.`
+          : `<strong>✓ Scores entered.</strong> The background bonus is added on top.`;
+        renderBgBonus();
+        return;
+      }
       document.getElementById('wiz-abil-note').innerHTML = remaining
         ? `<strong>${remaining}</strong> value${remaining > 1 ? 's' : ''} left to place — you can also adjust everything later on the sheet.`
         : `<strong>✓ Array complete.</strong> You can adjust the scores at any time on the sheet.`;
       renderBgBonus();
     }
     abilBox.addEventListener('change', refreshAbils);
+    /* Saisie libre : le modificateur suit la frappe. */
+    abilBox.addEventListener('input', e => {
+      if (!e.target.matches('.wiz-abil-inp')) return;
+      const v = parseInt(e.target.value);
+      const m = Number.isFinite(v) ? Math.floor((v - 10) / 2) : null;
+      document.getElementById('wiz-mod-' + e.target.dataset.abil).textContent = m === null ? '—' : (m >= 0 ? '+' : '') + m;
+      renderBgBonus();
+    });
 
     /* ── Bonus du background (+2/+1) — PHB 2024 : à répartir sur ses 3 caractéristiques ── */
     function renderBgBonus() {
@@ -15687,6 +15813,8 @@ ${car} characters of notes.
       [selSpecies, selLineage, selClass, selBg, selEquip, selBgEquip, selSub1, selLang1, selLang2].forEach(s => s.value = '');
       document.getElementById('wiz-lang-warn')?.remove();
       refreshTool();
+      if (selAbilMode) selAbilMode.value = 'std';
+      construireGrilleAbils();
       abilBox.querySelectorAll('.wiz-abil-sel').forEach(s => s.value = '');
       wizSkills = new Set();
       wizFc = {};
@@ -16102,11 +16230,11 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     $('lvlup-hp-row').innerHTML =
       `<button class="btn btn-sm btn-gold" id="lvlup-hp-avg">⊘ Average (+${plan.avgHp})</button>
        <button class="btn btn-sm" id="lvlup-hp-roll">${ic('die')} Roll ${plan.hitDie}</button>
-       <label class="lvlup-hp-manual">
-         <span>or</span>
+       <label class="lvlup-hp-manual" title="Type the HP you rolled at the table, or the value your DM gives">
+         <span>✎ or enter</span>
          <input type="number" id="lvlup-hp-input" class="lvlup-hp-input"
                 min="1" step="1" inputmode="numeric" value="${chosenHp}"
-                aria-label="Hit points gained at this level">
+                aria-label="Hit points gained at this level (manual)">
          <span>HP</span>
        </label>`;
 
@@ -16397,6 +16525,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     $('lvlup-asi-abil').style.display = ''; $('lvlup-asi-feat').style.display = 'none';
     $('lvlup-feat-desc').innerHTML = ''; $('lvlup-feat-abil-wrap').style.display = 'none';
     refresh();
+    if (!_sorts2024Cache) chargerSorts2024().then(() => { if (overlay.classList.contains('open')) refresh(); }).catch(() => {});
     const g = window._monteeGuidee;
     $('lvlup-title').textContent = g && g.id === playerData.activeCharId
       ? `⬆ Level Up — level ${getTotalLevel(c) + 1} of ${g.cible}`
@@ -17224,7 +17353,10 @@ document.addEventListener('keydown', e => {
         <!-- 5 · Abilities -->
         <div class="wiz-step" data-step="5">
           <div class="wiz-abil-head">
-            <span class="field-label">Standard array <strong style="color:var(--gold);">15·14·13·12·10·8</strong></span>
+            <select class="wiz-abil-mode" id="wiz-abil-mode" aria-label="How to set the ability scores">
+              <option value="std">Standard array — 15·14·13·12·10·8</option>
+              <option value="manual">Manual scores (rolled, point buy, DM's choice…)</option>
+            </select>
             <button class="btn btn-sm" id="wiz-suggest-abils" type="button" title="Assign the array based on the chosen class"><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg> Suggested spread</button>
           </div>
           <div class="wiz-abils" id="wiz-abils"></div>
