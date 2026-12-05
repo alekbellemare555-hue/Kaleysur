@@ -87,6 +87,57 @@
   const MONSTRES_LOCAUX = ['monsters-arcana-unleashed.json', 'monsters-eberron.json',
                            'monsters-faerun-heroes.json', 'monsters-faerun-adventures.json'];
 
+  /* ── Objets magiques du SRD : une ligne par objet, pas par arme de base ──
+     Open5e les livre en une entree par arme ou armure (« Flame Tongue
+     Battleaxe », « Defender (Glaive) », « Battleaxe (+1) »…) : 760 lignes pour
+     environ 400 objets. On regroupe ; l'arme ou l'armure se choisit a l'ajout. */
+  const NOMS_FAMILLES = {
+    'Berserker': 'Berserker Axe', 'Dancing': 'Dancing Sword', 'Demon': 'Demon Armor',
+    'Elven': 'Elven Chain', 'Dwarven': 'Dwarven Plate', 'Vicious': 'Vicious Weapon', 'Vorpal': 'Vorpal Sword',
+    'of Life Stealing': 'Sword of Life Stealing', 'of Sharpness': 'Sword of Sharpness',
+    'of Wounding': 'Sword of Wounding', 'of Etherealness': 'Plate Armor of Etherealness',
+  };
+  /* Cle de famille et nom court de la variante, ou null si l'objet est seul. */
+  function _famille(it) {
+    const base = it.weapon?.name || it.armor?.name;
+    if (!base) return null;
+    const court = base.replace(/ Armor$/, '');
+    const n = it.name;
+    const m = n.match(/^(.*) \(([^)]+)\)$/);
+    /* « Battleaxe (+1) », « Breastplate (+1) » : armes et armures a part. */
+    if (m && /^\+\d$/.test(m[2])) return { cle: (it.armor ? 'Armor' : 'Weapon') + ', ' + m[2], variante: base };
+    if (m && (m[2] === base || m[2] === court || base.startsWith(m[2]))) return { cle: m[1], variante: m[2] };
+    for (const b of [base, court]) {
+      if (n.includes(b)) {
+        const cle = n.replace(b, '').replace(/\s+/g, ' ').trim();
+        if (cle && cle !== n) return { cle, variante: b };
+      }
+    }
+    return null;
+  }
+  function _regrouperVariantes(liste) {
+    const familles = new Map(), seuls = [];
+    liste.forEach(it => {
+      const f = _famille(it);
+      if (!f) { seuls.push(it); return; }
+      if (!familles.has(f.cle)) familles.set(f.cle, []);
+      familles.get(f.cle).push({ ...it, _variante: f.variante });
+    });
+    /* Defender, Holy Avenger… existent aussi en entree generique : la famille la remplace. */
+    const out = seuls.filter(it => !familles.has(it.name) || familles.get(it.name).length < 2);
+    familles.forEach((membres, cle) => {
+      if (membres.length === 1) { const { _variante, ...seul } = membres[0]; out.push(seul); return; }
+      membres.sort((a, b) => a._variante.localeCompare(b._variante));
+      const p = membres[0];
+      out.push({
+        name: NOMS_FAMILLES[cle] || cle, category: p.category, rarity: p.rarity,
+        requires_attunement: p.requires_attunement, attunement_detail: p.attunement_detail,
+        desc: p.desc, document: p.document, variantes: membres,
+      });
+    });
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   /* ── Cache persistant (Cache API, TTL 24h) — évite de re-fetch Open5e à chaque session ── */
   const COMP_CACHE = 'kaleysur-compendium-v1';
   const COMP_TTL   = 24 * 60 * 60 * 1000;
@@ -95,7 +146,9 @@
      cache survit aux bumps du service worker, donc rien d'autre ne le purge. */
   function _cleCache(tab) {
     const locaux = tab === 'equipment' ? ITEMS_LOCAUX : tab === 'monsters' ? MONSTRES_LOCAUX : [];
-    return '__comp__' + tab + (locaux.length ? '__' + locaux.join(',') : '');
+    /* « magicitems » : la liste en cache d'avant ne les contenait pas. */
+    const sources = tab === 'equipment' ? ['magicitems', ...locaux] : locaux;
+    return '__comp__' + tab + (sources.length ? '__' + sources.join(',') : '');
   }
   async function _persistGet(tab) {
     try {
@@ -139,8 +192,13 @@
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         _allItems = await r.json();
       } else if (tab === 'equipment') {
-        // Items 2024 — Open5e v2 (même source que les monstres)
-        _allItems = await _fetchAll(`${O5E}/v2/items/?document__key__in=${DOC}&limit=300&ordering=name`);
+        // Items 2024 — Open5e v2 : l'equipement ordinaire et, a part, les objets magiques
+        const [ordinaires, magiques] = await Promise.all([
+          _fetchAll(`${O5E}/v2/items/?document__key__in=${DOC}&limit=1000&ordering=name`),
+          _fetchAll(`${O5E}/v2/magicitems/?document__key__in=${DOC}&limit=1000&ordering=name`),
+        ]);
+        _allItems = [...ordinaires, ..._regrouperVariantes(magiques)]
+          .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         // Suppléments locaux (Eberron, Héros de Faerûn…)
         for (const fname of ITEMS_LOCAUX) {
           try {
@@ -167,6 +225,20 @@
     }
   }
 
+  /* Rarete lisible : chaine (fichiers locaux) ou { name } (Open5e). */
+  function _rarete(item) {
+    const r = item?.rarity;
+    return (typeof r === 'string' ? r : r?.name) || '';
+  }
+  /* Texte de description, quel que soit le schema (chaine ou tableau). */
+  function _texteDesc(item) {
+    const d = item?.desc;
+    return (Array.isArray(d) ? d.join('\n') : (d || '')).trim();
+  }
+  function _esc(t) {
+    return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   /* Livre d'origine, quand ce n'est pas le Manuel des joueurs. */
   function _livre(item) {
     return item.source ? ` · ${item.source}` : '';
@@ -191,7 +263,8 @@
     const seFilter    = document.getElementById('comp-filter-startequip')?.value;
 
     let items = _allItems;
-    if (query) items = items.filter(i => (i.name || '').toLowerCase().includes(query));
+    if (query) items = items.filter(i => (i.name || '').toLowerCase().includes(query)
+      || (i.variantes || []).some(v => (v.name || '').toLowerCase().includes(query)));
     if (_activeTab === 'spells' && levelFilter !== '') {
       items = items.filter(i => String(i.level) === levelFilter);
     }
@@ -234,8 +307,8 @@
         const ritual   = item.ritual ? ' · Ritual' : '';
         const classes  = _lanceurs(item);
         const mat      = item.material ? ` (${item.material})` : '';
-        // Première phrase de la desc pour l'aperçu
-        const preview  = (item.desc || '').split('\n')[0];
+        // Description entiere : deux lignes a l'affichage, le clic la deplie
+        const preview  = _esc(item.desc || '');
         div.innerHTML = `
           <div class="comp-level-badge">${lvl}</div>
           <div class="comp-item-info">
@@ -251,16 +324,26 @@
         const cat     = CAT_FR[catRaw] || catRaw;
         // cost : Open5e v2 → string "75.00" (sans unité) | local → "75 gp" / "—" | dnd5eapi → {quantity, unit}
         const rawCost = item.cost;
+        /* Open5e met 0 quand le livre ne donne ni prix ni poids (objets
+           magiques) : « 0 gp · 0 lb » laissait croire a un objet gratuit. */
         const costStr = typeof rawCost === 'string'
-          ? (/^\d/.test(rawCost) ? parseFloat(rawCost) + ' gp' : rawCost)
+          ? (/^\d/.test(rawCost) ? (parseFloat(rawCost) > 0 ? parseFloat(rawCost) + ' gp' : '') : rawCost)
           : rawCost ? `${rawCost.quantity} ${rawCost.unit}` : '';
-        const weight  = item.weight ? `${item.weight} lb` : '';
+        const weight  = parseFloat(item.weight) > 0 && !item.variantes ? `${parseFloat(item.weight)} lb` : '';
+        const rarete  = _rarete(item);
+        const harmo   = item.requires_attunement === true ? 'Attunement' : '';
+        const desc    = _texteDesc(item);
+        const choix   = item.variantes
+          ? `<select class="comp-variante" aria-label="Arme ou armure de base">${item.variantes.map((v, j) =>
+              `<option value="${j}">${_esc(v._variante)}</option>`).join('')}</select>`
+          : '';
         div.innerHTML = `
-          <div class="comp-item-info">
-            <div class="comp-item-name">${item.name}</div>
-            <div class="comp-item-meta">${[cat, costStr, weight].filter(Boolean).join(' · ')}${_livre(item)}</div>
+          <div class="comp-item-info" title="Cliquer pour lire la description entière">
+            <div class="comp-item-name">${_esc(item.name)}${item.variantes ? ` <span class="comp-nb-var">${item.variantes.length} variantes</span>` : ''}</div>
+            <div class="comp-item-meta">${[cat, rarete, harmo, costStr, weight].filter(Boolean).join(' · ')}${_livre(item)}</div>
+            ${desc ? `<div class="comp-item-desc">${_esc(desc)}</div>` : ''}
           </div>
-          <button class="btn-comp-add" data-comp-type="item" data-comp-idx="${_allItems.indexOf(item)}">+ Add</button>`;
+          <div class="comp-add-col">${choix}<button class="btn-comp-add" data-comp-type="item" data-comp-idx="${_allItems.indexOf(item)}">+ Add</button></div>`;
 
       } else {
         const crDisplay = _crLisible(item.challenge_rating ?? item.cr ?? '?');
@@ -377,7 +460,9 @@
 
     // ── Catégorie ──
     const catName = _itemCat(item);
-    const CAT_MAP = { Weapon:'arme', Armor:'armure', 'Wondrous Items':'magique', 'Magic Items':'magique', Ring:'magique' };
+    /* Memes categories que l'import D&D Beyond ; Open5e ecrit « Wondrous Item » au singulier. */
+    const CAT_MAP = { Weapon:'arme', Armor:'armure', 'Wondrous Items':'magique', 'Wondrous Item':'magique', 'Magic Items':'magique',
+                      Ring:'magique', Rod:'magique', Staff:'magique', Wand:'magique', Potion:'consommable', Scroll:'consommable' };
     const cat = CAT_MAP[catName] || 'equipement';
 
     const parts = [];
@@ -436,15 +521,15 @@
     if (arm.grants_stealth_disadvantage || item.stealth_disadvantage) parts.push('Stealth disadvantage');
 
     // ── Poids + coût ──
-    if (item.weight) parts.push(`${item.weight} lb`);
+    if (parseFloat(item.weight) > 0) parts.push(`${parseFloat(item.weight)} lb`);   // « 3.000 » → « 3 lb », rien si 0
     const rawCost = item.cost;
     const costStr = typeof rawCost === 'string'
-      ? (/^\d/.test(rawCost) ? parseFloat(rawCost) + ' gp' : rawCost)  // v2 "75.00" → "75 gp"
+      ? (/^\d/.test(rawCost) ? (parseFloat(rawCost) > 0 ? parseFloat(rawCost) + ' gp' : '') : rawCost)  // v2 "75.00" → "75 gp", 0 → rien
       : rawCost ? `${rawCost.quantity} ${rawCost.unit}` : '';           // v1 {quantity, unit}
     if (costStr && costStr !== '—') parts.push(costStr);
 
-    // ── Rareté / attunement (items magiques locaux) ──
-    if (item.rarity) parts.push(item.rarity);
+    // ── Rareté / attunement (locaux : une chaine ; Open5e : { name }) ──
+    if (_rarete(item)) parts.push(_rarete(item));
     if (item.requires_attunement === true) parts.push('Requires attunement');
 
     // ── Description (première ligne) ──
@@ -459,7 +544,7 @@
     const w = parseFloat(item.weight);
     if (!isNaN(w) && w > 0) entry.weight = w;
     const gp = _costToGp(rawCost);
-    if (gp != null) entry.cost = gp;
+    if (gp != null && gp > 0) entry.cost = gp;
     if (dmgDice) {
       entry.dmg = dmgDice;
       if (dmgType) entry.dmgType = dmgType;
@@ -485,7 +570,7 @@
       entry.armorType = !dexAdd ? 'heavy' : (dexCap ? 'medium' : 'light');
     }
     if (/(^|[^a-z])shield([^a-z]|$)/.test((item.name || '').toLowerCase())) { entry.shield = true; delete entry.armorType; }
-    if (item.rarity) entry.rarity = item.rarity;
+    if (_rarete(item)) entry.rarity = _rarete(item);
     if (item.requires_attunement === true) entry.attune = true;
     INV().items.push(entry);
     renderInventory(); triggerSave();
@@ -579,8 +664,13 @@
       return;
     }
     const idx  = parseInt(btn.dataset.compIdx);
-    const item = _allItems[idx];
+    let item = _allItems[idx];
     if (!item) return;
+    /* Une famille d'objets : on ajoute la variante choisie dans la ligne. */
+    if (item.variantes) {
+      const j = parseInt(btn.closest('.comp-item')?.querySelector('.comp-variante')?.value) || 0;
+      item = item.variantes[j] || item.variantes[0];
+    }
     // Open5e v2 retourne les données complètes dans la liste — pas de fetch individuel
     if (type === 'spell') _addSpell(item);
     else _addItem(item);
@@ -595,6 +685,9 @@
 
   /* ── Délégation globale : tous les éléments du modal sont parsés après ce script ── */
   document.addEventListener('click', e => {
+    /* Deplier / replier la description d'une ligne du compendium. */
+    const info = e.target.closest('#compendium-list .comp-item-info');
+    if (info && info.querySelector('.comp-item-desc')) { info.closest('.comp-item').classList.toggle('ouvert'); return; }
     /* fermer via bouton ✕ */
     if (e.target.closest('#btn-compendium-close')) { _closeCompendium(); return; }
     /* fermer via clic sur le fond */

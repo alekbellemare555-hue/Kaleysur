@@ -287,6 +287,10 @@
     .attack-table td { padding:0.3rem 0.4rem; }
     .atk-inp { background:var(--j-input,#0d0d14); border:1px solid var(--j-border-col,#2a2a3a); border-radius:4px; color:var(--j-text,#e8e0d0); font-size:0.9rem; padding:0.3rem 0.5rem; width:100%; }
     .atk-inp:focus { outline:none; border-color:var(--gold-dark); }
+    /* Champs de texte qui passent a la ligne : un nom long se lit en entier
+       au lieu de s'arreter au bord du champ. La hauteur suit le contenu. */
+    textarea.nom-souple { display:block; resize:none; overflow:hidden; line-height:1.3; min-height:0; white-space:pre-wrap; overflow-wrap:anywhere; font-family:inherit; }
+    textarea.res-card-name-inp.nom-souple { line-height:1.25; }
     .atk-del { background:none; border:none; color:var(--danger); cursor:pointer; font-size:1rem; padding:0; line-height:1; }
     .atk-card { display:flex; flex-direction:column; gap:8px; padding:10px 12px; border:1px solid var(--j-border-col,#2a1f0d); border-radius:4px; background:var(--j-panel,#1a1308); }
     .atk-card-lbl { font-size:0.6rem; color:var(--gold-text); font-family:'Cinzel',serif; letter-spacing:.06em; text-transform:uppercase; display:block; margin-bottom:2px; }
@@ -542,6 +546,11 @@
     .exp-desc-row td { padding:0.1rem 0.4rem 0.45rem; }
     .exp-desc-area { width:100%; background:var(--j-input,#0d0d14); border:1px solid var(--j-border-col,#2a2a3a); border-radius:4px; color:var(--j-text,#e8e0d0); font-size:0.8rem; padding:0.4rem 0.5rem; box-sizing:border-box; font-family:'Lora',serif; resize:vertical; min-height:52px; line-height:1.5; }
     .exp-desc-area:focus { outline:none; border-color:var(--gold-dark); }
+    /* Une description ouverte prend la hauteur de son texte (ajustee en JS) :
+       au moins cinq lignes, au plus 70 % de l'ecran, au-dela elle defile. */
+    .exp-desc-area { min-height:6.5rem; max-height:70vh; line-height:1.45; resize:vertical; }
+    /* Apercu d'un palier replie : il passe a la ligne plutot que d'etre coupe. */
+    .cf-level-preview { white-space:normal !important; overflow:visible !important; text-overflow:clip !important; }
     .exp-toggle { background:none; border:none; color:var(--text-label); cursor:pointer; font-size:0.72rem; padding:0.15rem 0.3rem; border-radius:3px; transition:color var(--transition), background var(--transition); white-space:nowrap; }
     .exp-toggle:hover { color:var(--gold-text); background:rgba(201,169,110,0.08); }
     .exp-toggle.open { color:var(--gold-text); }
@@ -2426,6 +2435,13 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
   align-self: center;
 }
 .btn-comp-add:hover { background: rgba(201,169,110,0.25); }
+/* Description depliable (clic sur la ligne), choix de la variante a cote du bouton. */
+.comp-item-info { cursor: pointer; }
+.comp-item.ouvert .comp-item-desc { display: block; -webkit-line-clamp: unset; overflow: visible; white-space: pre-line; color: #c8c0b0; }
+.comp-item.ouvert { background: rgba(201,169,110,0.05); }
+.comp-nb-var { font-family: system-ui, sans-serif; font-weight: 400; font-size: 0.66rem; color: var(--text-dim); margin-left: 0.3rem; }
+.comp-add-col { display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; flex-shrink: 0; align-self: center; }
+.comp-variante { max-width: 8.5rem; background: var(--j-input, #0d0d14); border: 1px solid var(--j-border-col, #2a2a3a); border-radius: 4px; color: var(--j-text, #e8e0d0); font-size: 0.72rem; padding: 0.2rem 0.3rem; }
 .btn-comp-add:disabled { opacity: 0.5; cursor: default; }
 .comp-empty {
   text-align: center; padding: 2rem; color: var(--text-label); font-style: italic; font-size: 0.85rem;
@@ -3666,9 +3682,9 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
                 <th style="width:22px;" title="Always prepared — does not count against your maximum"><svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg></th>
                 <th style="width:44px;">Lvl.</th>
                 <th>Spell Name</th>
-                <th style="width:96px;">Damage</th>
-                <th style="width:80px;">Type</th>
-                <th style="width:60px;">Range</th>
+                <th style="width:74px;">Damage</th>
+                <th style="width:64px;">Type</th>
+                <th style="width:62px;">Range</th>
                 <th style="width:70px;">Action</th>
                 <th style="width:28px;" title="Concentration">◉</th>
                 <th style="width:28px;"></th>
@@ -7109,7 +7125,7 @@ function renderAttacks() {
       tr.innerHTML = `<td colspan="7" style="padding:0;border:none;">
         <div class="atk-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div style="flex:1;"><span class="atk-card-lbl">Name</span><input class="atk-inp" data-atk="${i}" data-ak="name" value="${esc(atk.name||'')}" placeholder="Weapon name"></div>
+            <div style="flex:1;"><span class="atk-card-lbl">Name</span><textarea class="atk-inp nom-souple" rows="1" data-atk="${i}" data-ak="name" placeholder="Weapon name">${esc(atk.name||'')}</textarea></div>
             ${(atk.name||atk.degats) ? `<div style="text-align:right;font-size:0.72rem;color:#aaa;line-height:1.3;margin-top:10px;"><span class="roll-trigger" style="color:var(--gold);font-family:'Cinzel',serif;" data-roll-label="${esc(atk.name||'Attack')} – Attack" data-roll-bonus="${ab.num}" title="${ab.tip}">${ab.val}</span> to hit<br><span style="color:#ccc;">${dmgLine}</span></div>` : ''}
           </div>
           <div class="atk-card-row">
@@ -7119,7 +7135,7 @@ function renderAttacks() {
                 ${dmgDiceBtn}
               </div>
             </div>
-            <div><span class="atk-card-lbl">Type</span><input class="atk-inp" data-atk="${i}" data-ak="typeDegat" value="${esc(atk.typeDegat||'')}" placeholder="slashing"></div>
+            <div><span class="atk-card-lbl">Type</span><textarea class="atk-inp nom-souple" rows="1" data-atk="${i}" data-ak="typeDegat" placeholder="slashing">${esc(atk.typeDegat||'')}</textarea></div>
           </div>
           <div class="atk-card-bottom">
             <div><span class="atk-card-lbl">Stat</span><select class="atk-inp" data-atk="${i}" data-ak="atkType">${statSelOpts}</select></div>
@@ -7133,10 +7149,10 @@ function renderAttacks() {
       </td>`;
     } else {
       tr.innerHTML = `
-        <td><input class="atk-inp" data-atk="${i}" data-ak="name" value="${esc(atk.name||'')}" placeholder="Weapon name"></td>
+        <td><textarea class="atk-inp nom-souple" rows="1" data-atk="${i}" data-ak="name" placeholder="Weapon name">${esc(atk.name||'')}</textarea></td>
         <td class="atk-bonus-cell roll-trigger" data-roll-label="${esc(atk.name||'Attack')} – Attack" data-roll-bonus="${ab.num}" title="${ab.tip}">${ab.val}</td>
         <td><div class="atk-dmg-wrap"><input class="atk-inp" data-atk="${i}" data-ak="degats" value="${esc(atk.degats||'')}" placeholder="1d8+3">${dmgDiceBtn}</div></td>
-        <td><input class="atk-inp" data-atk="${i}" data-ak="typeDegat" value="${esc(atk.typeDegat||'')}" placeholder="slashing"></td>
+        <td><textarea class="atk-inp nom-souple" rows="1" data-atk="${i}" data-ak="typeDegat" placeholder="slashing">${esc(atk.typeDegat||'')}</textarea></td>
         <td><select class="atk-inp" data-atk="${i}" data-ak="atkType">${statSelOpts}</select></td>
         <td style="text-align:center;"><input type="checkbox" data-atk="${i}" data-ak="prof" ${atk.prof ? 'checked' : ''} style="accent-color:var(--gold-dark);width:14px;height:14px;cursor:pointer;" title="Proficiency"></td>
         <td><button class="atk-del" data-del="${i}" title="Delete">✕</button></td>
@@ -7582,7 +7598,7 @@ function renderResources() {
         ).join('')
       : '';
     card.innerHTML = `
-      <input class="res-card-name-inp" type="text" data-ri="${i}" data-rk="name" value="${esc(r.name||'Ressource')}" placeholder="Nom…" title="Renommer">
+      <textarea class="res-card-name-inp nom-souple" rows="1" data-ri="${i}" data-rk="name" placeholder="Nom…" title="Renommer">${esc(r.name||'Ressource')}</textarea>
       <div class="res-max-row">
         <span class="res-max-label">Max</span>
         <input class="res-counter-max" type="number" min="0" max="20" data-ri="${i}" data-rk="max" value="${maxVal||''}" placeholder="—">
@@ -8607,8 +8623,8 @@ function renderCustomFeatures() {
     const tr = document.createElement('tr');
     tr.className = 'exp-row';
     tr.innerHTML = `
-      <td><input class="atk-inp" data-feat="${i}" data-fk="name"   value="${esc(f.name||'')}"   placeholder="Ability name"></td>
-      <td><input class="atk-inp" data-feat="${i}" data-fk="source" value="${esc(f.source||'')}" placeholder="Source" style="font-size:0.75rem;"></td>
+      <td><textarea class="atk-inp nom-souple" rows="1" data-feat="${i}" data-fk="name" placeholder="Ability name">${esc(f.name||'')}</textarea></td>
+      <td><textarea class="atk-inp nom-souple" rows="1" data-feat="${i}" data-fk="source" placeholder="Source" style="font-size:0.75rem;">${esc(f.source||'')}</textarea></td>
       <td style="text-align:center;"><button class="exp-toggle${f._open?' open':''}" data-feat-toggle="${i}" title="Description">▾</button></td>
       <td><button class="atk-del" data-del-feat="${i}" title="Delete">✕</button></td>
     `;
@@ -9072,11 +9088,11 @@ function renderSpells() {
       const spellDice = s.degat ? `<button class="atk-dice-btn" data-spell-dice="${i}" title="Roll ${esc(s.degat + supSort)}">${ic('die')}</button>` : '';
       tr.innerHTML = prepCell + alwaysCell
         + `<td style="text-align:center;"><input class="atk-inp" data-spell="${i}" data-sk="level" value="${esc(s.level||'0')}" placeholder="0" style="width:38px;text-align:center;font-size:0.78rem;"></td>`
-        + `<td><div class="atk-dmg-wrap"><input class="atk-inp" data-spell="${i}" data-sk="name" value="${esc(s.name||'')}" placeholder="Spell name">${castBtn}</div></td>`
+        + `<td><div class="atk-dmg-wrap"><textarea class="atk-inp nom-souple" rows="1" data-spell="${i}" data-sk="name" placeholder="Spell name">${esc(s.name||'')}</textarea>${castBtn}</div></td>`
         + `<td><div class="atk-dmg-wrap"><input class="atk-inp" data-spell="${i}" data-sk="degat" value="${esc(s.degat||'')}" placeholder="2d6" style="font-size:0.75rem;">${spellDice}</div></td>`
-        + `<td><input class="atk-inp" data-spell="${i}" data-sk="typeDegat" value="${esc(s.typeDegat||'')}" placeholder="fire…" style="font-size:0.75rem;"></td>`
-        + `<td><input class="atk-inp" data-spell="${i}" data-sk="portee" value="${esc(s.portee||'')}" placeholder="30ft" style="font-size:0.75rem;"></td>`
-        + `<td><input class="atk-inp" data-spell="${i}" data-sk="action" value="${esc(s.action||'')}" placeholder="Action" style="font-size:0.75rem;"></td>`
+        + `<td><textarea class="atk-inp nom-souple" rows="1" data-spell="${i}" data-sk="typeDegat" placeholder="fire…" style="font-size:0.75rem;">${esc(s.typeDegat||'')}</textarea></td>`
+        + `<td><textarea class="atk-inp nom-souple" rows="1" data-spell="${i}" data-sk="portee" placeholder="30ft" style="font-size:0.75rem;">${esc(s.portee||'')}</textarea></td>`
+        + `<td><textarea class="atk-inp nom-souple" rows="1" data-spell="${i}" data-sk="action" placeholder="Action" style="font-size:0.75rem;">${esc(s.action||'')}</textarea></td>`
         + `<td style="text-align:center;"><button class="spell-conc-btn${isConc?' active':''}" data-conc-spell="${i}" title="Concentration spell (property)">◉</button></td>`
         + `<td style="text-align:center;"><button class="exp-toggle${s._open?' open':''}" data-spell-toggle="${i}" title="Description">▾</button></td>`
         + `<td><button class="atk-del" data-del-spell="${i}" title="Delete">✕</button></td>`;
@@ -12755,6 +12771,52 @@ function buildSecTabBar() {
      reconstruction, rien ne bouge — renderAll ne doit pas faire sauter la page. */
   activateSecTab(garde, false, premiereFois);
 }
+
+/* ── Champs qui suivent leur contenu ──
+   Les noms (textarea.nom-souple) et les descriptions (.exp-desc-area) prennent
+   la hauteur de leur texte. Un ResizeObserver les recalcule quand leur largeur
+   change — y compris quand une section cachee s'affiche, ou l'ecran tourne. */
+const SELECTEUR_SOUPLE = 'textarea.nom-souple, textarea.exp-desc-area';
+function ajusterHauteur(ta) {
+  if (!ta || !ta.isConnected || ta.offsetParent === null) return;
+  ta.style.height = 'auto';
+  ta.style.height = (ta.scrollHeight + (ta.offsetHeight - ta.clientHeight)) + 'px';
+}
+const _largeurs = new WeakMap();
+const _obsSouple = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(entrees => {
+  entrees.forEach(en => {
+    const w = Math.round(en.contentRect.width);
+    if (_largeurs.get(en.target) === w) return;   // seule la largeur compte : evite la boucle
+    _largeurs.set(en.target, w);
+    /* Hors du rappel : changer la hauteur pendant la notification relance
+       l'observateur (« ResizeObserver loop »), et des notifications se perdaient. */
+    requestAnimationFrame(() => ajusterHauteur(en.target));
+  });
+}) : null;
+function suivreSouples(racine) {
+  (racine.matches?.(SELECTEUR_SOUPLE) ? [racine] : [...(racine.querySelectorAll?.(SELECTEUR_SOUPLE) || [])]).forEach(ta => {
+    _obsSouple?.observe(ta);
+    requestAnimationFrame(() => ajusterHauteur(ta));
+  });
+}
+new MutationObserver(muts => muts.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) suivreSouples(n); })))
+  .observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (!t.matches?.(SELECTEUR_SOUPLE)) return;
+  /* Un nom reste sur une ligne logique : un saut colle devient une espace. */
+  if (t.classList.contains('nom-souple') && /\n/.test(t.value)) {
+    const pos = t.selectionStart;
+    t.value = t.value.replace(/\n+/g, ' ');
+    t.setSelectionRange(pos, pos);
+  }
+  ajusterHauteur(t);
+}, true);
+document.addEventListener('keydown', e => {
+  /* Entree valide le nom au lieu d'y inserer un saut de ligne. */
+  if (e.key === 'Enter' && !e.shiftKey && e.target.matches?.('textarea.nom-souple')) { e.preventDefault(); e.target.blur(); }
+}, true);
+suivreSouples(document.body);
 
 function activateSecTab(secId, autoScroll = true, centrerBouton = true) {
   document.querySelectorAll('.sec-tab-btn').forEach(b =>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaleysur-v264';
+const CACHE_NAME = 'kaleysur-v266';
 
 const ASSETS = [
   'index.html',

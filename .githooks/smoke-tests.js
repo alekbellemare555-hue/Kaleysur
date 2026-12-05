@@ -4347,6 +4347,65 @@ function ok(cond, label) {
   }
 }
 
+/* ══════════ Compendium : objets magiques du SRD ══════════ */
+{
+  const Cp = staged('js/compendium.js');
+  /* Les objets magiques du SRD sont dans /v2/magicitems/ : l'onglet ne lisait
+     que /v2/items/ (203 objets ordinaires) et n'en montrait aucun. */
+  ok(/\/v2\/magicitems\/\?document__key__in=\$\{DOC\}/.test(Cp), 'compendium : objets magiques charges');
+  ok(/const sources = tab === 'equipment' \? \['magicitems', \.\.\.locaux\]/.test(Cp), 'compendium : la cle du cache change avec les objets magiques');
+  /* Regroupement des variantes, sur un echantillon a la forme d'Open5e. */
+  const R = new Function(extract(Cp, 'const NOMS_FAMILLES') + extract(Cp, 'function _famille(it)') + extract(Cp, 'function _regrouperVariantes(liste)') + ' return { _regrouperVariantes };')();
+  const arme = (n, b) => ({ name: n, category: { name: 'Weapon' }, rarity: { name: 'Rare' }, weapon: { name: b }, desc: 'd' });
+  const armure = (n, b) => ({ name: n, category: { name: 'Armor' }, rarity: { name: 'Uncommon' }, armor: { name: b }, desc: 'd' });
+  const g = R._regrouperVariantes([
+    arme('Flame Tongue Battleaxe', 'Battleaxe'), arme('Flame Tongue Longsword', 'Longsword'),
+    { name: 'Defender', category: { name: 'Weapon' }, desc: 'generique' }, arme('Defender (Glaive)', 'Glaive'), arme('Defender (Longsword)', 'Longsword'),
+    arme('Battleaxe (+1)', 'Battleaxe'), arme('Longsword (+1)', 'Longsword'), armure('Breastplate (+1)', 'Breastplate'), armure('Plate Armor (+1)', 'Plate Armor'),
+    armure('Adamantine Armor (Half Plate)', 'Half Plate Armor'), armure('Adamantine Armor (Breastplate)', 'Breastplate'),
+    arme('Glaive of Wounding', 'Glaive'), arme('Greatsword of Wounding', 'Greatsword'),
+    { name: 'Bag of Holding', category: { name: 'Wondrous Item' }, desc: 'sac' },
+  ]);
+  const nom = n => g.find(x => x.name === n) || { variantes: [] };   // absent : le test echoue au lieu de planter
+  eq(g.map(x => x.name), ['Adamantine Armor', 'Armor, +1', 'Bag of Holding', 'Defender', 'Flame Tongue', 'Sword of Wounding', 'Weapon, +1'], 'regroupement : une ligne par objet');
+  eq(nom('Flame Tongue').variantes.map(v => v._variante), ['Battleaxe', 'Longsword'], 'regroupement : Flame Tongue et ses armes');
+  eq(nom('Defender').variantes.length, 2, 'regroupement : l entree generique de Defender cede la place a la famille');
+  eq(nom('Weapon, +1').variantes.map(v => v._variante), ['Battleaxe', 'Longsword'], 'regroupement : armes +1 sans les armures');
+  eq(nom('Armor, +1').variantes.map(v => v._variante), ['Breastplate', 'Plate Armor'], 'regroupement : armures +1 a part');
+  eq(nom('Adamantine Armor').variantes.length, 2, 'regroupement : « Half Plate » reconnu pour « Half Plate Armor »');
+  ok(g.some(x => x.name === 'Bag of Holding') && !nom('Bag of Holding').variantes, 'regroupement : un objet seul reste seul');
+  /* Ajout : la variante choisie, la rarete lisible, les categories magiques. */
+  ok(/item = item\.variantes\[j\] \|\| item\.variantes\[0\];/.test(Cp), 'ajout : la variante choisie');
+  ok(/if \(_rarete\(item\)\) entry\.rarity = _rarete\(item\);/.test(Cp), 'ajout : rarete en texte (Open5e la donne en objet)');
+  ok(/'Wondrous Item':'magique'/.test(Cp) && /Potion:'consommable'/.test(Cp), 'ajout : Wondrous Item, Potion reconnus');
+  /* Prix et poids nuls masques : « 0 gp · 0 lb » laissait croire a un objet gratuit. */
+  ok(/parseFloat\(rawCost\) > 0 \? parseFloat\(rawCost\) \+ ' gp' : ''/.test(Cp), 'compendium : prix nul masque');
+  ok(/if \(gp != null && gp > 0\) entry\.cost = gp;/.test(Cp), 'ajout : prix nul non enregistre');
+  /* La description d'une ligne se deplie au clic. */
+  ok(/info\.closest\('\.comp-item'\)\.classList\.toggle\('ouvert'\)/.test(Cp), 'compendium : description depliable');
+}
+
+/* ══════════ Lisibilite de la fiche en partie ══════════ */
+{
+  const J = staged('joueurs.html');
+  /* Les noms et champs de texte des lignes passent a la ligne : un <input>
+     coupait le nom d'un sort a 36 px sur un ecran de 1024. */
+  [['data-feat', 'fk', 'name'], ['data-feat', 'fk', 'source'],
+   ['data-spell', 'sk', 'name'], ['data-spell', 'sk', 'typeDegat'], ['data-spell', 'sk', 'portee'], ['data-spell', 'sk', 'action'],
+   ['data-atk', 'ak', 'name'], ['data-atk', 'ak', 'typeDegat']].forEach(([cle, k, champ]) => {
+    ok(new RegExp('<textarea class="atk-inp nom-souple" rows="1" ' + cle + '="\\$\\{i\\}" data-' + k + '="' + champ + '"').test(J), 'lisibilite : ' + cle + ' ' + champ + ' passe a la ligne');
+    ok(!new RegExp('<input class="atk-inp" ' + cle + '="\\$\\{i\\}" data-' + k + '="' + champ + '"').test(J), 'lisibilite : plus d input pour ' + cle + ' ' + champ);
+  });
+  ok(/<textarea class="res-card-name-inp nom-souple" rows="1" data-ri=/.test(J), 'lisibilite : nom de ressource');
+  /* Hauteur au contenu, sans boucle d'observateur ; Entree et sauts colles. */
+  ok(/function ajusterHauteur\(ta\)/.test(J), 'lisibilite : ajusterHauteur');
+  ok(/requestAnimationFrame\(\(\) => ajusterHauteur\(en\.target\)\)/.test(J), 'lisibilite : ajustement hors du rappel du ResizeObserver');
+  ok(/t\.value\.replace\(\/\\n\+\/g, ' '\)/.test(J), 'lisibilite : un saut colle devient une espace');
+  ok(/e\.key === 'Enter' && !e\.shiftKey && e\.target\.matches\?\.\('textarea\.nom-souple'\)/.test(J), 'lisibilite : Entree valide le nom');
+  /* Une description ouverte fait au moins cinq lignes (51 px avant). */
+  ok(/\.exp-desc-area \{ min-height:6\.5rem; max-height:70vh;/.test(J), 'lisibilite : description a hauteur de son texte');
+}
+
 /* ══════════ Barre du MJ : onglets ══════════ */
 {
   const D = staged('dm.html');
