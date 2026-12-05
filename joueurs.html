@@ -291,6 +291,17 @@
        au lieu de s'arreter au bord du champ. La hauteur suit le contenu. */
     textarea.nom-souple { display:block; resize:none; overflow:hidden; line-height:1.3; min-height:0; white-space:pre-wrap; overflow-wrap:anywhere; font-family:inherit; }
     textarea.res-card-name-inp.nom-souple { line-height:1.25; }
+    /* Score change par un objet harmonise : le naturel dans le champ, l'effectif a cote. */
+    .ability-box.score-objet { border-color:#7a4aaa; }
+    .score-objet-badge { font-size:0.68rem; color:#c090e8; text-align:center; margin-top:2px; }
+    .capacite-objet-nom { color:#c090e8; font-size:0.85rem; }
+    .capacite-objet-source { font-size:0.72rem; color:var(--text-dim); }
+    .cf-fc-selects { display:flex; flex-direction:column; gap:0.45rem; margin-top:0.35rem; }
+    .cf-fc-select { width:100%; max-width:22rem; background:var(--j-input,#0d0d14); border:1px solid var(--j-border-col,#2a2a3a); border-radius:4px; color:var(--j-text,#e8e0d0); font-size:0.8rem; padding:0.3rem 0.4rem; }
+    .cf-fc-desc { font-size:0.8rem; color:var(--j-text,#e8e0d0); line-height:1.45; margin-top:0.25rem; }
+    .cf-fc-desc strong { color:var(--gold,#c9a96e); }
+    .spell-slots-auto-row { display:flex; justify-content:flex-end; margin-bottom:0.4rem; }
+    .capacite-objet-desc { font-size:0.8rem; color:var(--j-text,#e8e0d0); line-height:1.45; padding:0.3rem 0.5rem; }
     .atk-del { background:none; border:none; color:var(--danger); cursor:pointer; font-size:1rem; padding:0; line-height:1; }
     .atk-card { display:flex; flex-direction:column; gap:8px; padding:10px 12px; border:1px solid var(--j-border-col,#2a1f0d); border-radius:4px; background:var(--j-panel,#1a1308); }
     .atk-card-lbl { font-size:0.6rem; color:var(--gold-text); font-family:'Cinzel',serif; letter-spacing:.06em; text-transform:uppercase; display:block; margin-bottom:2px; }
@@ -2449,6 +2460,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
 .comp-loading {
   text-align: center; padding: 2rem; color: var(--text-dim); font-size: 0.85rem;
 }
+.comp-don-badge { font-size: 0.65rem; }
 .comp-level-badge {
   display: inline-block; min-width: 20px; height: 20px; line-height: 20px;
   text-align: center; border-radius: 3px; font-size: 0.7rem; font-weight: 700;
@@ -3607,7 +3619,10 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
         <div class="sheet-section" data-sec="features">
           <div class="sheet-section-title" style="display:flex;justify-content:space-between;align-items:center;">
             <span>Features &amp; Traits</span>
-            <button class="btn btn-sm btn-gold" id="btn-add-feature">+ Add</button>
+            <span style="display:flex;gap:0.4rem;">
+              <button class="btn btn-sm" id="btn-open-compendium-feat" style="background:rgba(201,169,110,0.1);border:1px solid var(--gold-dark);color:var(--gold);" title="Browse the 2024 feats">⊕ Feats</button>
+              <button class="btn btn-sm btn-gold" id="btn-add-feature">+ Add</button>
+            </span>
           </div>
           <table class="exp-table">
             <thead><tr>
@@ -3662,6 +3677,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
               <div class="field-input field-input-sm" id="sort-atk" style="padding:0.4rem;text-align:center;">—</div>
             </div>
           </div>
+          <div class="spell-slots-auto-row"><button type="button" class="btn btn-sm" id="btn-slots-auto" title="Set the slot totals from your class levels (2024 rules), keeping slots already spent">↻ Slots from class levels</button></div>
           <div id="spell-slots-grid"></div>
           <div style="margin-top:0.75rem;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
@@ -5284,47 +5300,64 @@ function autoFillClass(classe) {
 /* ════════════════════════════════════════════════════════════
    CLASS FEATURES — Render automatique par niveau
    ════════════════════════════════════════════════════════════ */
-/* Bloc de pastilles pour une capacite a choix, dans la fiche.
-   Rend le choix modifiable partout, pas seulement au moment de monter de
-   niveau : un personnage cree avant cette fonctionnalite peut le renseigner. */
-function featureChoiceChips(featureName, className) {
-  const opt = featureOptions(featureName, className);
-  if (!opt) return '';
-  const pris = getFeatureChoice(C(), featureName, className);
-  const plein = pris.length >= opt.pick;
-  const manque = opt.pick - pris.length;
-  return `<div class="cf-fc">`
-    + `<div class="cf-fc-head">`
-    + (manque > 0
-        ? `<span class="cf-fc-todo">Choose ${manque > 1 ? manque : 'one'}</span>`
-        : `<span class="cf-fc-done">✓ ${pris.join(', ')}</span>`)
-    + `</div>`
-    + `<div class="cf-skill-chips">`
-    + opt.options.map(o => {
-        const on = pris.includes(o);
-        return `<button type="button" class="cf-skill-chip${on ? ' on' : ''}${!on && plein ? ' muted' : ''}"`
-             + ` data-cffeat="${esc(featureName)}" data-cfcls="${esc(className)}" data-cfopt="${esc(o)}"`
-             + ` title="${esc(opt.desc[o] || '')}">${esc(o)}</button>`;
-      }).join('')
-    + `</div></div>`;
+/* Menus deroulants d'une capacite a choix : un par choix a faire, une option
+   deja prise dans un autre menu n'y est plus proposee, et sous chaque menu la
+   description de l'option retenue. attrs : les data-* propres a l'ecran. */
+function menusChoixHtml(nom, opt, pris, attrs) {
+  let html = '';
+  for (let i = 0; i < opt.pick; i++) {
+    const v = pris[i] || '';
+    const ailleurs = new Set(pris.filter((x, j) => j !== i));
+    const src = o => (typeof livreSource === 'function' && livreSource(o)) ? ' (' + livreSource(o) + ')' : '';
+    html += `<div class="cf-fc-slot"><select class="cf-fc-select" ${attrs} data-fcidx="${i}" aria-label="${esc(nom)} ${i + 1}">`
+      + `<option value="">— Choose —</option>`
+      + opt.options.filter(o => !ailleurs.has(o)).map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(o)}${esc(src(o))}</option>`).join('')
+      + `</select>`
+      + (v ? `<div class="cf-fc-desc"><strong>${esc(v)}</strong> — ${esc(opt.desc[v] || '')}</div>` : '')
+      + `</div>`;
+  }
+  return html;
+}
+/* Nouvelle liste apres un changement de menu : l'option a cette position
+   remplacee (ou retiree si « — Choose — »), sans doublon. */
+function choixApresMenu(pris, sel) {
+  const out = (pris || []).slice();
+  out[parseInt(sel.dataset.fcidx) || 0] = sel.value;
+  return [...new Set(out.filter(Boolean))];
 }
 
-/* Clic sur une pastille : ajoute, retire, ou refuse si le quota est atteint. */
-function bindFeatureChoiceChips(root) {
-  root.querySelectorAll('[data-cffeat]').forEach(chip => chip.addEventListener('click', () => {
-    const nom = chip.dataset.cffeat, cls = chip.dataset.cfcls, o = chip.dataset.cfopt;
-    const opt = featureOptions(nom, cls);
-    if (!opt) return;
-    const pris = getFeatureChoice(C(), nom, cls).slice();
-    const i = pris.indexOf(o);
-    if (i >= 0) pris.splice(i, 1);
-    else if (pris.length < opt.pick) pris.push(o);
-    else { showToast(`Already ${opt.pick} chosen for ${nom} — remove one first`); return; }
-    setFeatureChoice(C(), nom, cls, pris);
+/* Choix d'une capacite sur la fiche. Modifiable a tout moment, pas seulement
+   a la montee de niveau : un personnage plus ancien peut le renseigner. */
+function featureChoiceSelects(featureName, className, niveau) {
+  const opt = featureOptions(featureName, className, niveau);
+  if (!opt) return '';
+  const pris = getFeatureChoice(C(), featureName, className);
+  const manque = opt.pick - pris.length;
+  return `<div class="cf-fc cf-fc-selects">`
+    + (manque > 0 ? `<div class="cf-fc-head"><span class="cf-fc-todo">Choose ${manque > 1 ? manque : 'one'}</span></div>` : '')
+    + menusChoixHtml(featureName, opt, pris, `data-cfsel="${esc(featureName)}" data-cfcls="${esc(className)}"`)
+    + `</div>`;
+}
+/* Capacite a choix entierement choisie : son texte generique (« Choose a
+   fighting style: … ») s'efface au profit des options retenues. */
+function choixComplet(featureName, className, niveau) {
+  const opt = featureOptions(featureName, className, niveau);
+  return !!opt && getFeatureChoice(C(), featureName, className).length >= opt.pick;
+}
+
+function bindFeatureChoiceSelects(root) {
+  root.querySelectorAll('[data-cfsel]').forEach(sel => sel.addEventListener('change', () => {
+    const nom = sel.dataset.cfsel, cls = sel.dataset.cfcls;
+    const g = sel.closest('.cf-level-group');
+    if (g?.dataset.cle) _cfNiveauxBascules.set(g.dataset.cle, false);   // reste ouvert
+    setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel));
     renderClassFeatures();
     triggerSave();
   }));
 }
+
+/* Niveaux de capacites ouverts ou fermes a la main, par « classe:niveau ». */
+const _cfNiveauxBascules = new Map();
 
 function renderClassFeatures() {
   renderSpeciesTraits(); // les traits d'species dépendent du total level — même cycle de rendu
@@ -5485,9 +5518,15 @@ function renderClassFeatures() {
 
     const group = document.createElement('div');
     group.className = 'cf-level-group';
+    group.dataset.cle = clName + ':' + lvl;
 
     const allPreview = [...baseFeats, ...subFeats].map(f => f.name).join(', ');
-    const startCollapsed = isPast;
+    /* Un niveau passe reste replie, sauf s'il a un choix a faire ; un niveau
+       ouvert ou ferme a la main le reste quand la fiche se redessine (un choix
+       dans un menu ne replie plus le niveau sous la main du joueur). */
+    const cleNiv = clName + ':' + lvl;
+    const aChoisir = [...baseFeats, ...subFeats].some(f => featureOptions(f.name, clName, clLvl) && !choixComplet(f.name, clName, clLvl));
+    const startCollapsed = _cfNiveauxBascules.has(cleNiv) ? _cfNiveauxBascules.get(cleNiv) : (isPast && !aChoisir);
 
     const header = document.createElement('div');
     header.className = 'cf-level-header'
@@ -5513,8 +5552,8 @@ function renderClassFeatures() {
       if (feat.type === 'epic')     badges += '<span class="cf-badge cf-badge-epic">Epic Boon</span>';
       div.innerHTML = `
         <div class="cf-feature-row"><span class="cf-feature-name">${feat.name}</span>${badges}</div>
-        <div class="cf-feature-desc">${feat.desc}</div>
-      ` + featureChoiceChips(feat.name, clName);
+        ${choixComplet(feat.name, clName, clLvl) ? '' : `<div class="cf-feature-desc">${feat.desc}</div>`}
+      ` + featureChoiceSelects(feat.name, clName, clLvl);
       levelBody.appendChild(div);
     });
 
@@ -5533,8 +5572,8 @@ function renderClassFeatures() {
         badges += `<span class="cf-badge cf-badge-sub">${sousClasse}</span>`;
         div.innerHTML = `
           <div class="cf-feature-row"><span class="cf-feature-name">${feat.name}</span>${badges}</div>
-          <div class="cf-feature-desc">${feat.desc}</div>
-      ` + featureChoiceChips(feat.name, clName);
+          ${choixComplet(feat.name, clName, clLvl) ? '' : `<div class="cf-feature-desc">${feat.desc}</div>`}
+      ` + featureChoiceSelects(feat.name, clName, clLvl);
         levelBody.appendChild(div);
       });
     }
@@ -5542,6 +5581,7 @@ function renderClassFeatures() {
     header.addEventListener('click', () => {
       const wasCollapsed = header.classList.toggle('cf-collapsed');
       levelBody.classList.toggle('cf-hidden', wasCollapsed);
+      _cfNiveauxBascules.set(cleNiv, wasCollapsed);
     });
 
     group.appendChild(header);
@@ -5549,7 +5589,7 @@ function renderClassFeatures() {
     body.appendChild(group);
   } // end for lvl
   }); // end validClasses.forEach
-  bindFeatureChoiceChips(body);
+  bindFeatureChoiceSelects(body);
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -6306,6 +6346,7 @@ function migrateToMulticlass(c) {
      que ce soit s'en serve. */
   if (migrerChoixCapacites(c)) migre = true;
   if (migrerNomsAttaques(c)) migre = true;
+  if (migrerEmplacements(c)) migre = true;
   if (migrerRessources2024(c)) migre = true;
   if (migre) triggerSave();
 }
@@ -6400,6 +6441,41 @@ function syncClassesToLegacy(c) {
    copies, et elles avaient fini par se contredire sur le Psion. */
 function computeMulticlassSlots(c) {
   return emplacementsPersonnage(getClasses(c));
+}
+
+/* Emplacements que les regles donnent, au format de la fiche ({1..9}) :
+   lanceurs (multiclasse compris) plus les emplacements de pacte de
+   l'Occultiste, comme l'import D&D Beyond les additionne. */
+function emplacementsTotaux(classes) {
+  const out = {};
+  for (let i = 1; i <= 9; i++) out[i] = 0;
+  const liste = (classes || []).filter(cl => cl && cl.classe);
+  (emplacementsPersonnage(liste) || []).forEach((n, i) => { out[i + 1] += n || 0; });
+  const wl = liste.filter(cl => cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
+  if (wl) (emplacementsClasse('Warlock', '', wl) || []).forEach((n, i) => { out[i + 1] += n || 0; });
+  return out;
+}
+/* Pose les emplacements calcules ; les emplacements depenses restent, plafonnes.
+   Rend le resume « 4 × 1st · 3 × 2nd » si quelque chose a change, sinon ''. */
+function poserEmplacements(c) {
+  const apres = emplacementsTotaux(getClasses(c));
+  const avant = c.emplacementsSort || {};
+  const change = Object.keys(apres).some(k => (parseInt(avant[k]) || 0) !== apres[k]);
+  if (!change) return '';
+  c.emplacementsSort = apres;
+  c.emplacementsUtilises = c.emplacementsUtilises || {};
+  Object.keys(apres).forEach(k => { c.emplacementsUtilises[k] = Math.min(parseInt(c.emplacementsUtilises[k]) || 0, apres[k]); });
+  const ORD = ['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
+  return Object.keys(apres).filter(k => apres[k]).map(k => `${apres[k]} × ${ORD[k - 1]}`).join(' · ') || 'none';
+}
+/* Fiches creees ou montees avant le calcul : tout a zero alors que la classe
+   lance des sorts. On remplit une fois ; une saisie a la main reste. */
+function migrerEmplacements(c) {
+  const stock = c?.emplacementsSort || {};
+  if (Object.values(stock).some(n => (parseInt(n) || 0) > 0)) return false;
+  const calc = emplacementsTotaux(getClasses(c));
+  if (!Object.values(calc).some(n => n > 0)) return false;
+  return !!poserEmplacements(c);
 }
 
 function renderMulticlasses() {
@@ -6515,6 +6591,7 @@ function _renderTab(tabId) {
 function renderAll() {
   migrateToMulticlass(C());
   if (migrerInspiration(playerData, C())) triggerSave();
+  if (synchroniserObjets(C(), INV())) triggerSave();
   migrateAttunement(INV());
   fillFields();
   populateSpeciesUI();
@@ -6690,6 +6767,8 @@ function fillFields() {
   document.querySelectorAll('[data-f]').forEach(el => {
     const f = el.dataset.f;
     if (el.type === 'checkbox') el.checked = !!c[f];
+    /* Une caracteristique touchee par un objet : on saisit le score naturel. */
+    else if (CLES_SCORES.includes(f) && c.scoresBase && f in c.scoresBase) el.value = c.scoresBase[f];
     else if (c[f] !== undefined) el.value = c[f];
   });
   updateSpellCalcs();
@@ -6708,14 +6787,19 @@ const ABILITIES = [
 function renderAbilities() {
   const grid = document.getElementById('ability-grid');
   grid.innerHTML = '';
+  const cAb = C();
   ABILITIES.forEach(ab => {
     const score = abilScore(ab.key);
+    const base = scoreBase(cAb, ab.key);
+    const sources = (cAb.effetsScores || []).filter(e => e.cle === ab.key).map(e => e.source);
     const box = document.createElement('div');
-    box.className = 'ability-box';
+    box.className = 'ability-box' + (sources.length ? ' score-objet' : '');
+    if (sources.length) box.title = `${score} with ${sources.join(', ')} — natural score ${base}`;
     box.innerHTML = `
       <div class="ability-name">${ab.label}</div>
       <div class="ability-mod roll-trigger" id="mod-${ab.key}" data-roll-label="${ab.label} Check" data-roll-bonus="${mod(score)}" title="Roll d20 + ${modStr(score)}">${modStr(score)}</div>
-      <input type="number" class="ability-score-input" data-f="${ab.key}" value="${score}" min="1" max="30" title="Score brut">
+      <input type="number" class="ability-score-input" data-f="${ab.key}" value="${base}" min="1" max="30" title="${sources.length ? 'Natural score (without items)' : 'Score brut'}">
+      ${sources.length ? `<div class="score-objet-badge">${score} ✦</div>` : ''}
     `;
     grid.appendChild(box);
   });
@@ -6723,6 +6807,9 @@ function renderAbilities() {
 function updateModifier(key) {
   const el = document.getElementById('mod-' + key);
   if (el) { const m = mod(abilScore(key)); el.textContent = modStr(abilScore(key)); el.dataset.rollBonus = m; }
+  /* Score change par un objet : le badge de l'effectif suit la saisie du naturel. */
+  const badgeObjet = el?.closest('.ability-box')?.querySelector('.score-objet-badge');
+  if (badgeObjet) badgeObjet.textContent = abilScore(key) + ' ✦';
   // Initiative auto-DEX
   if (key === 'dex') {
     const c = C();
@@ -6746,11 +6833,106 @@ const SAVES = [
   { key:'saveSag', attr:'sag', label:'Wisdom' },
   { key:'saveCha', attr:'cha', label:'Charisma' }
 ];
+/* ── Effets des objets magiques harmonises ──
+   Le score enregistre (c.con…) est le score effectif : fiche, ecran du MJ et
+   vue partagee le lisent sans rien savoir des objets. Le score naturel vit
+   dans c.scoresBase, seulement pour les caracteristiques qu'un objet touche ;
+   c'est lui qu'on saisit et que l'ASI augmente. */
+const CLES_SCORES = ['for', 'dex', 'con', 'int', 'sag', 'cha'];
+function nomObjetNorm(n) { return String(n || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function scoreBase(c, cle) {
+  return c?.scoresBase && cle in c.scoresBase ? c.scoresBase[cle] : (parseInt(c?.[cle]) || 10);
+}
+function estNain(c) { return /\b(dwarf|duergar|nain)\b/i.test(c?.species || ''); }
+function sansArmure(c) {
+  const m = c?.armorConfig?.mode || 'unarmored';
+  return !['light', 'medium', 'heavy'].includes(m) && !c?.armorConfig?.shield;
+}
+
+/* Effets des objets harmonises de l'inventaire. Les objets deja comptes par
+   un import D&D Beyond (leurs bonus sont dans les scores importes) sont
+   ecartes : sinon ils compteraient deux fois. */
+function effetsObjetsActifs(c, inv) {
+  if (typeof EFFETS_OBJETS === 'undefined') return [];
+  const deja = new Set((c?.objetsDejaComptes || []).map(nomObjetNorm));
+  return (inv?.items || [])
+    .filter(it => it.attuned && !deja.has(nomObjetNorm(it.name)))
+    .map(it => ({ objet: it.name, effet: EFFETS_OBJETS[nomObjetNorm(it.name)] }))
+    .filter(x => x.effet);
+}
+
+/* Scores effectifs et PV que la CON des objets apporte. Pur sur c : lit
+   c.effetsScores, pose par synchroniserObjets. */
+function appliquerScoresObjets(c) {
+  const effets = c.effetsScores || [];
+  const base = { ...(c.scoresBase || {}) };
+  CLES_SCORES.forEach(cle => {
+    const liste = effets.filter(e => e.cle === cle);
+    if (!liste.length) {
+      if (cle in base) { c[cle] = base[cle]; delete base[cle]; }
+      return;
+    }
+    const b = cle in base ? base[cle] : (parseInt(c[cle]) || 10);
+    let v = b;
+    /* « +2, maximum 20 » : rien si le score y est deja ; puis « vaut 19 » :
+       sans effet si le score est deja egal ou superieur. */
+    liste.filter(e => e.plus).forEach(e => { const max = e.max ?? 30; if (v < max) v = Math.min(max, v + e.plus); });
+    liste.filter(e => e.fixe).forEach(e => { v = Math.max(v, e.fixe); });
+    base[cle] = b;
+    c[cle] = v;
+  });
+  if (Object.keys(base).length) c.scoresBase = base; else delete c.scoresBase;
+  /* La CON effective compte a chaque niveau : l'ecart de modificateur, fois le
+     niveau total, est ajoute aux PV — et retire quand l'objet part. */
+  const dMod = Math.floor(((parseInt(c.con) || 10) - 10) / 2) - Math.floor((scoreBase(c, 'con') - 10) / 2);
+  const voulu = dMod * getTotalLevel(c);
+  const deja = parseInt(c.pvObjets) || 0;
+  if (voulu !== deja) {
+    const d = voulu - deja;
+    c.pvMax = Math.max(1, (parseInt(c.pvMax) || 0) + d);
+    c.pvActuel = d > 0 ? (parseInt(c.pvActuel) || 0) + d : Math.min(parseInt(c.pvActuel) || 0, c.pvMax);
+  }
+  if (voulu) c.pvObjets = voulu; else delete c.pvObjets;
+}
+
+/* Recalcule tout depuis l'inventaire : scores, bonus, capacites. true si la
+   fiche a change (il faut alors sauvegarder et redessiner). */
+function synchroniserObjets(c, inv) {
+  if (!c) return false;
+  const avant = JSON.stringify([c.effetsScores, c.modsObjets, c.capacitesObjets, c.scoresBase, c.pvObjets, CLES_SCORES.map(k => c[k]), c.pvMax]);
+  const actifs = effetsObjetsActifs(c, inv);
+  const nain = estNain(c);
+  const scores = [], mods = [], capacites = [];
+  actifs.forEach(({ objet, effet }) => {
+    (effet.scores || []).forEach(e => scores.push({ ...e, source: objet }));
+    (effet.mods || []).forEach(m => mods.push({ ...m, source: objet }));
+    (effet.capacites || []).forEach(f => { if (!(f.nonNain && nain)) capacites.push({ name: f.name, desc: f.desc, source: objet }); });
+  });
+  if (scores.length) c.effetsScores = scores; else delete c.effetsScores;
+  if (mods.length) c.modsObjets = mods; else delete c.modsObjets;
+  if (capacites.length) c.capacitesObjets = capacites; else delete c.capacitesObjets;
+  appliquerScoresObjets(c);
+  return JSON.stringify([c.effetsScores, c.modsObjets, c.capacitesObjets, c.scoresBase, c.pvObjets, CLES_SCORES.map(k => c[k]), c.pvMax]) !== avant;
+}
+
+/* Rappels a l'aube (repos long), tires au pourcentage. */
+function rappelsAube(c, inv, tirer = () => Math.floor(Math.random() * 100) + 1) {
+  return effetsObjetsActifs(c, inv).filter(x => x.effet.aube).map(({ objet, effet }) => {
+    const d = tirer();
+    const ok = d <= effet.aube.chance;
+    return `${objet}: ${effet.aube.chance}% — d100 = ${d}, ${ok ? effet.aube.reussite : effet.aube.echec}`;
+  });
+}
+
 /* ── Modificateurs actifs — helper ── */
-/** Somme des modificateurs actifs d'un personnage pour une cible donnee. */
+/** Somme des modificateurs actifs d'un personnage pour une cible donnee —
+    ceux saisis sur la fiche et ceux des objets harmonises. */
 function modsDe(c, cible) {
-  return (c?.mods || []).filter(m => m.on && m.cible === cible)
+  const saisis = (c?.mods || []).filter(m => m.on && m.cible === cible)
     .reduce((s, m) => s + (parseInt(m.val) || 0), 0);
+  const objets = (c?.modsObjets || []).filter(m => m.cible === cible && (!m.sansArmure || sansArmure(c)))
+    .reduce((s, m) => s + (parseInt(m.val) || 0), 0);
+  return saisis + objets;
 }
 
 function getMod(cible) {
@@ -8325,6 +8507,9 @@ function parseDnDBeyondJSON(raw) {
     ca: ac, initiative: initiative, vitesse: speed,
     initiativeManuelle: initiative !== dexMod, // Alert & co : ne pas ramener a la seule DEX
     pvMax: maxHP, pvActuel: currentHP, pvTemp: tempHP,
+    /* D&D Beyond compte deja leurs bonus dans les scores importes : la fiche
+       ne doit pas les ajouter une seconde fois si on les harmonise ici. */
+    objetsDejaComptes: (d.inventory || []).filter(it => it.isAttuned).map(it => it.definition?.name).filter(Boolean),
     deVie: deVieStr, nbDeVie: level, nbDeVieUtilises:0,
     mortSucces:0, mortEchecs:0,
     attaques,
@@ -8600,24 +8785,45 @@ function doLongRest() {
   // Exhaustion -1 level
   if (c.exhaustion > 0) c.exhaustion = c.exhaustion - 1;
   renderAll(); triggerSave();
+  /* Effets d'aube des objets harmonises (Belt of Dwarvenkind…) : tires et rappeles. */
+  const aube = rappelsAube(c, INV());
   showToast(`Long Rest — full HP, spells, resources and hit dice restored · hit dice ${totalHd}/${totalHd}`
-            + (spentHd ? ` (+${spentHd})` : ''));
+            + (spentHd ? ` (+${spentHd})` : '')
+            + (aube.length ? ' · ' + aube.join(' · ') : ''), undefined, aube.length ? 9000 : 2800);
 }
-function showToast(msg, type) {
+function showToast(msg, type, duree = 2800) {
   let t = document.getElementById('rest-toast');
   if (!t) { t = document.createElement('div'); t.id = 'rest-toast'; t.style.cssText='position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:#1a2a1a;border:1px solid #3a6a3a;color:#8aba8a;padding:0.5rem 1.2rem;border-radius:6px;font-size:0.82rem;z-index:9999;transition:opacity 0.4s;pointer-events:none;'; document.body.appendChild(t); }
   if (type) t.innerHTML = ic(type) + ' ' + esc(String(msg));
   else t.textContent = msg;
   t.style.opacity = '1';
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2800);
+  t._timer = setTimeout(() => { t.style.opacity = '0'; }, duree);
 }
 
 /* ── Custom Features ── */
+const _capObjetOuvertes = new Set();
 function renderCustomFeatures() {
   const tbody = document.getElementById('feature-tbody');
   if (!tbody) return;
   tbody.innerHTML = '';
+  /* D'abord celles des objets harmonises : elles suivent l'harmonisation, on
+     ne les edite pas ici. */
+  (C().capacitesObjets || []).forEach((f, i) => {
+    const cle = f.source + '|' + f.name;
+    const tr = document.createElement('tr');
+    tr.className = 'exp-row capacite-objet';
+    tr.innerHTML = `<td><span class="capacite-objet-nom">${esc(f.name)}</span></td>`
+      + `<td><span class="capacite-objet-source" title="Attuned item">✦ ${esc(f.source)}</span></td>`
+      + `<td style="text-align:center;"><button class="exp-toggle${_capObjetOuvertes.has(cle) ? ' open' : ''}" data-cap-objet="${esc(cle)}" title="Description">▾</button></td><td></td>`;
+    tbody.appendChild(tr);
+    if (_capObjetOuvertes.has(cle)) {
+      const dr = document.createElement('tr');
+      dr.className = 'exp-desc-row';
+      dr.innerHTML = `<td colspan="4"><div class="capacite-objet-desc">${esc(f.desc)}</div></td>`;
+      tbody.appendChild(dr);
+    }
+  });
   const feats = C().customFeatures || [];
   feats.forEach((f, i) => {
     const tr = document.createElement('tr');
@@ -9261,10 +9467,43 @@ function abilKeysFromFeat(abilStr) {
 
 /* Options disponibles pour une capacite, selon la classe.
    Renvoie null si la capacite ne demande aucun choix. */
-function featureOptions(featureName, className) {
+/* Armes dont la classe peut choisir la maitrise (regles 2024). */
+function armesMaitrisables(className) {
+  if (typeof ARMES_MAITRISE === 'undefined') return [];
+  const filtre = {
+    Barbarian: a => a.melee,                                     // « Simple or Martial Melee weapons »
+    Rogue:     a => a.cat === 'simple' || a.finesse || a.light,  // ses maitrises : Simple, Martial Finesse ou Light
+  }[className] || (() => true);
+  return Object.keys(ARMES_MAITRISE).filter(n => filtre(ARMES_MAITRISE[n]));
+}
+/* Nombre de maitrises a ce niveau de classe : la base, puis le plus haut
+   palier « Weapon Mastery (N weapons) » atteint. Sans niveau : le maximum. */
+function nbMaitrises(className, niveau) {
+  const base = (typeof MAITRISES_BASE !== 'undefined' && MAITRISES_BASE[className]) || 0;
+  if (!base) return 0;
+  const max = Math.max(1, Math.min(20, parseInt(niveau) || 20));
+  let n = base;
+  for (let lv = 1; lv <= max; lv++) {
+    ((typeof CLASS_DATA !== 'undefined' && CLASS_DATA[className]?.features?.[lv]) || []).forEach(f => {
+      const m = /^Weapon Mastery \((\d+) weapons\)$/.exec(f.name || '');
+      if (m) n = Math.max(n, parseInt(m[1]));
+    });
+  }
+  return n;
+}
+
+function featureOptions(featureName, className, niveau) {
   if (typeof FEATURE_CHOICES === 'undefined') return null;
   let def = FEATURE_CHOICES[featureName];
   if (!def) return null;
+  if (def.maitrise) {
+    const armes = armesMaitrisables(className);
+    const pick = nbMaitrises(className, niveau);
+    if (!armes.length || !pick) return null;
+    const desc = {};
+    armes.forEach(a => { const p = ARMES_MAITRISE[a].maitrise; desc[a] = `${p} — ${PROPRIETES_MAITRISE[p] || ''}`; });
+    return { pick, options: armes, desc };
+  }
   const pick = def.pick || 1;
   // « Additional Fighting Style » (Champion 7) reutilise la liste de base
   const source = def.inherit ? FEATURE_CHOICES[def.inherit] : def;
@@ -9352,11 +9591,15 @@ function syncRessourceLameEbene(c) {
 }
 
 /* Capacites a choix debloquees a un niveau de classe donne (classe + sous-classe). */
-function featureChoicesAt(className, subclassName, level) {
+function featureChoicesAt(className, subclassName, level, niveauClasse) {
   const out = [];
+  /* Le nombre de choix peut dependre du niveau de classe atteint (Weapon
+     Mastery) : par defaut, celui ou la capacite apparait. */
   const voir = (liste) => (liste || []).forEach(f => {
-    const opt = featureOptions(f.name, className);
-    if (opt) out.push({ name: f.name, ...opt });
+    /* « Weapon Mastery (4 weapons) » agrandit le choix de Weapon Mastery. */
+    const nom = /^Weapon Mastery \(\d+ weapons\)$/.test(f.name || '') ? 'Weapon Mastery' : f.name;
+    const opt = featureOptions(nom, className, niveauClasse ?? level);
+    if (opt && !out.some(o => o.name === nom)) out.push({ name: nom, ...opt });
   });
   if (typeof CLASS_DATA !== 'undefined') voir(CLASS_DATA[className]?.features?.[level]);
   if (typeof SUBCLASS_DATA !== 'undefined' && subclassName)
@@ -9455,8 +9698,10 @@ function pendingFeatureChoices(c) {
   getClasses(c).forEach(cl => {
     const lvl = parseInt(cl.niveau) || 1;
     for (let n = 1; n <= lvl; n++) {
-      featureChoicesAt(cl.classe, cl.sousClasse, n).forEach(f => {
+      featureChoicesAt(cl.classe, cl.sousClasse, n, lvl).forEach(f => {
         const fait = getFeatureChoice(c, f.name, cl.classe).length;
+        /* Un choix agrandi par palier (Weapon Mastery) n'est signale qu'une fois. */
+        if (out.some(o => o.name === f.name && o.classe === cl.classe)) return;
         if (fait < f.pick) out.push({ name: f.name, classe: cl.classe, niveau: n, pick: f.pick, fait });
       });
     }
@@ -9693,6 +9938,7 @@ function applyLevelUp(c, plan, choices) {
   c.pvMax    = (parseInt(c.pvMax) || 0) + gain;
   c.pvActuel = (parseInt(c.pvActuel) || 0) + gain;   // on monte de niveau reposé
   log.push(`+${gain} PV max (total ${c.pvMax})`);
+  if (c.pvObjets) c.pvObjets += Math.floor(((parseInt(c.con) || 10) - 10) / 2) - Math.floor((scoreBase(c, 'con') - 10) / 2);
 
   // ── Dés de vie ──
   c.nbDeVie = (parseInt(c.nbDeVie) || 0) + 1;
@@ -9717,6 +9963,12 @@ function applyLevelUp(c, plan, choices) {
       log.push(`+${pv} PV max (Draconic Resilience)`);
       if (poserCADraconique(c)) log.push('Unarmored AC : 10 + DEX + CHA (Draconic Resilience)');
     }
+  }
+
+  // ── Emplacements de sorts : recalcules, la sous-classe comprise ──
+  {
+    const resume = poserEmplacements(c);
+    if (resume) log.push(`Spell slots : ${resume}`);
   }
 
   // ── Choix de capacites (style de combat, ordre divin, metamagie…) ──
@@ -9768,13 +10020,24 @@ function applyLevelUp(c, plan, choices) {
         /* Un don epique monte jusqu'a 30 — sa description le dit. Le plafond
            de 20 de l'ASI ordinaire, lui, ne bouge pas. */
         const plafond = f?.epic ? 30 : 20;
-        c[ch.featAbil] = Math.min(plafond, (parseInt(c[ch.featAbil]) || 10) + 1);
+        if (c.scoresBase && ch.featAbil in c.scoresBase) {
+          c.scoresBase[ch.featAbil] = Math.min(plafond, c.scoresBase[ch.featAbil] + 1);
+          appliquerScoresObjets(c);
+        } else c[ch.featAbil] = Math.min(plafond, (parseInt(c[ch.featAbil]) || 10) + 1);
         log.push(`+1 ${ch.featAbil.toUpperCase()} (${ch.feat})`);
       }
     } else {
       // +2 sur une caractéristique, ou +1/+1 sur deux — plafond 20
       const bump = (k, n) => {
         if (!k) return;
+        /* Un objet touche ce score : c'est le score naturel qui monte. */
+        if (c.scoresBase && k in c.scoresBase) {
+          const before = c.scoresBase[k];
+          c.scoresBase[k] = Math.min(20, before + n);
+          appliquerScoresObjets(c);
+          if (c.scoresBase?.[k] !== before) log.push(`${k.toUpperCase()} ${before} → ${c.scoresBase[k]} (natural)`);
+          return;
+        }
         const before = parseInt(c[k]) || 10;
         c[k] = Math.min(20, before + n);
         if (c[k] !== before) log.push(`${k.toUpperCase()} ${before} → ${c[k]}`);
@@ -12982,6 +13245,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (el.type === 'checkbox') C()[el.dataset.f] = el.checked;
       else if (el.type === 'number') C()[el.dataset.f] = parseFloat(el.value) || 0;
       else C()[el.dataset.f] = el.value;
+      /* Score touche par un objet : la saisie est le score naturel. */
+      if (C().scoresBase && el.dataset.f in C().scoresBase) {
+        C().scoresBase[el.dataset.f] = parseInt(el.value) || 10;
+        appliquerScoresObjets(C());
+        updateHpBar();
+      }
 
       if (el.dataset.f === 'characterName') { activeSlot().name = el.value || 'Unnamed'; renderCharCards(); }
       if (el.dataset.f === 'inspiration') renderInspiration();
@@ -13314,6 +13583,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderCustomFeatures(); triggerSave();
   });
   document.getElementById('feature-tbody').addEventListener('click', e => {
+    const capObj = e.target.closest('[data-cap-objet]');
+    if (capObj) {
+      const k = capObj.dataset.capObjet;
+      if (_capObjetOuvertes.has(k)) _capObjetOuvertes.delete(k); else _capObjetOuvertes.add(k);
+      renderCustomFeatures(); return;
+    }
     const delBtn = e.target.closest('[data-del-feat]');
     if (delBtn) {
       C().customFeatures.splice(parseInt(delBtn.dataset.delFeat), 1);
@@ -13505,7 +13780,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const at = e.target.closest('[data-attune-item]');
     if (at) {
       const msg = toggleAttune(parseInt(at.dataset.attuneItem));
-      renderInventory(); triggerSave();
+      /* L'harmonisation change les scores, la CA, les capacites : tout redessiner. */
+      if (synchroniserObjets(C(), INV())) renderAll(); else renderInventory();
+      triggerSave();
       if (msg) showToast(msg);
       return;
     }
@@ -13519,7 +13796,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const btn = e.target.closest('[data-del-item]');
     if (!btn) return;
     INV().items.splice(parseInt(btn.dataset.delItem), 1);
-    renderInventory(); triggerSave();
+    if (synchroniserObjets(C(), INV())) renderAll(); else renderInventory();
+    triggerSave();
   });
   document.querySelectorAll('[data-currency]').forEach(inp => {
     inp.addEventListener('input', () => {
@@ -14049,6 +14327,14 @@ ${car} characters of notes.
     triggerSave();
   });
 
+  /* ── Recalcul des emplacements depuis les niveaux de classe ── */
+  document.getElementById('btn-slots-auto')?.addEventListener('click', () => {
+    if (!playerData) return;
+    const resume = poserEmplacements(C());
+    renderSpellSlots(); triggerSave();
+    showToast(resume ? `Spell slots : ${resume}` : 'Spell slots already match your class levels');
+  });
+
   /* ── Total emplacements de sorts (champ nombre) ── */
   document.getElementById('spell-slots-grid')?.addEventListener('change', e => {
     const inp = e.target.closest('.spell-slot-total-inp');
@@ -14355,29 +14641,13 @@ ${car} characters of notes.
       if (!liste.length) { box.innerHTML = ''; return; }
       box.innerHTML = liste.map(f => {
         const pris = wizFc[f.name] || [];
-        const plein = pris.length >= f.pick;
         return `<div class="wiz-fc">`
           + `<div class="field-label">${esc(f.name)} — ${f.pick > 1 ? `choose ${f.pick}` : 'choose one'}</div>`
-          + `<div class="cf-skill-chips">`
-          + f.options.map(o => {
-              const on = pris.includes(o);
-              return `<button type="button" class="cf-skill-chip${on ? ' on' : ''}${!on && plein ? ' muted' : ''}"`
-                   + ` data-wfc="${esc(f.name)}" data-wfcopt="${esc(o)}"`
-                   + ` title="${esc((f.desc[o] || '') + (livreSource(o) ? ' — ' + livreSource(o) : ''))}">${esc(o)}</button>`;
-            }).join('')
-          + `</div>`
-          + (pris.length ? `<div class="wiz-fc-note">${pris.map(o =>
-               `<strong>${esc(o)}</strong> — ${esc(f.desc[o] || '')}`).join('<br>')}</div>` : '')
+          + `<div class="cf-fc-selects">${menusChoixHtml(f.name, f, pris, `data-wfc="${esc(f.name)}"`)}</div>`
           + `</div>`;
       }).join('');
-      box.querySelectorAll('[data-wfc]').forEach(chip => chip.addEventListener('click', () => {
-        const nom = chip.dataset.wfc, o = chip.dataset.wfcopt;
-        const def = liste.find(f => f.name === nom);
-        const pris = wizFc[nom] || (wizFc[nom] = []);
-        const i = pris.indexOf(o);
-        if (i >= 0) pris.splice(i, 1);
-        else if (pris.length < def.pick) pris.push(o);
-        else { showToast(`Already ${def.pick} chosen for ${nom} — remove one first`); return; }
+      box.querySelectorAll('[data-wfc]').forEach(sel => sel.addEventListener('change', () => {
+        wizFc[sel.dataset.wfc] = choixApresMenu(wizFc[sel.dataset.wfc], sel);
         renderWizFeatureChoices();
       }));
     }
@@ -14656,6 +14926,7 @@ ${car} characters of notes.
         c.niveau  = 1;
         c.classes = [{ classe: selClass.value, sousClasse: selSub1.value || '', niveau: 1, customSousClasse: '' }];
         c.sousClasse = selSub1.value || '';
+        poserEmplacements(c);   // Paladin, Rodeur… lancent des sorts des le niveau 1 en 2024
         const cd = CLASS_DATA[selClass.value];
         const saveMap = { for:'saveFor', dex:'saveDex', con:'saveCon', int:'saveInt', sag:'saveSag', cha:'saveCha' };
         Object.entries(saveMap).forEach(([a, k]) => { c[k] = cd.saves.includes(a); });
@@ -14840,32 +15111,19 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     const liste = plan?.featureChoices || [];
     bloc.style.display = liste.length ? '' : 'none';
     if (!liste.length) { box.innerHTML = ''; return; }
+    liste.forEach(f => {
+      if (!fcPick[f.name]) fcPick[f.name] = getFeatureChoice(C(), f.name, plan.className).slice(0, f.pick);
+    });
     box.innerHTML = liste.map(f => {
       const pris = fcPick[f.name] || [];
-      const plein = pris.length >= f.pick;
       return `<div class="lvlup-fc">`
         + `<div class="lvlup-block-title">${esc(f.name)}`
         + `<span class="lvlup-req">${f.pick > 1 ? `choose ${f.pick}` : 'choose one'}</span></div>`
-        + `<div class="cf-skill-chips">`
-        + f.options.map(o => {
-            const on = pris.includes(o);
-            return `<button type="button" class="cf-skill-chip${on ? ' on' : ''}${!on && plein ? ' muted' : ''}"`
-                 + ` data-fc="${esc(f.name)}" data-fcopt="${esc(o)}"`
-                 + ` title="${esc((f.desc[o] || '') + (livreSource(o) ? ' — ' + livreSource(o) : ''))}">${esc(o)}</button>`;
-          }).join('')
-        + `</div>`
-        + (pris.length ? `<div class="lvlup-hp-detail">${pris.map(o =>
-             `<strong>${esc(o)}</strong> — ${esc(f.desc[o] || '')}`).join('<br>')}</div>` : '')
+        + `<div class="cf-fc-selects">${menusChoixHtml(f.name, f, pris, `data-fc="${esc(f.name)}"`)}</div>`
         + `</div>`;
     }).join('');
-    box.querySelectorAll('[data-fc]').forEach(chip => chip.addEventListener('click', () => {
-      const nom = chip.dataset.fc, opt = chip.dataset.fcopt;
-      const def = liste.find(f => f.name === nom);
-      const pris = fcPick[nom] || (fcPick[nom] = []);
-      const i = pris.indexOf(opt);
-      if (i >= 0) pris.splice(i, 1);
-      else if (pris.length < def.pick) pris.push(opt);
-      else { showToast(`Already ${def.pick} chosen for ${nom} — remove one first`); return; }
+    box.querySelectorAll('[data-fc]').forEach(sel => sel.addEventListener('change', () => {
+      fcPick[sel.dataset.fc] = choixApresMenu(fcPick[sel.dataset.fc], sel);
       renderFeatureChoices();
     }));
   }
@@ -15266,7 +15524,13 @@ document.getElementById('vb-hero')?.addEventListener('input', e => {
   if (!playerData) return;
   const el = e.target;
   if (!el.dataset.f || !(el.dataset.f in C())) return;
-  if (el.type === 'number') C()[el.dataset.f] = parseFloat(el.value) || 0;
+  /* Score touche par un objet harmonise : le champ porte le score naturel,
+     l'effectif se recalcule (et les PV avec, pour la CON). */
+  if (C().scoresBase && el.dataset.f in C().scoresBase) {
+    C().scoresBase[el.dataset.f] = parseInt(el.value) || 10;
+    appliquerScoresObjets(C());
+    updateHpBar();
+  } else if (el.type === 'number') C()[el.dataset.f] = parseFloat(el.value) || 0;
   else C()[el.dataset.f] = el.value;
   if (el.dataset.f === 'pvMax' || el.dataset.f === 'pvActuel') { updateHpBar(); renderCharCards(); }
   if (el.dataset.f === 'ca') poserCAManuelle(C(), C().ca);
@@ -16485,6 +16749,7 @@ function openCompendium(tab) {
 document.addEventListener('click', e => {
   if (e.target.id === 'btn-open-compendium-spell') openCompendium('spells');
   if (e.target.id === 'btn-open-compendium-item')  openCompendium('equipment');
+  if (e.target.id === 'btn-open-compendium-feat')  openCompendium('feats');
 });
 
 function startRealtime(username, _retry = 0) {
@@ -16529,6 +16794,7 @@ function startRealtime(username, _retry = 0) {
       <button class="comp-tab-btn active" data-comp-tab="spells" role="tab">Spells</button>
       <button class="comp-tab-btn" data-comp-tab="equipment" role="tab">Equipment</button>
       <button class="comp-tab-btn" data-comp-tab="monsters" role="tab">Monsters</button>
+      <button class="comp-tab-btn" data-comp-tab="feats" role="tab">Feats</button>
     </div>
     <div class="comp-filters">
       <input type="search" class="comp-search" id="comp-search" placeholder="Search…" autocomplete="off">
@@ -16566,6 +16832,13 @@ function startRealtime(username, _retry = 0) {
         <option value="1">CR 1</option><option value="2">CR 2</option>
         <option value="3">CR 3</option><option value="4">CR 4</option>
         <option value="5">CR 5</option><option value="6">CR 6+</option>
+      </select>
+      <select class="comp-filter-select" id="comp-filter-feat" title="Filter by feat category" style="display:none;">
+        <option value="">Any feat</option>
+        <option value="Origin">Origin</option>
+        <option value="General">General (level 4+)</option>
+        <option value="Fighting Style">Fighting Style</option>
+        <option value="Epic Boon">Epic Boon (level 19+)</option>
       </select>
       <select class="comp-filter-select" id="comp-filter-cat" title="Filter by category" style="display:none;">
         <option value="">Any category</option>

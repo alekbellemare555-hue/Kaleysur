@@ -32,24 +32,76 @@
     document.querySelectorAll('.comp-tab-btn').forEach(b =>
       b.classList.toggle('active', b.dataset.compTab === _activeTab)
     );
-    document.getElementById('comp-filter-level').style.display = _activeTab === 'spells'    ? '' : 'none';
-    document.getElementById('comp-filter-class').style.display = _activeTab === 'spells'    ? '' : 'none';
-    document.getElementById('comp-filter-cat').style.display   = _activeTab === 'equipment' ? '' : 'none';
-    document.getElementById('comp-filter-cr').style.display    = _activeTab === 'monsters'  ? '' : 'none';
-    document.getElementById('btn-startequip').style.display           = _activeTab === 'equipment' ? '' : 'none';
-    document.getElementById('comp-filter-startequip').style.display   = _activeTab === 'equipment' ? '' : 'none';
-    document.getElementById('btn-comp-summons').style.display         = _activeTab === 'monsters'  ? 'inline-block' : 'none';
-    if (_activeTab !== 'equipment') { document.getElementById('comp-startequip-panel').classList.remove('open'); document.getElementById('btn-startequip').classList.remove('open'); }
-    if (_activeTab !== 'monsters') _toggleSummons(false);
-    document.getElementById('comp-search').value = '';
-    document.getElementById('comp-filter-level').value = '';
-    document.getElementById('comp-filter-class').value = '';
-    document.getElementById('comp-filter-cat').value   = '';
-    document.getElementById('comp-filter-startequip').value = '';
+    _reglerFiltres();
     _loadTab(_activeTab);
   };
 
   function _closeCompendium() { overlay().classList.remove('open'); }
+
+  /* Filtres propres a l'onglet actif, remis a zero a chaque changement. */
+  function _reglerFiltres() {
+    const voir = (id, oui, aff = '') => { const el = document.getElementById(id); if (el) el.style.display = oui ? aff : 'none'; };
+    voir('comp-filter-level', _activeTab === 'spells');
+    voir('comp-filter-class', _activeTab === 'spells');
+    voir('comp-filter-cat', _activeTab === 'equipment');
+    voir('comp-filter-cr', _activeTab === 'monsters');
+    voir('comp-filter-feat', _activeTab === 'feats');
+    voir('btn-startequip', _activeTab === 'equipment');
+    voir('comp-filter-startequip', _activeTab === 'equipment');
+    voir('btn-comp-summons', _activeTab === 'monsters', 'inline-block');
+    if (_activeTab !== 'equipment') { document.getElementById('comp-startequip-panel').classList.remove('open'); document.getElementById('btn-startequip').classList.remove('open'); }
+    if (_activeTab !== 'monsters') _toggleSummons(false);
+    ['comp-search', 'comp-filter-level', 'comp-filter-class', 'comp-filter-cat', 'comp-filter-cr', 'comp-filter-feat', 'comp-filter-startequip']
+      .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  }
+
+  /* ── Dons 2024, lus dans js/rules-2024.js (deja charge par la page) ──
+     Origine, generaux (niveau 4+), styles de combat (capacite Fighting Style)
+     et dons epiques (niveau 19+), chacun avec son livre. */
+  const CATS_DONS = ['Origin', 'General', 'Fighting Style', 'Epic Boon'];
+  function _dons() {
+    const out = [];
+    const livre = n => (typeof livreSource === 'function' && livreSource(n)) || "Player's Handbook (2024)";
+    if (typeof ORIGIN_FEATS !== 'undefined')
+      Object.entries(ORIGIN_FEATS).forEach(([name, desc]) =>
+        out.push({ name, cat: 'Origin', prereq: '', abil: '', desc: desc || '', source: livre(name) }));
+    if (typeof GENERAL_FEATS !== 'undefined')
+      Object.entries(GENERAL_FEATS).forEach(([name, f]) => {
+        const niv = f.epic ? 'Level 19+' : 'Level 4+';
+        const prereq = /Level/.test(f.prereq || '') ? f.prereq : [niv, f.prereq].filter(Boolean).join(', ');
+        out.push({ name, cat: f.epic ? 'Epic Boon' : 'General', prereq, abil: f.asi ? (f.abil === 'choice' ? 'any' : f.abil || '') : '', desc: f.desc || '', source: livre(name) });
+      });
+    const st = typeof FEATURE_CHOICES !== 'undefined' && FEATURE_CHOICES['Fighting Style'];
+    if (st) {
+      const parClasse = {};
+      Object.entries(st.perClassExtra || {}).forEach(([cl, l]) => l.forEach(n => (parClasse[n] = parClasse[n] || []).push(cl)));
+      [...(st.options || []), ...Object.keys(parClasse)].forEach(name => out.push({
+        name, cat: 'Fighting Style',
+        prereq: 'Fighting Style feature' + (parClasse[name] ? ' (' + parClasse[name].join(', ') + ')' : ''),
+        abil: '', desc: (st.desc || {})[name] || '', source: livre(name),
+      }));
+    }
+    return out.sort((a, b) => CATS_DONS.indexOf(a.cat) - CATS_DONS.indexOf(b.cat) || a.name.localeCompare(b.name));
+  }
+
+  /* Un don ajoute a Features & Traits. Ses effets chiffres (+1, PV de Tough…)
+     restent a reporter a la main, comme pour une capacite ajoutee. */
+  function _addFeat(item) {
+    if (!playerData) return false;
+    const c = C();
+    c.customFeatures = c.customFeatures || [];
+    const deja = c.customFeatures.some(f => (f.name || '').trim().toLowerCase() === item.name.toLowerCase());
+    /* Ability Score Improvement et quelques dons se prennent plusieurs fois. */
+    if (deja && !/Ability Score Improvement|can be taken multiple times|more than once/i.test(item.name + ' ' + item.desc)) {
+      showToast(item.name + ' is already in Features & Traits');
+      return false;
+    }
+    const meta = [item.prereq ? 'Prerequisite: ' + item.prereq : '', item.abil ? '+1 ' + item.abil + ' (apply it to your scores)' : ''].filter(Boolean).join(' · ');
+    c.customFeatures.push({ name: item.name, source: item.cat === 'Fighting Style' ? 'Fighting Style' : item.cat + ' Feat', desc: (meta ? meta + '\n\n' : '') + item.desc, _open: false });
+    if (typeof renderCustomFeatures === 'function') renderCustomFeatures();
+    triggerSave();
+    return true;
+  }
 
   /* ── Libelles courts de categories ── */
   const CAT_FR = {
@@ -170,6 +222,7 @@
   }
 
   async function _loadTab(tab) {
+    if (tab === 'feats') { _allItems = _cache.feats = _cache.feats || _dons(); _render(); return; }
     if (_cache[tab]) {
       _allItems = _cache[tab];
       if (tab === 'equipment') _populateCatFilter();
@@ -179,49 +232,56 @@
     if (tab !== 'spells') {
       const persisted = await _persistGet(tab);
       if (persisted) {
-        _allItems = _cache[tab] = persisted;
+        _cache[tab] = persisted;
+        if (_activeTab !== tab) return;
+        _allItems = persisted;
         if (tab === 'equipment') _populateCatFilter();
         _render(); return;
       }
     }
     list().innerHTML = '<div class="comp-loading">Loading 2024…</div>';
+    /* Liste locale : un autre onglet ouvert entre-temps ne doit pas voir la
+       sienne ecrasee quand ce chargement finit. */
+    let liste = [];
     try {
       if (tab === 'spells') {
         // Sorts 2024 — fichier local extrait depuis dnd2024.wikidot.com
         const r = await fetch('spells-2024.json');
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        _allItems = await r.json();
+        liste = await r.json();
       } else if (tab === 'equipment') {
         // Items 2024 — Open5e v2 : l'equipement ordinaire et, a part, les objets magiques
         const [ordinaires, magiques] = await Promise.all([
           _fetchAll(`${O5E}/v2/items/?document__key__in=${DOC}&limit=1000&ordering=name`),
           _fetchAll(`${O5E}/v2/magicitems/?document__key__in=${DOC}&limit=1000&ordering=name`),
         ]);
-        _allItems = [...ordinaires, ..._regrouperVariantes(magiques)]
+        liste = [...ordinaires, ..._regrouperVariantes(magiques)]
           .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         // Suppléments locaux (Eberron, Héros de Faerûn…)
         for (const fname of ITEMS_LOCAUX) {
           try {
             const re = await fetch(fname);
-            if (re.ok) { const local = await re.json(); _allItems = [...local, ..._allItems]; }
+            if (re.ok) { const local = await re.json(); liste = [...local, ...liste]; }
           } catch {}
         }
-        _populateCatFilter();
       } else {
-        _allItems = await _fetchAll(`${O5E}/v2/creatures/?document__key__in=${DOC}&limit=300`);
+        liste = await _fetchAll(`${O5E}/v2/creatures/?document__key__in=${DOC}&limit=300`);
         // Suppléments locaux (Eberron, Héros de Faerûn…)
         for (const fname of MONSTRES_LOCAUX) {
           try {
             const rm = await fetch(fname);
-            if (rm.ok) { const local = await rm.json(); _allItems = [...local, ..._allItems]; }
+            if (rm.ok) { const local = await rm.json(); liste = [...local, ...liste]; }
           } catch {}
         }
       }
-      _cache[tab] = _allItems;
-      if (tab !== 'spells') _persistPut(tab, _allItems); // fire-and-forget
+      _cache[tab] = liste;
+      if (tab !== 'spells') _persistPut(tab, liste); // fire-and-forget
+      if (_activeTab !== tab) return;
+      _allItems = liste;
+      if (tab === 'equipment') _populateCatFilter();
       _render();
     } catch(e) {
-      list().innerHTML = '<div class="comp-empty">Could not load the compendium. Check your connection.</div>';
+      if (_activeTab === tab) list().innerHTML = '<div class="comp-empty">Could not load the compendium. Check your connection.</div>';
     }
   }
 
@@ -261,6 +321,7 @@
     const catFilter   = document.getElementById('comp-filter-cat')?.value;
     const crFilter    = document.getElementById('comp-filter-cr')?.value;
     const seFilter    = document.getElementById('comp-filter-startequip')?.value;
+    const featFilter  = document.getElementById('comp-filter-feat')?.value;
 
     let items = _allItems;
     if (query) items = items.filter(i => (i.name || '').toLowerCase().includes(query)
@@ -271,6 +332,7 @@
     if (_activeTab === 'spells' && classFilter) {
       items = items.filter(i => (i.classes || []).includes(classFilter));
     }
+    if (_activeTab === 'feats' && featFilter) items = items.filter(i => i.cat === featFilter);
     if (_activeTab === 'equipment' && catFilter) {
       items = items.filter(i => _itemCat(i) === catFilter);
     }
@@ -318,6 +380,20 @@
             <div class="comp-item-desc">${preview}</div>
           </div>
           <button class="btn-comp-add" data-comp-type="spell" data-comp-idx="${_allItems.indexOf(item)}">+ Add</button>`;
+
+      } else if (_activeTab === 'feats') {
+        const badge = { 'Origin': 'O', 'General': 'G', 'Fighting Style': 'FS', 'Epic Boon': 'E' }[item.cat] || '·';
+        const meta = [item.cat === 'Fighting Style' ? 'Fighting Style feat' : item.cat === 'Epic Boon' ? 'Epic Boon feat' : item.cat + ' feat',
+                      item.prereq ? 'Prereq: ' + item.prereq : '', item.abil ? '+1 ' + item.abil : ''].filter(Boolean).join(' · ');
+        div.innerHTML = `
+          <div class="comp-level-badge comp-don-badge" title="${_esc(item.cat)}">${badge}</div>
+          <div class="comp-item-info" title="Click to read the whole description">
+            <div class="comp-item-name">${_esc(item.name)}</div>
+            <div class="comp-item-meta">${_esc(meta)}</div>
+            <div class="comp-item-meta" style="color:#888;font-size:0.7rem;">${_esc(item.source)}</div>
+            <div class="comp-item-desc">${_esc(item.desc)}</div>
+          </div>
+          <button class="btn-comp-add" data-comp-type="feat" data-comp-idx="${_allItems.indexOf(item)}">+ Add</button>`;
 
       } else if (_activeTab === 'equipment') {
         const catRaw  = _itemCat(item);
@@ -672,7 +748,8 @@
       item = item.variantes[j] || item.variantes[0];
     }
     // Open5e v2 retourne les données complètes dans la liste — pas de fetch individuel
-    if (type === 'spell') _addSpell(item);
+    if (type === 'feat') { if (!_addFeat(item)) return; }
+    else if (type === 'spell') _addSpell(item);
     else _addItem(item);
     btn.textContent = '✓ Added'; btn.disabled = true;
     setTimeout(() => { btn.textContent = '+ Add'; btn.disabled = false; }, 1800);
@@ -697,21 +774,7 @@
     if (compTab) {
       _activeTab = compTab.dataset.compTab;
       document.querySelectorAll('.comp-tab-btn').forEach(b => b.classList.toggle('active', b === compTab));
-      document.getElementById('comp-filter-level').style.display = _activeTab === 'spells' ? '' : 'none';
-      document.getElementById('comp-filter-class').style.display = _activeTab === 'spells' ? '' : 'none';
-      document.getElementById('comp-filter-cat').style.display = _activeTab === 'equipment' ? '' : 'none';
-      document.getElementById('comp-filter-cr').style.display = _activeTab === 'monsters' ? '' : 'none';
-      document.getElementById('btn-startequip').style.display           = _activeTab === 'equipment' ? '' : 'none';
-      document.getElementById('comp-filter-startequip').style.display   = _activeTab === 'equipment' ? '' : 'none';
-      document.getElementById('btn-comp-summons').style.display         = _activeTab === 'monsters'  ? 'inline-block' : 'none';
-      if (_activeTab !== 'equipment') { document.getElementById('comp-startequip-panel').classList.remove('open'); document.getElementById('btn-startequip').classList.remove('open'); }
-      if (_activeTab !== 'monsters') _toggleSummons(false);
-      document.getElementById('comp-search').value = '';
-      document.getElementById('comp-filter-level').value = '';
-      document.getElementById('comp-filter-class').value = '';
-      document.getElementById('comp-filter-cat').value = '';
-      document.getElementById('comp-filter-cr').value = '';
-      document.getElementById('comp-filter-startequip').value = '';
+      _reglerFiltres();
       if (_cache[_activeTab]) { _allItems = _cache[_activeTab]; _render(); }
       else _loadTab(_activeTab);
     }
@@ -725,7 +788,7 @@
   });
 
   document.addEventListener('change', e => {
-    const ids = ['comp-filter-level', 'comp-filter-class', 'comp-filter-cat', 'comp-filter-cr', 'comp-filter-startequip'];
+    const ids = ['comp-filter-level', 'comp-filter-class', 'comp-filter-cat', 'comp-filter-cr', 'comp-filter-feat', 'comp-filter-startequip'];
     if (ids.includes(e.target.id)) _render();
   });
 
@@ -1263,7 +1326,9 @@
     } else {
       if (mainEl) mainEl.style.display = '';
       if (listEl) listEl.style.display = 'none';
-      _loadTab('monsters');
+      /* Seulement sur l'onglet Monstres : appele en quittant cet onglet, ce
+         chargement remplacait la liste des sorts, objets ou dons par les monstres. */
+      if (_activeTab === 'monsters') _loadTab('monsters');
     }
   }
 

@@ -472,8 +472,71 @@ function donsDisponibles(niveauTotal) {
    `pick`    : combien d'options retenir
    `options`       : liste commune a toutes les classes
    `perClassExtra` : ce qu'une classe ajoute EN PLUS de la liste commune
-   `inherit` : reutilise les options d'une autre capacite (Champion niv.7) */
+   `inherit` : reutilise les options d'une autre capacite (Champion niv.7)
+   `maitrise` : Weapon Mastery, calcule par featureOptions (voir plus bas) */
+
+/* ── Weapon Mastery (PHB 2024) ──
+   Proprietes de maitrise et table des armes, relues sur dnd2024.wikidot.com
+   (equipment:weapon). cat : simple/martial ; melee : arme de corps a corps. */
+const PROPRIETES_MAITRISE = {
+  Cleave: 'Hit with a melee attack: make one extra melee attack against a second creature within 5 ft of the first and within your reach; on a hit it takes the weapon\'s damage without your ability modifier (unless negative). Once per turn.',
+  Graze:  'If your attack roll misses, the creature still takes damage equal to the ability modifier you used, of the weapon\'s damage type.',
+  Nick:   'The extra attack of the Light property can be made as part of the Attack action instead of a Bonus Action, once per turn.',
+  Push:   'On a hit, push a Large or smaller creature up to 10 ft straight away from you.',
+  Sap:    'On a hit, the creature has Disadvantage on its next attack roll before the start of your next turn.',
+  Slow:   'On a hit that deals damage, reduce the creature\'s Speed by 10 ft until the start of your next turn (not cumulative).',
+  Topple: 'On a hit, the creature makes a CON save (DC 8 + the attack\'s ability modifier + PB) or has the Prone condition.',
+  Vex:    'On a hit that deals damage, you have Advantage on your next attack roll against that creature before the end of your next turn.',
+};
+const ARMES_MAITRISE = {
+  'Club':           { cat:'simple',  melee:true,  light:true,   maitrise:'Slow' },
+  'Dagger':         { cat:'simple',  melee:true,  finesse:true, light:true, maitrise:'Nick' },
+  'Greatclub':      { cat:'simple',  melee:true,  maitrise:'Push' },
+  'Handaxe':        { cat:'simple',  melee:true,  light:true,   maitrise:'Vex' },
+  'Javelin':        { cat:'simple',  melee:true,  maitrise:'Slow' },
+  'Light Hammer':   { cat:'simple',  melee:true,  light:true,   maitrise:'Nick' },
+  'Mace':           { cat:'simple',  melee:true,  maitrise:'Sap' },
+  'Quarterstaff':   { cat:'simple',  melee:true,  maitrise:'Topple' },
+  'Sickle':         { cat:'simple',  melee:true,  light:true,   maitrise:'Nick' },
+  'Spear':          { cat:'simple',  melee:true,  maitrise:'Sap' },
+  'Dart':           { cat:'simple',  melee:false, finesse:true, maitrise:'Vex' },
+  'Light Crossbow': { cat:'simple',  melee:false, maitrise:'Slow' },
+  'Shortbow':       { cat:'simple',  melee:false, maitrise:'Vex' },
+  'Sling':          { cat:'simple',  melee:false, maitrise:'Slow' },
+  'Battleaxe':      { cat:'martial', melee:true,  maitrise:'Topple' },
+  'Flail':          { cat:'martial', melee:true,  maitrise:'Sap' },
+  'Glaive':         { cat:'martial', melee:true,  maitrise:'Graze' },
+  'Greataxe':       { cat:'martial', melee:true,  maitrise:'Cleave' },
+  'Greatsword':     { cat:'martial', melee:true,  maitrise:'Graze' },
+  'Halberd':        { cat:'martial', melee:true,  maitrise:'Cleave' },
+  'Lance':          { cat:'martial', melee:true,  maitrise:'Topple' },
+  'Longsword':      { cat:'martial', melee:true,  maitrise:'Sap' },
+  'Maul':           { cat:'martial', melee:true,  maitrise:'Topple' },
+  'Morningstar':    { cat:'martial', melee:true,  maitrise:'Sap' },
+  'Pike':           { cat:'martial', melee:true,  maitrise:'Push' },
+  'Rapier':         { cat:'martial', melee:true,  finesse:true, maitrise:'Vex' },
+  'Scimitar':       { cat:'martial', melee:true,  finesse:true, light:true, maitrise:'Nick' },
+  'Shortsword':     { cat:'martial', melee:true,  finesse:true, light:true, maitrise:'Vex' },
+  'Trident':        { cat:'martial', melee:true,  maitrise:'Topple' },
+  'Warhammer':      { cat:'martial', melee:true,  maitrise:'Push' },
+  'War Pick':       { cat:'martial', melee:true,  maitrise:'Sap' },
+  'Whip':           { cat:'martial', melee:true,  finesse:true, maitrise:'Slow' },
+  'Blowgun':        { cat:'martial', melee:false, maitrise:'Vex' },
+  'Hand Crossbow':  { cat:'martial', melee:false, light:true,   maitrise:'Vex' },
+  'Heavy Crossbow': { cat:'martial', melee:false, maitrise:'Push' },
+  'Longbow':        { cat:'martial', melee:false, maitrise:'Slow' },
+  'Musket':         { cat:'martial', melee:false, maitrise:'Slow' },
+  'Pistol':         { cat:'martial', melee:false, maitrise:'Vex' },
+};
+/* Nombre de maitrises au niveau 1 ; les paliers suivants viennent des
+   capacites « Weapon Mastery (N weapons) » de la table de classe. */
+const MAITRISES_BASE = { Barbarian: 2, Fighter: 3, Paladin: 2, Ranger: 2, Rogue: 2 };
+
 const FEATURE_CHOICES = {
+  /* Les armes viennent de ARMES_MAITRISE selon la classe, le nombre selon le
+     niveau : featureOptions le calcule (maitrise: true). */
+  'Weapon Mastery': { maitrise: true },
+
   /* Les dix styles du PHB 2024 sont des dons de categorie « Fighting Style
      Feat », ouverts aux trois classes : « You gain a Fighting Style feat of your
      choice » chez le Guerrier comme chez le Paladin et le Rodeur. Seuls Blessed
@@ -3161,6 +3224,49 @@ const SUBCLASS_DATA = {
 },
 
 }; // end SUBCLASS_DATA
+
+/* ── Effets des objets magiques harmonises ──
+   Texte relu sur le SRD 2024 (Open5e, document srd-2024). Cle : le nom de
+   l'objet en minuscules, tel que le compendium l'ajoute a l'inventaire.
+     scores   : { cle, plus, max } (« +2, maximum 20 ») ou { cle, fixe } (« vaut 19 »,
+                sans effet si le score est deja egal ou superieur) ;
+     mods     : bonus plats, sur les cibles des modificateurs de la fiche
+                (ac, all_sv, all_sk, init) ; sansArmure : ni armure ni bouclier ;
+     capacites: affichees dans Features & Traits tant que l'objet est harmonise ;
+                nonNain : seulement si le porteur n'est pas un nain ;
+     aube     : rappel au repos long, avec un tirage de pourcentage. */
+const EFFETS_OBJETS = {
+  'belt of dwarvenkind': {
+    scores: [{ cle: 'con', plus: 2, max: 20 }],
+    capacites: [
+      { name: 'Dwarvish', desc: 'You know Dwarvish.' },
+      { name: 'Friend of Dwarvenkind', desc: 'Advantage on Charisma (Persuasion) checks made to interact with dwarves and duergar.' },
+      { name: 'Darkvision', desc: 'Darkvision 60 ft (only if you are not a dwarf or duergar).', nonNain: true },
+      { name: 'Poison Resistance', desc: 'Resistance to Poison damage, and Advantage on saving throws to avoid or end the Poisoned condition (only if you are not a dwarf or duergar).', nonNain: true },
+    ],
+    aube: { chance: 50, texte: 'beard', reussite: 'you grow a full beard (or a thicker one)', echec: 'no change to your beard' },
+  },
+  'amulet of health':          { scores: [{ cle: 'con', fixe: 19 }] },
+  'gauntlets of ogre power':   { scores: [{ cle: 'for', fixe: 19 }] },
+  'headband of intellect':     { scores: [{ cle: 'int', fixe: 19 }] },
+  'belt of giant strength (hill)':           { scores: [{ cle: 'for', fixe: 21 }] },
+  'belt of giant strength (frost or stone)': { scores: [{ cle: 'for', fixe: 23 }] },
+  'belt of giant strength (fire)':           { scores: [{ cle: 'for', fixe: 25 }] },
+  'belt of giant strength (cloud)':          { scores: [{ cle: 'for', fixe: 27 }] },
+  'belt of giant strength (storm)':          { scores: [{ cle: 'for', fixe: 29 }] },
+  'ring of protection':  { mods: [{ cible: 'ac', val: 1 }, { cible: 'all_sv', val: 1 }] },
+  'cloak of protection': { mods: [{ cible: 'ac', val: 1 }, { cible: 'all_sv', val: 1 }] },
+  'bracers of defense':  { mods: [{ cible: 'ac', val: 2, sansArmure: true }] },
+  'stone of good luck (luckstone)': { mods: [{ cible: 'all_sv', val: 1 }, { cible: 'all_sk', val: 1 }, { cible: 'init', val: 1 }] },
+  'periapt of proof against poison': { capacites: [{ name: 'Poison Immunity', desc: 'Immunity to the Poisoned condition and to Poison damage.' }] },
+  'periapt of health': { capacites: [
+    { name: 'Periapt of Health', desc: 'Magic action: regain 2d4 + 2 HP; once until the next dawn.' },
+    { name: 'Poison Ward', desc: 'Advantage on saving throws to avoid or end the Poisoned condition.' },
+  ] },
+  'necklace of adaptation': { capacites: [{ name: 'Adaptation', desc: 'You breathe normally in any environment, and have Advantage on saving throws to avoid or end the Poisoned condition.' }] },
+  'cloak of elvenkind': { capacites: [{ name: 'Elvenkind', desc: 'Wisdom (Perception) checks to perceive you have Disadvantage; you have Advantage on Dexterity (Stealth) checks.' }] },
+  'ring of free action': { capacites: [{ name: 'Free Action', desc: 'Difficult Terrain costs no extra movement; magic can\'t reduce your Speeds or give you the Paralyzed or Restrained condition.' }] },
+};
 
 /* ── Ressources de classe par défaut ──
    Regles 2024 : colonnes des tables de classe et texte des capacites, relus

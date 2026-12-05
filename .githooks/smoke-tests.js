@@ -51,6 +51,16 @@ function ok(cond, label) {
     extract(J, 'function esc(val)'),
     extract(J, 'function getClasses(c)'),
     extract(J, 'function getTotalLevel(c)'),
+    extract(R, 'const EFFETS_OBJETS'),
+    extract(J, 'const CLES_SCORES'),
+    extract(J, 'function nomObjetNorm(n)'),
+    extract(J, 'function scoreBase(c, cle)'),
+    extract(J, 'function estNain(c)'),
+    extract(J, 'function sansArmure(c)'),
+    extract(J, 'function effetsObjetsActifs(c, inv)'),
+    extract(J, 'function appliquerScoresObjets(c)'),
+    extract(J, 'function synchroniserObjets(c, inv)'),
+    extract(J, 'function rappelsAube(c, inv, tirer = () => Math.floor(Math.random() * 100) + 1)'),
     extract(J, 'function classesReelles(c)'),
     extract(R, 'const BACKGROUND_EQUIP'),
     extract(J, 'function equipementHistorique(bg, choix, outil)'),
@@ -73,6 +83,9 @@ function ok(cond, label) {
     extract(R, 'function niveauLanceurEffectif(classes)'),
     extract(R, 'function emplacementsPersonnage(classes)'),
     extract(J, 'function computeMulticlassSlots(c)'),
+    extract(J, 'function emplacementsTotaux(classes)'),
+    extract(J, 'function poserEmplacements(c)'),
+    extract(J, 'function migrerEmplacements(c)'),
     extract(R, 'const STARTING_ARMOR'),
     extract(R, 'const STARTING_WEAPONS'),
     extract(R, 'const STARTING_SPELLS'),
@@ -91,14 +104,20 @@ function ok(cond, label) {
     extract(J, 'function preparedTotal(c)'),
     extract(J, 'function multiclassPrereqCheck(c, className)'),
     extract(R, 'const CANTRIPS_KNOWN'),
+    extract(R, 'const PROPRIETES_MAITRISE'),
+    extract(R, 'const ARMES_MAITRISE'),
+    extract(R, 'const MAITRISES_BASE'),
     extract(R, 'const FEATURE_CHOICES'),
-    extract(J, 'function featureOptions(featureName, className)'),
+    extract(J, 'function armesMaitrisables(className)'),
+    extract(J, 'function nbMaitrises(className, niveau)'),
+    extract(J, 'function featureOptions(featureName, className, niveau)'),
+    extract(J, 'function choixApresMenu(pris, sel)'),
     extract(J, 'function classeOffreCapacite(className, featureName)'),
     extract(J, 'function languesDeClasse(className, niveau)'),
     extract(J, 'function capacitesRemplacees(className, subclassName, niveau)'),
     extract(J, 'function sousClassesDuNiveau1(className)'),
     extract(J, 'function syncRessourceLameEbene(c)'),
-    extract(J, 'function featureChoicesAt(className, subclassName, level)'),
+    extract(J, 'function featureChoicesAt(className, subclassName, level, niveauClasse)'),
     extract(J, 'function cleChoix(className, featureName)'),
     extract(J, 'function getFeatureChoice(c, featureName, className)'),
     extract(J, 'function migrerChoixCapacites(c)'),
@@ -307,14 +326,14 @@ function ok(cond, label) {
           /* typeLanceur n'est pas repris ici : les declarations de fonction
              d'un eval direct fuient deja dans cette portee, et le redeclarer en
              const provoquerait un conflit de nom au chargement. */
-          LANCEURS } =
+          LANCEURS, ARMES_MAITRISE, PROPRIETES_MAITRISE } =
     new Function(R + '; return { CLASS_DATA, SPECIES_DATA, BACKGROUND_DATA, GENERAL_FEATS,'
       + ' ORIGIN_FEATS, STARTING_EQUIP, DND_CLASSES, SUBCLASS_DATA, PREPARED_SPELLS,'
       + ' STARTING_SPELLS, LANGUAGES, TOOL_CHOICES, MULTICLASS_PREREQ, STARTING_ARMOR,'
       + ' FEATURE_CHOICES, estUA, nomUA, sourceUA, titreUA, STARTING_WEAPONS,'
       + ' CANTRIPS_KNOWN, CLASS_RESOURCES, infoUA, UA_SUBCLASSES,'
       + ' SUBCLASS_RENOMMEES, SOURCE_LIVRE, livreSource, donsDisponibles, ficheDon,'
-      + ' LANCEURS,'
+      + ' LANCEURS, ARMES_MAITRISE, PROPRIETES_MAITRISE,'
       + ' SPELL_PREP_STYLE };')();
   /* L'invariant qui empeche la divergence de revenir : une classe ne peut pas
      figurer dans deux categories. C'est exactement ce qui s'etait produit — le
@@ -2110,6 +2129,188 @@ function ok(cond, label) {
     ok(/\n\s*poserCAManuelle\(c, c\.ca\);/.test(J), 'admin : aussi');
   }
 
+
+
+  /* ── Emplacements de sorts poses par les regles ──
+     La fiche n'affichait que les emplacements enregistres ; ni la montee de
+     niveau ni le createur ne les ecrivaient : un lanceur cree ici restait a 0. */
+  {
+    const Z = o => Object.assign({1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0}, o);
+    eq(emplacementsTotaux([{ classe:'Wizard', niveau:5 }]), Z({1:4,2:3,3:2}), 'emplacements : Magicien 5');
+    eq(emplacementsTotaux([{ classe:'Warlock', niveau:3 }]), Z({2:2}), 'emplacements : Occultiste 3, pacte au niveau 2');
+    eq(emplacementsTotaux([{ classe:'Paladin', niveau:7 }, { classe:'Warlock', niveau:3 }]), Z({1:4,2:5}),
+       'emplacements : Paladin 7 / Occultiste 3, pacte additionne comme a l import D&D Beyond');
+    eq(emplacementsTotaux([{ classe:'Fighter', niveau:5 }]), Z({}), 'emplacements : Guerrier, aucun');
+    eq(emplacementsTotaux([{ classe:'Paladin', niveau:1 }]), Z({1:2}), 'emplacements : Paladin 1 (2024)');
+
+    /* Montee de niveau : le Magicien 2 → 3 recoit ses emplacements du niveau 2. */
+    const w = hero({ classes:[{ classe:'Wizard', sousClasse:'', niveau:2, customSousClasse:'' }], emplacementsSort: Z({1:3}), emplacementsUtilises: {1:2} });
+    const rw = applyLevelUp(w, planLevelUp(w, 'Wizard'), { hp:5, subclass:'Evoker' });
+    eq(w.emplacementsSort, Z({1:4,2:2}), 'montee Magicien 3 : 4 × 1er, 2 × 2e');
+    eq(w.emplacementsUtilises[1], 2, 'montee : les emplacements depenses restent');
+    ok(rw.log.some(l => /^Spell slots : 4 × 1st · 2 × 2nd$/.test(l)), 'montee : le resume annonce les emplacements');
+    /* Chevalier occulte : les emplacements arrivent avec la sous-classe. */
+    const ek = hero({ classes:[{ classe:'Fighter', sousClasse:'', niveau:2, customSousClasse:'' }] });
+    applyLevelUp(ek, planLevelUp(ek, 'Fighter', { subclass:'Eldritch Knight' }), { hp:6, subclass:'Eldritch Knight' });
+    eq(ek.emplacementsSort, Z({1:2}), 'montee Chevalier occulte 3 : 2 × 1er');
+    /* Les emplacements depenses sont plafonnes au nouveau total. */
+    const cap = hero({ classes:[{ classe:'Wizard', sousClasse:'Evoker', niveau:5, customSousClasse:'' }], emplacementsSort: Z({1:9}), emplacementsUtilises: {1:9} });
+    poserEmplacements(cap);
+    eq(cap.emplacementsUtilises[1], 4, 'emplacements depenses plafonnes au total');
+    eq(poserEmplacements(cap), '', 'deja a jour : rien a annoncer');
+
+    /* Fiches restees a zero : remplies une fois ; une saisie a la main reste. */
+    const vieux = hero({ classes:[{ classe:'Paladin', sousClasse:'', niveau:3, customSousClasse:'' }], emplacementsSort: Z({}) });
+    eq(migrerEmplacements(vieux), true, 'migration : Paladin 3 a zero, rempli');
+    eq(vieux.emplacementsSort, Z({1:3}), 'migration : Paladin 3 → 3 × 1er');
+    const main = hero({ classes:[{ classe:'Wizard', sousClasse:'', niveau:5, customSousClasse:'' }], emplacementsSort: Z({1:2}) });
+    eq(migrerEmplacements(main), false, 'migration : une saisie a la main n est pas touchee');
+    eq(migrerEmplacements(hero({ classes:[{ classe:'Fighter', sousClasse:'', niveau:5, customSousClasse:'' }] })), false, 'migration : non-lanceur, rien');
+
+    ok(/poserEmplacements\(c\);\s+\/\/ Paladin, Rodeur/.test(J), 'createur : emplacements poses au niveau 1');
+    ok(/if \(migrerEmplacements\(c\)\) migre = true;/.test(J), 'migration branchee au chargement');
+    ok(J.includes('id="btn-slots-auto"'), 'fiche : bouton de recalcul des emplacements');
+  }
+
+  /* ── Weapon Mastery : un choix, selon la classe et le niveau ── */
+  {
+    eq(Object.keys(ARMES_MAITRISE).length, 38, 'Weapon Mastery : 38 armes du PHB 2024');
+    ok(Object.values(ARMES_MAITRISE).every(a => PROPRIETES_MAITRISE[a.maitrise]), 'chaque arme a une propriete decrite');
+    eq(ARMES_MAITRISE['Greataxe'].maitrise, 'Cleave', 'Greataxe : Cleave');
+    eq(ARMES_MAITRISE['Rapier'].maitrise, 'Vex', 'Rapier : Vex');
+    eq(ARMES_MAITRISE['Quarterstaff'].maitrise, 'Topple', 'Quarterstaff : Topple');
+
+    eq([1, 3, 4, 9, 10, 16, 20].map(n => featureOptions('Weapon Mastery', 'Fighter', n).pick), [3, 3, 4, 4, 5, 6, 6],
+       'Guerrier : 3, puis 4 / 5 / 6 aux niveaux 4, 10, 16');
+    eq([1, 4, 10].map(n => featureOptions('Weapon Mastery', 'Barbarian', n).pick), [2, 3, 4], 'Barbare : 2, 3 au niveau 4, 4 au 10');
+    eq(featureOptions('Weapon Mastery', 'Paladin', 20).pick, 2, 'Paladin : 2');
+    eq(featureOptions('Weapon Mastery', 'Wizard', 5), null, 'Magicien : pas de Weapon Mastery');
+
+    const bar = featureOptions('Weapon Mastery', 'Barbarian', 1).options;
+    ok(bar.includes('Greataxe') && !bar.includes('Longbow') && !bar.includes('Shortbow'), 'Barbare : armes de corps a corps seulement');
+    const rog = featureOptions('Weapon Mastery', 'Rogue', 1).options;
+    ok(rog.includes('Rapier') && rog.includes('Hand Crossbow') && rog.includes('Shortbow') && !rog.includes('Longsword') && !rog.includes('Greatsword'),
+       'Roublard : armes courantes, et de guerre finesse ou legere');
+    eq(featureOptions('Weapon Mastery', 'Fighter', 1).options.length, 38, 'Guerrier : toutes les armes');
+    ok(/^Cleave — Hit with a melee attack/.test(featureOptions('Weapon Mastery', 'Fighter', 1).desc['Greataxe']),
+       'description : la propriete de maitrise de l arme');
+
+    /* Les paliers « Weapon Mastery (4 weapons) » rouvrent le choix a la montee. */
+    const p4 = featureChoicesAt('Fighter', '', 4).find(f => f.name === 'Weapon Mastery');
+    eq(p4 && p4.pick, 4, 'Guerrier niveau 4 : le palier propose une 4e arme');
+    eq(featureChoicesAt('Fighter', '', 1).find(f => f.name === 'Weapon Mastery').pick, 3, 'Guerrier niveau 1 : 3 armes');
+    const g = hero({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:4, customSousClasse:'' }] });
+    setFeatureChoice(g, 'Weapon Mastery', 'Fighter', ['Longsword', 'Greatsword', 'Longbow']);
+    const att = pendingFeatureChoices(g).filter(p => p.name === 'Weapon Mastery');
+    eq(att.map(p => [p.pick, p.fait]), [[4, 3]], 'Guerrier 4 avec 3 armes : une seule attente, 3 sur 4');
+    const g3 = hero({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:3, customSousClasse:'' }] });
+    setFeatureChoice(g3, 'Weapon Mastery', 'Fighter', ['Longsword', 'Greatsword', 'Longbow']);
+    const rg = applyLevelUp(g3, planLevelUp(g3, 'Fighter'), { hp:9, featureChoices: { 'Weapon Mastery': ['Longsword', 'Greatsword', 'Longbow', 'Rapier'] } });
+    ok(rg.ok, 'montee avec la 4e arme : acceptee');
+    eq(getFeatureChoice(g3, 'Weapon Mastery', 'Fighter'), ['Longsword', 'Greatsword', 'Longbow', 'Rapier'], 'montee au niveau 4 : 4 armes retenues');
+
+    /* Un menu change : remplace la position, sans doublon. */
+    const sel = (i, v) => ({ dataset: { fcidx: String(i) }, value: v });
+    eq(choixApresMenu(['A', 'B', 'C'], sel(1, 'D')), ['A', 'D', 'C'], 'menu : remplace l option a sa position');
+    eq(choixApresMenu(['A', 'B'], sel(0, '')), ['B'], 'menu : « Choose » retire l option');
+    eq(choixApresMenu(['A', 'B'], sel(1, 'A')), ['A'], 'menu : pas de doublon');
+
+    /* La fiche : le texte generique s'efface une fois tout choisi. */
+    ok(/choixComplet\(feat\.name, clName, clLvl\) \? '' :/.test(J), 'fiche : le choix remplace le texte de la capacite');
+    ok(!J.includes('function featureChoiceChips'), 'fiche : plus de pastilles, des menus');
+  }
+
+  /* ── Effets des objets magiques harmonises ── */
+  {
+    const inv = (...noms) => ({ items: noms.map(n => (typeof n === 'string' ? { name: n, attuned: true } : n)) });
+    const perso = extra => hero(Object.assign({ classes:[{ classe:'Fighter', sousClasse:'', niveau:5, customSousClasse:'' }], species:'Human', con:14, pvMax:44, pvActuel:44 }, extra || {}));
+
+    /* Belt of Dwarvenkind : « Your Constitution increases by 2, to a maximum of 20. » */
+    const c = perso();
+    eq(synchroniserObjets(c, inv('Belt of Dwarvenkind')), true, 'Belt : la fiche change');
+    eq(c.con, 16, 'Belt : CON 14 → 16');
+    eq(c.scoresBase, { con: 14 }, 'Belt : le score naturel est garde');
+    eq(c.pvMax, 49, 'Belt : +1 de mod. de CON, fois 5 niveaux = +5 PV max');
+    eq(c.pvActuel, 49, 'Belt : les PV actuels suivent');
+    eq((c.capacitesObjets || []).map(f => f.name), ['Dwarvish', 'Friend of Dwarvenkind', 'Darkvision', 'Poison Resistance'], 'Belt : capacites, dont la resistance au poison');
+    eq(synchroniserObjets(c, inv('Belt of Dwarvenkind')), false, 'Belt : idempotent');
+    /* Deharmoniser : tout revient. */
+    eq(synchroniserObjets(c, inv({ name: 'Belt of Dwarvenkind', attuned: false })), true, 'Belt retiree : la fiche change');
+    eq([c.con, c.pvMax, c.scoresBase, c.capacitesObjets], [14, 44, undefined, undefined], 'Belt retiree : CON, PV et capacites reviennent');
+    /* Plafond a 20, et nain : pas de Darkvision ni de resistance. */
+    const n = perso({ con: 19, species: 'Dwarf' });
+    synchroniserObjets(n, inv('Belt of Dwarvenkind'));
+    eq(n.con, 20, 'Belt : CON 19 → 20 (maximum 20)');
+    eq((n.capacitesObjets || []).map(f => f.name), ['Dwarvish', 'Friend of Dwarvenkind'], 'Belt sur un nain : ni Darkvision ni resistance');
+    const v = perso({ con: 20 });
+    synchroniserObjets(v, inv('Belt of Dwarvenkind'));
+    eq(v.con, 20, 'Belt : rien au-dessus de 20');
+
+    /* Amulet of Health : « Your Constitution is 19… no effect if 19 or higher. » */
+    const a = perso({ con: 12 });
+    synchroniserObjets(a, inv('Amulet of Health'));
+    eq(a.con, 19, 'Amulet of Health : CON 19');
+    eq(a.pvMax, 44 + 3 * 5, 'Amulet of Health : +3 de mod., +15 PV a 5 niveaux');
+    const a2 = perso({ con: 20 });
+    synchroniserObjets(a2, inv('Amulet of Health'));
+    eq(a2.pvMax, 44, 'Amulet of Health : sans effet a 20, PV inchanges');
+    eq(a2.con, 20, 'Amulet of Health : 20 reste 20');
+    const g = perso({ for: 15 });
+    synchroniserObjets(g, inv('Belt of Giant Strength (Storm)'));
+    eq(g.for, 29, 'Belt of Giant Strength (Storm) : FOR 29');
+
+    /* Ring of Protection : +1 CA et sauvegardes ; Bracers : +2 CA sans armure ni bouclier. */
+    const r = perso({ armorConfig:{ mode:'unarmored', shield:false } });
+    synchroniserObjets(r, inv('Ring of Protection', 'Bracers of Defense'));
+    eq(modsDe(r, 'ac'), 3, 'Ring + Bracers sans armure : +3 CA');
+    eq(modsDe(r, 'all_sv'), 1, 'Ring : +1 aux sauvegardes');
+    r.armorConfig = { mode:'heavy', baseAC:18, shield:false };
+    eq(modsDe(r, 'ac'), 1, 'Bracers en armure lourde : plus rien');
+    r.armorConfig = { mode:'unarmored', shield:true };
+    eq(modsDe(r, 'ac'), 1, 'Bracers avec un bouclier : plus rien');
+
+    /* Un objet non harmonise ne fait rien ; un objet inconnu non plus. */
+    eq(synchroniserObjets(perso(), inv({ name:'Ring of Protection', attuned:false }, 'Bag of Holding')), false, 'non harmonise ou inconnu : rien');
+
+    /* Import D&D Beyond : ses scores comptent deja l'objet. */
+    const ddb = perso({ con: 16, objetsDejaComptes: ['Belt of Dwarvenkind'] });
+    eq(synchroniserObjets(ddb, inv('Belt of Dwarvenkind')), false, 'import D&D Beyond : pas de double comptage');
+    eq(ddb.con, 16, 'import D&D Beyond : CON inchangee');
+
+    /* Rappel d'aube : 50 % de barbe, tire. */
+    eq(rappelsAube(perso(), inv('Belt of Dwarvenkind'), () => 37), ['Belt of Dwarvenkind: 50% — d100 = 37, you grow a full beard (or a thicker one)'], 'aube : reussite a 37');
+    eq(rappelsAube(perso(), inv('Belt of Dwarvenkind'), () => 80)[0].includes('no change'), true, 'aube : echec a 80');
+    eq(rappelsAube(perso(), inv('Ring of Protection')), [], 'aube : rien pour un objet sans effet d aube');
+
+    /* Montee de niveau : l'ASI augmente le score naturel, les PV suivent la CON effective. */
+    const m = perso({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:3, customSousClasse:'' }], con:14, pvMax:28, pvActuel:28 });
+    synchroniserObjets(m, inv('Belt of Dwarvenkind'));
+    eq([m.con, m.pvMax], [16, 31], 'niveau 3 avec Belt : CON 16, +3 PV');
+    const rm = applyLevelUp(m, planLevelUp(m, 'Fighter'), { hp: 9, asiMode:'abil', asiA:'con', asiB:'' });
+    ok(rm.ok, 'ASI CON avec Belt : accepte');
+    eq(m.scoresBase, { con: 16 }, 'ASI : le score naturel 14 → 16');
+    eq(m.con, 18, 'ASI : CON effective 18 (16 + 2)');
+    /* 31 + 9 (dont le +3 de CON effective du niveau 4) + 1 x 4 niveaux (CON 16 → 18 effective). */
+    eq(m.pvMax, 31 + 9 + 4, 'ASI : PV du niveau et rattrapage de la CON, sans double comptage');
+    eq(synchroniserObjets(m, inv('Belt of Dwarvenkind')), false, 'apres la montee : rien a rattraper');
+    /* Montee sans ASI : la part de l'objet pour le nouveau niveau n'est pas comptee deux fois. */
+    const q = perso({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:4, customSousClasse:'' }], con:14, pvMax:36, pvActuel:36 });
+    synchroniserObjets(q, inv('Belt of Dwarvenkind'));
+    const avantPv = q.pvMax;
+    applyLevelUp(q, planLevelUp(q, 'Fighter'), { hp: 9 });
+    eq(q.pvMax, avantPv + 9, 'montee : seulement les PV du niveau');
+    eq(synchroniserObjets(q, inv('Belt of Dwarvenkind')), false, 'montee : la part de l objet est deja comptee');
+
+    /* La fiche : score naturel dans le champ, l'effectif a cote ; rappel au repos long. */
+    ok(/value="\$\{base\}" min="1" max="30"/.test(J), 'fiche : le champ montre le score naturel');
+    ok(/if \(synchroniserObjets\(C\(\), INV\(\)\)\) triggerSave\(\);/.test(J), 'fiche : resynchronisee a chaque rendu');
+    ok(/const aube = rappelsAube\(c, INV\(\)\);/.test(J), 'repos long : rappels d aube');
+    /* La grille des caracteristiques vit dans le bandeau : son champ saisit le score naturel. */
+    const iVb = J.indexOf("document.getElementById('vb-hero')?.addEventListener('input'");
+    ok(iVb > 0 && /C\(\)\.scoresBase\[el\.dataset\.f\] = parseInt\(el\.value\) \|\| 10;\s*\n\s*appliquerScoresObjets\(C\(\)\);/.test(J.slice(iVb, iVb + 900)), 'bandeau : le champ saisit le score naturel');
+    ok(/objetsDejaComptes: \(d\.inventory \|\| \[\]\)\.filter\(it => it\.isAttuned\)/.test(J), 'import D&D Beyond : objets deja comptes');
+  }
+
   /* ── PV saisis a la main a la montee de niveau ── */
   {
     const auNiveau = (hp) => {
@@ -2558,7 +2759,7 @@ function ok(cond, label) {
     });
 
     // Niveaux ou le choix se presente
-    eq(featureChoicesAt('Fighter', null, 1).map(f => f.name), ['Fighting Style'], 'Guerrier niveau 1');
+    eq(featureChoicesAt('Fighter', null, 1).map(f => f.name), ['Fighting Style', 'Weapon Mastery'], 'Guerrier niveau 1');
     eq(featureChoicesAt('Paladin', null, 2).map(f => f.name), ['Fighting Style'], 'Paladin niveau 2');
     eq(featureChoicesAt('Cleric', null, 1).map(f => f.name), ['Divine Order'], 'Clerc niveau 1');
     eq(featureChoicesAt('Druid', null, 1).map(f => f.name), ['Primal Order'], 'Druide niveau 1');
@@ -2617,10 +2818,10 @@ function ok(cond, label) {
     // Ce qui reste a decider
     {
       const g = { classes: [{ classe: 'Fighter', sousClasse: 'Champion', niveau: 7 }] };
-      eq(pendingFeatureChoices(g).map(x => x.name), ['Fighting Style', 'Additional Fighting Style'],
-         'Guerrier 7 neuf : deux choix en attente');
+      eq(pendingFeatureChoices(g).map(x => x.name), ['Fighting Style', 'Weapon Mastery', 'Additional Fighting Style'],
+         'Guerrier 7 neuf : trois choix en attente');
       setFeatureChoice(g, 'Fighting Style', 'Fighter', ['Defense']);
-      eq(pendingFeatureChoices(g).map(x => x.name), ['Additional Fighting Style'],
+      eq(pendingFeatureChoices(g).map(x => x.name), ['Weapon Mastery', 'Additional Fighting Style'],
          'un choix fait, un restant');
       const s3 = { classes: [{ classe: 'Sorcerer', sousClasse: '', niveau: 3 }] };
       setFeatureChoice(s3, 'Metamagic', 'Sorcerer', ['Careful']);
@@ -4345,6 +4546,39 @@ function ok(cond, label) {
     CLASSES.forEach(c =>
       ok(filtre.includes(`value="${c}"`), `compendium : le filtre propose ${c}`));
   }
+}
+
+/* ══════════ Compendium : onglet des dons ══════════ */
+{
+  const Cp = staged('js/compendium.js');
+  const Jx = staged('joueurs.html');
+  const Rx = staged('js/rules-2024.js');
+  const { _dons, livreSource } = new Function(Rx + ';' + extract(Cp, 'const CATS_DONS') + extract(Cp, 'function _dons()') + ' return { _dons, livreSource };')();
+  const dons = _dons();
+  const cat = c => dons.filter(d => d.cat === c);
+  const nom = n => dons.find(d => d.name === n) || {};
+  eq(cat('Origin').length, 20, 'dons : 20 dons d origine');
+  eq(cat('Epic Boon').length, 15, 'dons : 15 dons epiques');
+  eq(cat('General').length, 57, 'dons : 57 dons generaux');
+  ok(cat('Fighting Style').length >= 11, 'dons : styles de combat');
+  ok(dons.every(d => d.name && d.desc && d.source), 'dons : nom, description et livre partout');
+  eq(nom('Alert').prereq, '', 'Alert : sans prerequis');
+  eq(nom('Actor').prereq, 'Level 4+, CHA 13+', 'Actor : niveau 4 et CHA 13');
+  eq(nom('Actor').abil, 'CHA', 'Actor : +1 CHA');
+  eq(nom('Boon of Fate').prereq, 'Level 19+', 'Boon of Fate : niveau 19');
+  eq(nom('Boon of Fate').abil, 'any', 'Boon of Fate : +1 au choix');
+  eq(nom('Boon of the Iron Mind').source, livreSource('Boon of the Iron Mind'), 'don d Arcana Unleashed : son livre');
+  eq(nom('Defense').cat, 'Fighting Style', 'Defense : style de combat');
+  ok(/Paladin/.test(nom('Blessed Warrior').prereq), 'Blessed Warrior : reserve au Paladin');
+  ok(dons.every((d, i) => !i || ['Origin','General','Fighting Style','Epic Boon'].indexOf(dons[i-1].cat) <= ['Origin','General','Fighting Style','Epic Boon'].indexOf(d.cat)), 'dons : groupes par categorie');
+  ok(Jx.includes('data-comp-tab="feats"') && Jx.includes('id="comp-filter-feat"'), 'compendium : onglet et filtre des dons');
+  ok(/if \(e\.target\.id === 'btn-open-compendium-feat'\)\s+openCompendium\('feats'\);/.test(Jx), 'fiche : bouton des dons pres de Features & Traits');
+  ok(/if \(type === 'feat'\) \{ if \(!_addFeat\(item\)\) return; \}/.test(Cp), 'compendium : + Add d un don');
+  ok(/c\.customFeatures\.push\(\{ name: item\.name/.test(Cp), 'don ajoute a Features & Traits');
+  /* Quitter l'onglet Monstres relancait leur chargement, qui ecrasait la liste
+     de l'onglet ouvert (sorts, objets, dons) a son arrivee. */
+  ok(/if \(_activeTab === 'monsters'\) _loadTab\('monsters'\);/.test(Cp), 'compendium : les monstres ne se chargent que sur leur onglet');
+  ok(/_cache\[tab\] = liste;[\s\S]{0,120}if \(_activeTab !== tab\) return;/.test(Cp), 'compendium : un chargement fini en retard n ecrase pas l onglet ouvert');
 }
 
 /* ══════════ Compendium : objets magiques du SRD ══════════ */
