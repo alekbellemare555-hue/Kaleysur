@@ -4347,6 +4347,27 @@ function ok(cond, label) {
   }
 }
 
+/* ══════════ Lisibilite de la fiche en partie ══════════ */
+{
+  const J = staged('joueurs.html');
+  /* Les noms et champs de texte des lignes passent a la ligne : un <input>
+     coupait le nom d'un sort a 36 px sur un ecran de 1024. */
+  [['data-feat', 'fk', 'name'], ['data-feat', 'fk', 'source'],
+   ['data-spell', 'sk', 'name'], ['data-spell', 'sk', 'typeDegat'], ['data-spell', 'sk', 'portee'], ['data-spell', 'sk', 'action'],
+   ['data-atk', 'ak', 'name'], ['data-atk', 'ak', 'typeDegat']].forEach(([cle, k, champ]) => {
+    ok(new RegExp('<textarea class="atk-inp nom-souple" rows="1" ' + cle + '="\\$\\{i\\}" data-' + k + '="' + champ + '"').test(J), 'lisibilite : ' + cle + ' ' + champ + ' passe a la ligne');
+    ok(!new RegExp('<input class="atk-inp" ' + cle + '="\\$\\{i\\}" data-' + k + '="' + champ + '"').test(J), 'lisibilite : plus d input pour ' + cle + ' ' + champ);
+  });
+  ok(/<textarea class="res-card-name-inp nom-souple" rows="1" data-ri=/.test(J), 'lisibilite : nom de ressource');
+  /* Hauteur au contenu, sans boucle d'observateur ; Entree et sauts colles. */
+  ok(/function ajusterHauteur\(ta\)/.test(J), 'lisibilite : ajusterHauteur');
+  ok(/requestAnimationFrame\(\(\) => ajusterHauteur\(en\.target\)\)/.test(J), 'lisibilite : ajustement hors du rappel du ResizeObserver');
+  ok(/t\.value\.replace\(\/\\n\+\/g, ' '\)/.test(J), 'lisibilite : un saut colle devient une espace');
+  ok(/e\.key === 'Enter' && !e\.shiftKey && e\.target\.matches\?\.\('textarea\.nom-souple'\)/.test(J), 'lisibilite : Entree valide le nom');
+  /* Une description ouverte fait au moins cinq lignes (51 px avant). */
+  ok(/\.exp-desc-area \{ min-height:6\.5rem; max-height:70vh;/.test(J), 'lisibilite : description a hauteur de son texte');
+}
+
 /* ══════════ Barre du MJ : onglets ══════════ */
 {
   const D = staged('dm.html');
