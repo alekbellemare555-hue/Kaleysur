@@ -300,7 +300,7 @@
     .cf-fc-select { width:100%; max-width:22rem; background:var(--j-input,#0d0d14); border:1px solid var(--j-border-col,#2a2a3a); border-radius:4px; color:var(--j-text,#e8e0d0); font-size:0.8rem; padding:0.3rem 0.4rem; }
     .cf-fc-desc { font-size:0.8rem; color:var(--j-text,#e8e0d0); line-height:1.45; margin-top:0.25rem; }
     .cf-fc-desc strong { color:var(--gold,#c9a96e); }
-    .spell-slots-auto-row { display:flex; justify-content:flex-end; margin-bottom:0.4rem; }
+    .spell-slots-auto-row { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.4rem; }
     .capacite-objet-desc { font-size:0.8rem; color:var(--j-text,#e8e0d0); line-height:1.45; padding:0.3rem 0.5rem; }
     .atk-del { background:none; border:none; color:var(--danger); cursor:pointer; font-size:1rem; padding:0; line-height:1; }
     .atk-card { display:flex; flex-direction:column; gap:8px; padding:10px 12px; border:1px solid var(--j-border-col,#2a1f0d); border-radius:4px; background:var(--j-panel,#1a1308); }
@@ -3677,7 +3677,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
               <div class="field-input field-input-sm" id="sort-atk" style="padding:0.4rem;text-align:center;">—</div>
             </div>
           </div>
-          <div class="spell-slots-auto-row"><button type="button" class="btn btn-sm" id="btn-slots-auto" title="Set the slot totals from your class levels (2024 rules), keeping slots already spent">↻ Slots from class levels</button></div>
+          <div class="spell-slots-auto-row"><button type="button" class="btn btn-sm" id="btn-sorts-auto" title="Add the spells your class, subclass and species give you (2024 rules). Spells already on the sheet are kept.">✦ Spells from class &amp; species</button><button type="button" class="btn btn-sm" id="btn-slots-auto" title="Set the slot totals from your class levels (2024 rules), keeping slots already spent">↻ Slots from class levels</button></div>
           <div id="spell-slots-grid"></div>
           <div style="margin-top:0.75rem;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
@@ -5737,11 +5737,13 @@ document.getElementById('species-select')?.addEventListener('change', () => {
   updateCharSummary();
   renderHero();
   triggerSave();
+  if (SPECIES_DATA[c.species]) completerSortsAuto(c, { silencieux: true }).then(aj => { if (aj.length) showToast(resumeSortsAjoutes(aj), '', 5000); });
 });
 document.getElementById('lineage-select')?.addEventListener('change', () => {
   C().lineage = document.getElementById('lineage-select').value;
   renderSpeciesTraits();
   triggerSave();
+  if (C().lineage) completerSortsAuto(C(), { silencieux: true }).then(aj => { if (aj.length) showToast(resumeSortsAjoutes(aj), '', 5000); });
 });
 document.getElementById('species-custom')?.addEventListener('input', () => {
   // la sauvegarde passe par le binding data-f générique — on rafraîchit juste la section
@@ -6476,6 +6478,198 @@ function migrerEmplacements(c) {
   const calc = emplacementsTotaux(getClasses(c));
   if (!Object.values(calc).some(n => n > 0)) return false;
   return !!poserEmplacements(c);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Sorts ajoutes automatiquement
+   ══════════════════════════════════════════════════════════════ */
+/* Classes qui preparent chaque jour dans toute leur liste (regles 2024) :
+   tous leurs sorts accessibles sont notes, a preparer par le joueur. */
+const CLASSES_LISTE_COMPLETE = ['Cleric', 'Druid', 'Artificer'];
+
+function normNomSort(n) {
+  return String(n || '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function indexSorts(liste) {
+  const m = new Map();
+  (liste || []).forEach(s => { if (s && s.name) m.set(normNomSort(s.name), s); });
+  return m;
+}
+/* « Hold Person », ou « Power Word Heal and Power Word Kill » ; un nom qui
+   contient « and » (Detect Evil and Good) est essaye entier d'abord. */
+function trouverSorts(txt, idx) {
+  const t = String(txt || '').replace(/^\s*(?:the|a|an)\s+/i, '').trim();
+  if (!t) return [];
+  const un = idx.get(normNomSort(t));
+  if (un) return [un];
+  if (/ and /i.test(t)) {
+    const parts = t.split(/\s+and\s+/i).map(p => idx.get(normNomSort(p.replace(/^\s*(?:the|a|an)\s+/i, ''))));
+    if (parts.every(Boolean)) return parts;
+  }
+  return [];
+}
+/* Sorts qu'une capacite donne, avec le niveau de classe requis quand le texte
+   le dit (« 3: … · 5: … », « (Sorcerer 3) ; … (5) »). Sinon niveau null : le
+   sort vient quand la classe a des emplacements de son niveau, ce qui suit les
+   tables 2024 (domaine au niveau 3, 5, 7, 9 ; serment au 3, 5, 9, 13, 17). */
+function sortsDansCapacite(nom, desc, idx) {
+  const out = [];
+  const brut = String(desc || '');
+  const texte = brut.replace(/<[^>]+>/g, '');
+  const ajouter = (txt, niveau = null) => trouverSorts(txt, idx).forEach(sort => out.push({ sort, niveau }));
+
+  /* Listes : « Always prepared: A, B (1st); … », « Always prepared — 3: A, B · 5: … »,
+     « Learned at the listed Rogue levels — 3: … ». Une liste qui depend d'un
+     choix (element, domaine) ne peut pas etre devinee. */
+  const marque = /(?:Always prepared(?: as you gain levels)?|Learned at the listed [^—:]*levels)(?:\s*\([^)]*\))?\s*(?::|—)\s*/i.exec(brut);
+  if (marque && !/your chosen|choose one|of your choice/i.test(brut)) {
+    const reste = brut.slice(marque.index + marque[0].length)
+      .replace(/<strong>\s*(\d+)\s*<\/strong>\s*:/g, '@@$1@@')
+      .replace(/<[^>]+>/g, '')
+      .split(/\.(?:\s|$)/)[0];
+    reste.split(/[;·]/).forEach(seg => {
+      let s = seg.trim(), niv = null;
+      const m = /^(?:@@(\d+)@@|(\d+)\s*:)\s*/.exec(s);
+      if (m) { niv = parseInt(m[1] || m[2]); s = s.slice(m[0].length); }
+      const p = /\(([^)]*)\)\s*$/.exec(s);
+      if (p) {
+        const n = /^(?:[A-Za-z]+\s+)?(\d+)$/.exec(p[1].trim());   // « (Sorcerer 3) », « (5) » ; « (1st) » ne dit rien
+        if (n) niv = parseInt(n[1]);
+        s = s.slice(0, p.index);
+      }
+      s.split(',').forEach(n => ajouter(n, niv));
+    });
+  }
+  /* « You know the Light cantrip », « You know Mending and Prestidigitation ». */
+  for (const m of texte.matchAll(/you know (?:the )?([^.;(]+?)(?: cantrips?)?\s*(?=[.;(]|$)/gi))
+    m[1].split(',').forEach(n => ajouter(n));
+  /* « You always have Charm Person and Mirror Image prepared ». */
+  for (const m of texte.matchAll(/always have ([^.;]+?) prepared/gi))
+    m[1].split(',').forEach(n => ajouter(n));
+  /* « Hex is always prepared », « Spiritual Manifestation: Spirit Guardians is always prepared ». */
+  for (const m of texte.matchAll(/([^.:;]+?) (?:is|are) always prepared/gi))
+    m[1].split(',').forEach(n => ajouter(n));
+  /* Trait d'espece qui porte le nom du sort : « Faerie Fire — Always prepared… ». */
+  if (/^\s*always prepared/i.test(texte)) ajouter(nom);
+
+  const vus = new Set();
+  return out.filter(e => { const k = normNomSort(e.sort.name); if (vus.has(k)) return false; vus.add(k); return true; });
+}
+/* Plus haut niveau de sort que la classe peut lancer a ce niveau. */
+function niveauSortMax(classe, sousClasse, niveau) {
+  const t = (typeof emplacementsClasse === 'function' && emplacementsClasse(classe, sousClasse || '', niveau)) || [];
+  let max = 0;
+  t.forEach((n, i) => { if (n > 0) max = i + 1; });
+  return max;
+}
+/* Tous les sorts que les regles mettent sur la fiche : [{ sort, always, source }]. */
+function sortsAutomatiques(c, liste) {
+  const idx = indexSorts(liste);
+  const res = new Map();
+  const poser = (sort, always, source) => {
+    const k = normNomSort(sort.name), e = res.get(k);
+    if (!e) res.set(k, { sort, always, source });
+    else if (always && !e.always) Object.assign(e, { always, source });
+  };
+  getClasses(c).filter(cl => cl.classe && typeof CLASS_DATA !== 'undefined' && CLASS_DATA[cl.classe]).forEach(cl => {
+    const niv = parseInt(cl.niveau) || 1;
+    const max = niveauSortMax(cl.classe, cl.sousClasse, niv);
+    const permis = (sort, n) => n != null ? niv >= n : (sort.level === 0 || sort.level <= max);
+    const voir = (feats, src) => (Array.isArray(feats) ? feats : []).forEach(f =>
+      sortsDansCapacite(f.name, f.desc, idx).forEach(({ sort, niveau }) => { if (permis(sort, niveau)) poser(sort, true, src); }));
+    const sub = cl.sousClasse && typeof SUBCLASS_DATA !== 'undefined' ? SUBCLASS_DATA[cl.classe]?.[cl.sousClasse] : null;
+    for (let l = 1; l <= niv; l++) {
+      voir(CLASS_DATA[cl.classe].features?.[l], cl.classe);
+      if (sub) voir(sub[l], cl.sousClasse);
+    }
+    if (CLASSES_LISTE_COMPLETE.includes(cl.classe) && max > 0) {
+      (liste || []).forEach(s => {
+        if (s.ua || !(s.classes || []).includes(cl.classe)) return;
+        if (!(s.level >= 1 && s.level <= max)) return;
+        if (s.sousClasse && s.sousClasse !== cl.sousClasse) return;   // reserve a une autre sous-classe
+        poser(s, false, cl.classe);
+      });
+    }
+  });
+  /* Espece et lignee : traits atteints au niveau total du personnage. */
+  const sp = typeof SPECIES_DATA !== 'undefined' ? SPECIES_DATA[c.species] : null;
+  if (sp) {
+    const tot = getTotalLevel(c) || 1;
+    const lin = sp.lineages?.[c.lineage] || {};
+    for (let l = 1; l <= tot; l++)
+      [...(sp.traits?.[l] || []), ...(lin[l] || [])].forEach(f =>
+        sortsDansCapacite(f.name, f.desc, idx).forEach(({ sort }) => poser(sort, true, c.species)));
+  }
+  return [...res.values()];
+}
+/* Ligne de sort de la fiche depuis spells-2024.json (meme forme que le compendium). */
+function ficheSort(item, extra) {
+  const desc = item.desc || '';
+  const DMG = 'acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder';
+  const dm = desc.match(new RegExp('(\\d+d\\d+(?:\\s*[+\\-]\\s*\\d+)?)\\s+(' + DMG + ')', 'i'));
+  const lanceurs = (item.classes || []).join(', ') + (item.sousClasse ? ' (' + item.sousClasse + ' only)' : '')
+    + ((item.especes || []).length ? ((item.classes || []).length ? ', ' : '') + item.especes.join(', ') : '');
+  const bloc = [
+    item.school ? 'School: ' + item.school : '',
+    item.components ? 'Components: ' + item.components + (item.material ? ' (' + item.material + ')' : '') : '',
+    item.duration ? 'Duration: ' + item.duration : '',
+    lanceurs ? 'Classes: ' + lanceurs : '',
+  ].filter(Boolean).join('\n');
+  return Object.assign({
+    level: item.level != null ? String(item.level) : '',
+    name: item.name,
+    degat: dm ? dm[1].replace(/\s+/g, '') : '',
+    typeDegat: dm ? dm[2].charAt(0).toUpperCase() + dm[2].slice(1).toLowerCase() : '',
+    portee: item.range || '',
+    action: [item.castingTime || 'Action', item.ritual ? '(Ritual)' : ''].filter(Boolean).join(' '),
+    conc: !!item.concentration,
+    desc: bloc ? bloc + '\n\n' + desc : desc,
+    _open: false,
+    prepared: true,
+  }, extra || {});
+}
+/* Ajoute ce qui manque. Rend les noms ajoutes. Un sort deja note que les
+   regles rendent toujours prepare passe en « toujours prepare ». */
+function ajouterSortsAuto(c, liste) {
+  c.spells = c.spells || [];
+  const deja = new Map(c.spells.map(s => [normNomSort(s.name), s]));
+  const ajoutes = [];
+  sortsAutomatiques(c, liste).forEach(({ sort, always }) => {
+    const k = normNomSort(sort.name);
+    const gratuit = always && sort.level > 0;
+    const ex = deja.get(k);
+    if (ex) { if (gratuit && !ex.always) { ex.always = true; ex.prepared = true; } return; }
+    const ligne = ficheSort(sort, { prepared: always || sort.level === 0 });
+    if (gratuit) ligne.always = true;
+    c.spells.push(ligne);
+    deja.set(k, ligne);
+    ajoutes.push(sort.name);
+  });
+  return ajoutes;
+}
+
+let _sorts2024Promesse = null;
+function chargerSorts2024() {
+  if (!_sorts2024Promesse)
+    _sorts2024Promesse = fetch('spells-2024.json')
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .catch(e => { _sorts2024Promesse = null; throw e; });
+  return _sorts2024Promesse;
+}
+/* Charge la liste et complete la fiche. silencieux : l'appelant compose son message. */
+async function completerSortsAuto(c, opts = {}) {
+  let ajoutes = [];
+  try { ajoutes = ajouterSortsAuto(c, await chargerSorts2024()); }
+  catch (e) { if (!opts.silencieux) showToast('Spell list unavailable — check your connection', 'warn'); return []; }
+  if (ajoutes.length && c === C()) { renderSpells(); triggerSave(); }
+  else if (ajoutes.length) triggerSave();
+  if (!opts.silencieux)
+    showToast(ajoutes.length ? resumeSortsAjoutes(ajoutes) : 'No new spells to add', '', ajoutes.length ? 5000 : 2800);
+  return ajoutes;
+}
+function resumeSortsAjoutes(noms) {
+  return '✦ ' + noms.length + ' spell' + (noms.length > 1 ? 's' : '') + ' added: '
+    + noms.slice(0, 5).join(', ') + (noms.length > 5 ? '…' : '');
 }
 
 function renderMulticlasses() {
@@ -14327,6 +14521,11 @@ ${car} characters of notes.
     triggerSave();
   });
 
+  /* ── Sorts de classe, sous-classe et espece ── */
+  document.getElementById('btn-sorts-auto')?.addEventListener('click', () => {
+    if (playerData) completerSortsAuto(C());
+  });
+
   /* ── Recalcul des emplacements depuis les niveaux de classe ── */
   document.getElementById('btn-slots-auto')?.addEventListener('click', () => {
     if (!playerData) return;
@@ -15035,7 +15234,10 @@ ${car} characters of notes.
           .filter((l, i, arr) => l && arr.indexOf(l) === i).join(', ');
       }
 
-      finishCreate(id, `✦ ${name} created — ${[c.species, c.classe && c.classe + ' 1', c.background].filter(Boolean).join(' · ') || 'blank sheet'}`);
+      const messageCree = `✦ ${name} created — ${[c.species, c.classe && c.classe + ' 1', c.background].filter(Boolean).join(' · ') || 'blank sheet'}`;
+      /* Sorts de classe, de sous-classe et d'espece avant d'ouvrir la fiche. */
+      completerSortsAuto(c, { silencieux: true }).then(aj =>
+        finishCreate(id, messageCree + (aj.length ? ` · ${aj.length} spell${aj.length > 1 ? 's' : ''} added` : '')));
     });
 
     /* ── Fiche vierge : certains préfèrent tout remplir eux-mêmes ── */
@@ -15377,7 +15579,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     if (e.key === 'Escape' && overlay.classList.contains('open')) overlay.classList.remove('open');
   });
 
-  $('lvlup-confirm').addEventListener('click', () => {
+  $('lvlup-confirm').addEventListener('click', async () => {
     if (!plan?.ok) return;
     if (plan.needsSubclass && !chosenSub) {
       showToast('Choose your subclass — it is required at level 3.', 'warn');
@@ -15416,8 +15618,11 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
        choix de capacite perdus, et un message qui ne dit pas ou reprendre. */
     if (!res.ok) { showToast(res.error, 'warn'); return; }
     overlay.classList.remove('open');
+    /* Sorts du nouveau niveau (liste du Clerc, domaine, serment, patron…). */
+    const sortsAjoutes = await completerSortsAuto(C(), { silencieux: true });
+    if (sortsAjoutes.length) res.log.push(`+${sortsAjoutes.length} spell${sortsAjoutes.length > 1 ? 's' : ''}`);
     renderAll(); renderCharCards(); renderCharSelector(); triggerSave();
-    showToast(`⬆ Level ${res.totalLevel} — ${res.log.join(' · ')}`);
+    showToast(`⬆ Level ${res.totalLevel} — ${res.log.join(' · ')}`, '', sortsAjoutes.length ? 5000 : 2800);
   });
 
   window.openLevelUpModal = function () {

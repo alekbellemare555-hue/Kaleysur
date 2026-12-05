@@ -449,39 +449,8 @@
   /* ── Ajouter un sort (schéma wikidot local) ── */
   function _addSpell(item) {
     if (!playerData) return;
-    const desc     = item.desc || '';
-    const lvl      = item.level != null ? String(item.level) : '';
-    const conc     = !!(item.concentration);
-    const ritual   = !!(item.ritual);
-
-    // Auto-détection des dégâts depuis la description
-    const DMG_TYPES = 'acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder';
-    const dmgMatch  = desc.match(new RegExp(`(\\d+d\\d+(?:\\s*[+\\-]\\s*\\d+)?)\\s+(${DMG_TYPES})`, 'i'));
-    const degat     = dmgMatch ? dmgMatch[1].replace(/\s+/g, '') : '';
-    const typeDegat = dmgMatch ? dmgMatch[2].charAt(0).toUpperCase() + dmgMatch[2].slice(1).toLowerCase() : '';
-
-    // Construire une description complète avec le stat-block du sort
-    const statBlock = [
-      item.school ? `School: ${item.school}` : '',
-      item.components ? `Components: ${item.components}${item.material ? ` (${item.material})` : ''}` : '',
-      item.duration ? `Duration: ${item.duration}` : '',
-      (item.classes?.length || item.especes?.length) ? `Classes: ${_lanceurs(item)}` : '',
-    ].filter(Boolean).join('\n');
-
-    const fullDesc = statBlock ? `${statBlock}\n\n${desc}` : desc;
-
-    const spell = {
-      level:    lvl,
-      name:     item.name,
-      degat,
-      typeDegat,
-      portee:   item.range || '',
-      action:   [item.castingTime || 'Action', ritual ? '(Ritual)' : ''].filter(Boolean).join(' '),
-      conc,
-      desc:     fullDesc,
-      _open:    false,
-      prepared: true,
-    };
+    /* Meme ligne que les sorts ajoutes automatiquement (ficheSort, joueurs.html). */
+    const spell = ficheSort(item, { prepared: true });
     if (!C().spells) C().spells = [];
     C().spells.push(spell);
     renderSpells(); triggerSave();
