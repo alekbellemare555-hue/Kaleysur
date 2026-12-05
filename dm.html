@@ -24,7 +24,7 @@
   --danger:#d94040;--danger-dim:rgba(217,64,64,0.14);--danger-bright:rgba(217,64,64,0.35);
   --heal:#3db87a;--heal-dim:rgba(61,184,122,0.14);
   --warn:#d4843a;
-  --radius:8px;--dm-sidebar-w:280px;--nav-h:54px;
+  --radius:8px;--dm-sidebar-w:280px;--dm-nav-h:54px;
   --shadow:0 2px 12px rgba(0,0,0,0.5);
   --shadow-lg:0 8px 32px rgba(0,0,0,0.7);
   --shadow-gold:0 0 20px rgba(232,201,106,0.1);
@@ -35,7 +35,7 @@ input,select{font-family:inherit;color-scheme:dark;}
 
 /* ── Nav ── */
 #dm-nav{
-  position:fixed;top:60px;left:var(--sidebar-w,260px);right:0;height:var(--nav-h);z-index:300;
+  position:fixed;top:60px;left:var(--sidebar-w,260px);right:0;height:var(--dm-nav-h);z-index:300;
   transition:left 0.3s ease;
   background:var(--bg-nav);
   border-bottom:1px solid var(--border-bright);
@@ -107,8 +107,8 @@ input,select{font-family:inherit;color-scheme:dark;}
 .auth-error{color:var(--danger);font-size:0.8rem;text-align:center;margin-top:0.85rem;min-height:1.2em;}
 
 /* ── Layout ── */
-#screen-dm{display:none;padding-top:calc(60px + var(--nav-h));margin-left:var(--sidebar-w,260px);transition:margin-left 0.3s ease;}
-#dm-layout{display:flex;height:calc(100vh - 60px - var(--nav-h));}
+#screen-dm{display:none;padding-top:calc(60px + var(--dm-nav-h));margin-left:var(--sidebar-w,260px);transition:margin-left 0.3s ease;}
+#dm-layout{display:flex;height:calc(100vh - 60px - var(--dm-nav-h));}
 
 /* ── Sidebar ── */
 #dm-sidebar{
@@ -1331,7 +1331,7 @@ body.sidebar-open #sidebar-backdrop{display:block;}
   #screen-dm{margin-left:0;}
   #dm-nav{left:0;}
   #dm-sidebar{
-    position:fixed;top:calc(60px + var(--nav-h));left:0;bottom:0;
+    position:fixed;top:calc(60px + var(--dm-nav-h));left:0;bottom:0;
     width:min(var(--dm-sidebar-w),85vw);z-index:350;
     transform:translateX(-100%);
     transition:transform 0.28s cubic-bezier(0.4,0,0.2,1);
@@ -1377,10 +1377,10 @@ body.sidebar-open #sidebar-backdrop{display:block;}
 /* ─── Telephone (≤600px) : la barre du MJ passe sur plusieurs lignes ───
    Sur une seule ligne, la moitie des boutons etaient dessines hors de l'ecran
    (Groupe, Butin, Fiches, ↺, Deco.). Apres le bloc ≤768px, qui sinon
-   reimposerait son remplissage. --nav-h suit la hauteur reelle de la barre,
+   reimposerait son remplissage. --dm-nav-h suit la hauteur reelle de la barre,
    mesuree par suivreHauteurNav ; 104px n'est que la valeur du premier rendu. */
 @media(max-width:600px){
-  :root{--nav-h:104px;}
+  :root{--dm-nav-h:104px;}
   #dm-nav{height:auto;min-height:54px;flex-wrap:wrap;align-content:center;row-gap:0.3rem;padding:0.3rem 0.5rem;}
   .brand{display:none;}
 }
@@ -4586,10 +4586,10 @@ async function appliquerButin() {
   });
 })();
 
-/* ── Sur telephone, --nav-h suit la hauteur reelle de la barre du MJ ──
+/* ── Sur telephone, --dm-nav-h suit la hauteur reelle de la barre du MJ ──
    Sous 600 px la barre passe sur deux ou trois lignes selon la largeur, et tous
-   les decalages de la page dependent de --nav-h. Ailleurs on laisse la valeur
-   du CSS : la barre y est dimensionnee PAR --nav-h, et la faire suivre sa
+   les decalages de la page dependent de --dm-nav-h. Ailleurs on laisse la valeur
+   du CSS : la barre y est dimensionnee PAR --dm-nav-h, et la faire suivre sa
    propre hauteur bouclerait. */
 (function suivreHauteurNav() {
   const nav = document.getElementById('dm-nav');
@@ -4597,10 +4597,10 @@ async function appliquerButin() {
   const telephone = window.matchMedia('(max-width:600px)');
   const suivre = () => {
     /* 0 px : la barre est cachee avec l'ecran du MJ, avant la connexion. La
-       mesurer a ce moment ecrivait --nav-h: 0px ; on garde alors la valeur du
+       mesurer a ce moment ecrivait --dm-nav-h: 0px ; on garde alors la valeur du
        CSS, et la connexion redeclenche la mesure en affichant la barre. */
-    if (telephone.matches && nav.offsetHeight > 0) document.documentElement.style.setProperty('--nav-h', nav.offsetHeight + 'px');
-    else if (!telephone.matches) document.documentElement.style.removeProperty('--nav-h');
+    if (telephone.matches && nav.offsetHeight > 0) document.documentElement.style.setProperty('--dm-nav-h', nav.offsetHeight + 'px');
+    else if (!telephone.matches) document.documentElement.style.removeProperty('--dm-nav-h');
   };
   new ResizeObserver(suivre).observe(nav);
   telephone.addEventListener('change', suivre);
