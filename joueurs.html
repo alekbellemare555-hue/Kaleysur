@@ -4617,6 +4617,70 @@ let saveTimer   = null;
 let _lastSaveAt = 0;  // timestamp de la dernière sauvegarde (pour ignorer l'écho Realtime)
 let _saveScheduledAt = 0; // timestamp du dernier triggerSave() appelé (debounce en cours)
 
+/* ── Fusion a trois versions (meme principe que l'ecran du MJ) ──
+   _baseJoueur : la derniere version de la fiche connue du serveur. Quand le
+   MJ ou un autre appareil ecrit entre-temps, on rejoue sur sa version ce que
+   CET appareil a change depuis la base, au lieu de jeter l'un ou l'autre. */
+let _baseJoueur = null, _baseJoueurRev = -1;
+function _estObjet(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function cheminsModifies(base, mine, prefixe = [], out = []) {
+  const cles = new Set([...Object.keys(base || {}), ...Object.keys(mine || {})]);
+  cles.forEach(k => {
+    if (!prefixe.length && k === '_rev') return;
+    const b = base ? base[k] : undefined, m = mine ? mine[k] : undefined;
+    if (JSON.stringify(b) === JSON.stringify(m)) return;
+    if (_estObjet(b) && _estObjet(m)) cheminsModifies(b, m, [...prefixe, k], out);
+    else out.push({ chemin: [...prefixe, k], valeur: m, suppr: !(mine && Object.prototype.hasOwnProperty.call(mine, k)) });
+  });
+  return out;
+}
+function appliquerChemins(cible, chemins) {
+  chemins.forEach(({ chemin, valeur, suppr }) => {
+    let o = cible;
+    for (let i = 0; i < chemin.length - 1; i++) {
+      if (!_estObjet(o[chemin[i]])) o[chemin[i]] = {};
+      o = o[chemin[i]];
+    }
+    const k = chemin[chemin.length - 1];
+    if (suppr) delete o[k];
+    else o[k] = valeur === undefined ? undefined : JSON.parse(JSON.stringify(valeur));
+  });
+  return cible;
+}
+function fusionDonnees(base, mine, serveur) {
+  return appliquerChemins(JSON.parse(JSON.stringify(serveur || {})), cheminsModifies(base || {}, mine || {}));
+}
+/* Ne recule jamais : une reponse lente ne remplace pas une version plus recente. */
+function poserBaseJoueur(json, force) {
+  if (json == null) return;
+  const txt = typeof json === 'string' ? json : JSON.stringify(json);
+  let rev = -1;
+  try { rev = parseInt(JSON.parse(txt)._rev) || 0; } catch { return; }
+  if (!force && rev < _baseJoueurRev) return;
+  _baseJoueur = txt; _baseJoueurRev = rev;
+}
+function baseJoueur() { try { return _baseJoueur ? JSON.parse(_baseJoueur) : null; } catch { return null; } }
+/* Remplace le contenu de playerData sans changer l'objet (des references y pointent). */
+function remplacerDonnees(nouveau) {
+  if (!playerData || !nouveau) return;
+  Object.keys(playerData).forEach(k => { if (!(k in nouveau)) delete playerData[k]; });
+  Object.assign(playerData, nouveau);
+}
+/* Rendu differe quand une mise a jour arrive pendant une saisie. */
+let _rendreApresSaisie = false;
+function rendreFicheDistante() {
+  renderAll(); updateHpBar(); renderHero();
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (!_rendreApresSaisie) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  _rendreApresSaisie = false;
+  if (playerData) rendreFicheDistante();
+}, 0), true);
+let _chaineSauvegarde = Promise.resolve();
+let _envoiEnVol = null;   // JSON en cours d'envoi (pour reconnaitre son propre echo)
+
 /* ── État admin ── */
 let adminEditUser   = null;
 let adminEditData   = null;
@@ -5023,6 +5087,7 @@ function demarrerSession(savedUser) {
       let local = null;
       try { local = JSON.parse(localStorage.getItem(localKey(savedUser)) || 'null')?.data || null; } catch (e) {}
       const choix = choisirAuDemarrage(local, row.data, lireAttente(savedUser));
+      poserBaseJoueur(row.data, true);   // la version du cloud : base des fusions
       if (choix === 'local') {
         playerData = local;
         openDashboard();
@@ -5048,6 +5113,27 @@ function demarrerSession(savedUser) {
       } catch(e) { clearSession(); }
     } else clearSession();
   });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentUser && playerData) rattraperFicheDistante();
+});
+/* Relit la fiche : le temps reel ne rejoue pas ce qui s'est passe pendant
+   une veille ou une coupure. */
+async function rattraperFicheDistante() {
+  try {
+    const row = await sbGetPlayer(currentUser);
+    if (!row?.data || !playerData) return;
+    const rev = parseInt(row.data._rev) || 0;
+    if (rev <= _baseJoueurRev) return;
+    const base = baseJoueur();
+    remplacerDonnees(base ? fusionDonnees(base, playerData, row.data) : row.data);
+    poserBaseJoueur(row.data);
+    _undoStack.length = 0; _hpUndo = null; _updateUndoBtn();
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') _rendreApresSaisie = true;
+    else rendreFicheDistante();
+  } catch {}
 }
 
 /* ── Indicateur de connexion ── */
@@ -5141,8 +5227,18 @@ function triggerSave() {
   const badge = document.getElementById('save-badge');
   badge.textContent = 'Sauvegarde…'; badge.className = 'save-badge';
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
+  saveTimer = setTimeout(() => {
+    /* Une seule sauvegarde a la fois : la suivante part sur la revision que
+       la precedente a reellement posee (deux envois en vol avec la meme
+       revision donnaient un faux conflit, ou une modification perdue). */
+    _chaineSauvegarde = _chaineSauvegarde.then(envoyerSauvegarde, envoyerSauvegarde);
+  }, 900);
+}
+
+async function envoyerSauvegarde() {
+    const badge = document.getElementById('save-badge');
     if (!currentUser || !playerData) return;
+    const baseEnvoi = baseJoueur();
     const prevRev = playerData._rev ?? null;
     playerData._rev = (prevRev || 0) + 1;
     const _json = JSON.stringify(playerData); // stringify une seule fois (peut peser plusieurs MB avec images)
@@ -5158,8 +5254,34 @@ function triggerSave() {
       return;
     }
     try {
+      _envoiEnVol = _json;
       const res = await sbUpdateDataGuarded(currentUser, _json, attente.base);
       if (res === 'conflict') {
+        /* Le MJ ou un autre appareil a ecrit entre-temps. On rejoue nos
+           changements (depuis la derniere version connue) sur la sienne. */
+        try {
+          const row = await sbGetPlayer(currentUser);
+          if (row?.data && baseEnvoi) {
+            const fusion = fusionDonnees(baseEnvoi, JSON.parse(_json), row.data);
+            fusion._rev = (parseInt(row.data._rev) || 0) + 1;
+            const j2 = JSON.stringify(fusion);
+            _envoiEnVol = j2;
+            if (await sbUpdateDataGuarded(currentUser, j2, row.data._rev ?? null) === 'ok') {
+              /* Ce qui a ete modifie pendant l'envoi reste par-dessus. */
+              remplacerDonnees(fusionDonnees(JSON.parse(_json), playerData, fusion));
+              poserBaseJoueur(j2, true);
+              saveLocal(currentUser, null, JSON.stringify(playerData));
+              effacerAttente(currentUser);
+              _lastSaveAt = Date.now();
+              _undoStack.length = 0; _updateUndoBtn();
+              rendreFicheDistante();
+              badge.textContent = 'Saved ✓ (merged)'; badge.className = 'save-badge ok';
+              updateConnIndicator('online');
+              setTimeout(() => { badge.textContent = ''; badge.className = 'save-badge'; }, 2500);
+              return;
+            }
+          }
+        } catch {}
         // Écriture concurrente (autre appareil / admin DM) : on recharge le distant
         // plutôt que de l'écraser. Mais on met notre version de côté d'abord :
         // sans ça, des notes en cours de frappe disparaissaient sans un mot.
@@ -5168,7 +5290,8 @@ function triggerSave() {
         try {
           const row = await sbGetPlayer(currentUser);
           if (row?.data) {
-            Object.assign(playerData, row.data);
+            remplacerDonnees(row.data);
+            poserBaseJoueur(row.data, true);
             renderAll(); updateHpBar(); renderHero();
           }
         } catch {}
@@ -5178,6 +5301,7 @@ function triggerSave() {
         return;
       }
       _lastSaveAt = Date.now();
+      poserBaseJoueur(_json);
       effacerAttente(currentUser); // le cloud a tout recu
       badge.textContent = 'Saved ✓'; badge.className = 'save-badge ok';
       updateConnIndicator('online');
@@ -5185,8 +5309,9 @@ function triggerSave() {
     } catch(e) {
       badge.innerHTML = ic('warn') + ' Local'; badge.className = 'save-badge err';
       updateConnIndicator('local');
+    } finally {
+      _envoiEnVol = null;
     }
-  }, 900);
 }
 
 /* ── Flush immédiat à la fermeture / mise en arrière-plan ──
@@ -5950,9 +6075,7 @@ async function doLogin() {
     const hash = await hashPwd(password);
     if (hash !== row.password_hash) { showAuthError('Incorrect password.'); return; }
     saveSession(username);
-    currentUser = username;
-    playerData = row.data;
-    await openDashboard();
+    await demarrerSession(username);
   } catch(e) {
     showAuthError('Erreur : ' + e.message);
   } finally {
@@ -5982,6 +6105,7 @@ async function doRegister() {
     saveSession(username);
     currentUser = username;
     playerData = data;
+    poserBaseJoueur(data, true);
     await openDashboard();
   } catch(e) {
     showAuthError('Erreur : ' + e.message);
@@ -13402,12 +13526,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   /* ── Déconnexion ── */
-  document.getElementById('btn-logout').addEventListener('click', () => {
+  document.getElementById('btn-logout').addEventListener('click', async () => {
     /* Une modification faite dans les 900 ms precedentes attendait encore son
        envoi : vider playerData avant la perdait. */
+    if (_saveScheduledAt > _lastSaveAt) {
+      clearTimeout(saveTimer);
+      _chaineSauvegarde = _chaineSauvegarde.then(envoyerSauvegarde, envoyerSauvegarde);
+      await Promise.race([_chaineSauvegarde, new Promise(r => setTimeout(r, 4000))]);
+    }
     flushPendingSave();
     clearSession(); currentUser = null; playerData = null;
-    showScreen('screen-auth');
+    /* Recharger : l'abonnement temps reel, les salons de chat, la pile
+       d'annulation et les dessins de l'ancien compte s'ecrivaient sinon dans
+       le suivant, connecte dans le meme onglet. */
+    location.reload();
   });
 
   /* ── Sélecteur de personnage ── */
@@ -14247,6 +14379,10 @@ ${car} characters of notes.
        envoi forcait l'ecriture sans garde : il ecrasait ce que le MJ avait pu
        modifier pendant la coupure. */
     if (lireAttente(currentUser)) triggerSave();
+    /* Le temps reel n'avait peut-etre pas pu demarrer (page ouverte hors
+       ligne) ; et ce qui a change pendant la coupure n'est pas rejoue. */
+    if (!_canalJoueur) startRealtime(currentUser);
+    rattraperFicheDistante();
   });
   window.addEventListener('offline', () => updateConnIndicator('offline'));
   updateConnIndicator(navigator.onLine ? 'online' : 'offline');
@@ -17278,7 +17414,9 @@ document.addEventListener('click', e => {
   if (e.target.id === 'btn-open-compendium-feat')  openCompendium('feats');
 });
 
+let _canalJoueur = null, _canalJoueurCoupe = false;
 function startRealtime(username, _retry = 0) {
+  if (_canalJoueur) return;
   const client = getSbClient();
   if (!client) {
     // Lib supabase (deferred) pas encore chargée → réessayer jusqu'à ~5s
@@ -17286,25 +17424,43 @@ function startRealtime(username, _retry = 0) {
     return;
   }
   try {
-    client.channel('joueur-sync-' + username)
+    _canalJoueur = client.channel('joueur-sync-' + username)
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
         table: 'players',
         filter: 'username=eq.' + username
       }, payload => {
-        if (Date.now() - _lastSaveAt < 3000) return;
-        if (Date.now() - _saveScheduledAt < 5000) return; // sauvegarde en cours ou récente
         const newData = payload.new?.data;
         if (!newData || !playerData) return;
+        /* Un autre compte (ancienne session de cet onglet) : ne touche a rien. */
+        if (payload.new?.username && payload.new.username !== currentUser) return;
+        const rev = parseInt(newData._rev) || 0;
+        /* Son propre echo, ou une version deja connue : rien a faire. */
+        if (rev <= _baseJoueurRev) return;
+        if (_envoiEnVol && JSON.stringify(newData) === _envoiEnVol) { poserBaseJoueur(newData); return; }
+        /* Changement du MJ ou d'un autre appareil. Avant, il etait jete s'il
+           tombait pendant une sauvegarde ou une saisie, et rien ne le
+           rattrapait. Maintenant on garde les changements locaux par-dessus. */
+        const base = baseJoueur();
+        remplacerDonnees(base ? fusionDonnees(base, playerData, newData) : newData);
+        poserBaseJoueur(newData);
+        /* Les photos d'annulation datent d'avant ce changement : les rejouer
+           effacerait les degats ou conditions poses par le MJ. */
+        _undoStack.length = 0; _hpUndo = null; _updateUndoBtn();
+        saveLocal(currentUser, null, JSON.stringify(playerData));
         const tag = document.activeElement?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-        Object.assign(playerData, newData);
-        renderAll();
-        updateHpBar();
-        renderHero();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') _rendreApresSaisie = true;
+        else rendreFicheDistante();
       })
-      .subscribe();
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') {
+          /* Reconnecte apres une coupure : rattraper ce qui a change pendant. */
+          if (_canalJoueurCoupe) { _canalJoueurCoupe = false; rattraperFicheDistante(); }
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          _canalJoueurCoupe = true;
+        }
+      });
   } catch(e) {}
 }
 </script>

@@ -1382,7 +1382,7 @@ function ok(cond, label) {
     ok(/const attente = marquerAttente\(currentUser, prevRev\);/.test(ts), 'triggerSave marque l attente');
     ok(/sbUpdateDataGuarded\(currentUser, _json, attente\.base\)/.test(ts),
        'triggerSave attend la revision ou le cloud etait reste');
-    ok(/_lastSaveAt = Date\.now\(\);\s*\n\s*effacerAttente\(currentUser\);/.test(ts), 'succes : l attente est effacee');
+    ok(/_lastSaveAt = Date\.now\(\);\s*\n\s*(?:poserBaseJoueur\(_json\);\s*\n\s*)?effacerAttente\(currentUser\);/.test(ts), 'succes : l attente est effacee');
     ok(/saveConflictSnapshot\(currentUser, _json\);\s*\n\s*effacerAttente\(currentUser\);/.test(ts),
        'conflit : la copie de conflit prend le relais');
     const fl = J.slice(J.indexOf('function flushPendingSave()'), J.indexOf('function flushPendingSave()') + 2600);
@@ -5257,6 +5257,79 @@ function ok(cond, label) {
   ok(staged('service-worker.js').includes("'items-hors-srd-2024.json'"), 'service worker : objets hors SRD pre-caches');
 }
 
+/* ══════════ Synchro joueur ↔ MJ : fusion a trois versions ══════════ */
+{
+  const Dm = staged('dm.html');
+  const Jx = staged('joueurs.html');
+  const bout = (src, debut, fin) => src.slice(src.indexOf(debut), src.indexOf(fin));
+  /* Le moteur cote joueur. */
+  const { fusionDonnees, cheminsModifies } = new Function(
+    bout(Jx, 'function _estObjet(v)', 'function poserBaseJoueur(')
+    + ' return { fusionDonnees, cheminsModifies };')();
+  const base = { _rev: 4, characters: { a: { character: { pvActuel: 30, conditions: [], notes: 'x' }, inventory: { items: [1] } } } };
+  const joueur = JSON.parse(JSON.stringify(base)); joueur.characters.a.character.notes = 'nouvelle note'; joueur.characters.a.inventory.items.push(2);
+  const mj = JSON.parse(JSON.stringify(base)); mj._rev = 5; mj.characters.a.character.pvActuel = 18; mj.characters.a.character.conditions = ['Poisoned'];
+  const f = fusionDonnees(base, joueur, mj);
+  eq(f.characters.a.character.pvActuel, 18, 'fusion : les degats du MJ restent');
+  eq(f.characters.a.character.conditions, ['Poisoned'], 'fusion : la condition du MJ reste');
+  eq(f.characters.a.character.notes, 'nouvelle note', 'fusion : la note du joueur reste');
+  eq(f.characters.a.inventory.items, [1, 2], 'fusion : l objet ajoute par le joueur reste');
+  eq(f._rev, 5, 'fusion : la revision est celle du serveur');
+  const sansCle = JSON.parse(JSON.stringify(base)); delete sansCle.characters.a.character.notes;
+  ok(!('notes' in fusionDonnees(base, sansCle, mj).characters.a.character), 'fusion : une suppression est rejouee');
+  eq(cheminsModifies(base, JSON.parse(JSON.stringify(base))), [], 'fusion : rien de change, rien a rejouer');
+
+  /* L'ecriture du MJ : un joueur ecrit entre la lecture et l'envoi. */
+  {
+    const code = bout(Dm, 'const _baseMJ = {};', '/* ══════════════════════════════════════════\n   Session / Auth');
+    let serveur = { _rev: 7, characters: { a: { character: { pvActuel: 40, emplacementsUtilises: { 1: 0 } } } } };
+    let lectures = 0, envois = 0;
+    const sbGetPlayer = async () => {
+      lectures++;
+      /* Juste apres la premiere lecture du MJ, le joueur coche un emplacement. */
+      const copie = JSON.parse(JSON.stringify(serveur));
+      if (lectures === 1) { serveur.characters.a.character.emplacementsUtilises[1] = 1; serveur._rev = 8; }
+      return { data: copie };
+    };
+    const sbFetch = async (url, opts) => {
+      envois++;
+      const cond = /_rev=eq\.(\d+)/.exec(url);
+      const ecrit = JSON.parse(opts.body).data;
+      if (cond && parseInt(cond[1]) !== serveur._rev) return { ok: true, json: async () => [] };
+      serveur = ecrit;
+      return { ok: true, json: async () => [{ username: 'aria' }] };
+    };
+    const { sauverJoueurMJ, poserBase } = new Function('allPlayers', 'sbGetPlayer', 'sbFetch',
+      code + ' return { sauverJoueurMJ, poserBase };')(
+      globalThis.__joueursMJ = [{ username: 'aria', data: JSON.parse(JSON.stringify({ _rev: 7, characters: { a: { character: { pvActuel: 40, emplacementsUtilises: { 1: 0 } } } } })) }],
+      sbGetPlayer, sbFetch);
+    poserBase('aria', globalThis.__joueursMJ[0].data);
+    globalThis.__joueursMJ[0].data.characters.a.character.pvActuel = 33;   // le MJ inflige 7 degats
+    globalThis.__testMJ = sauverJoueurMJ('aria').then(() => {
+      eq(serveur.characters.a.character.pvActuel, 33, 'MJ : ses degats sont ecrits');
+      eq(serveur.characters.a.character.emplacementsUtilises[1], 1, 'MJ : l emplacement coche par le joueur entre-temps n est pas efface');
+      eq(serveur._rev, 9, 'MJ : ecrit apres la revision du joueur');
+      eq(envois, 2, 'MJ : premier envoi refuse, second accepte');
+    });
+  }
+
+  /* Branchements. */
+  ok(/schedulePlayerSave\(username\) \{[\s\S]{0,200}_commitPlayerSave\(username\)/.test(Dm), 'MJ : les panneaux passent par la fusion');
+  ok(!/await sbUpdateData\(/.test(Dm), 'MJ : plus d ecriture sans condition de revision');
+  ok(/allPlayers\[idx\]\.data = enAttente && base \? fusionMJ\(base, allPlayers\[idx\]\.data, row\.data\) : row\.data;/.test(Dm), 'MJ : ses changements en attente survivent a la mise a jour du joueur');
+  ok(/if \(_rtCoupe\) \{ _rtCoupe = false; rattraperApresCoupure\(\); \}/.test(Dm), 'MJ : rattrapage apres une coupure');
+  ok(/if \(document\.visibilityState === 'visible' && currentUser\) rattraperApresCoupure\(\);/.test(Dm), 'MJ : rattrapage au retour sur la page');
+  ok(Dm.indexOf('restoreDmState();\n  await refreshAllPlayers();') > 0, 'MJ : son etat local est restaure avant le chargement reseau');
+  ok(/_rendusDiffs\.chips = true/.test(Dm) && /_rendusDiffs\.tiroir = true/.test(Dm), 'MJ : pas de redessin sous une saisie, redessin a la sortie du champ');
+  ok(!/if \(Date\.now\(\) - _saveScheduledAt < 5000\) return;/.test(Jx), 'joueur : les mises a jour du MJ ne sont plus jetees');
+  ok(/if \(payload\.new\?\.username && payload\.new\.username !== currentUser\) return;/.test(Jx), 'joueur : un autre compte ne touche pas a la fiche');
+  ok(/_undoStack\.length = 0; _hpUndo = null; _updateUndoBtn\(\);/.test(Jx), 'joueur : l annulation n efface pas les changements du MJ');
+  ok(/_chaineSauvegarde = _chaineSauvegarde\.then\(envoyerSauvegarde, envoyerSauvegarde\);/.test(Jx), 'joueur : une sauvegarde a la fois');
+  ok(/const fusion = fusionDonnees\(baseEnvoi, JSON\.parse\(_json\), row\.data\);/.test(Jx), 'joueur : un conflit est fusionne avant la banniere');
+  ok(/saveSession\(username\);\s+await demarrerSession\(username\);/.test(Jx), 'joueur : la connexion par formulaire garde les modifications hors ligne');
+  ok(/location\.reload\(\);/.test(bout(Jx, "getElementById('btn-logout').addEventListener", "/* ── Sélecteur de personnage ── */")), 'joueur : la deconnexion repart d une page neuve');
+}
+
 /* ══════════ Plaques 3D du calendrier (tools/calendrier-3d.js) ══════════ */
 {
   /* Le générateur se charge depuis la version stagée, comme tout le reste : le
@@ -5356,10 +5429,13 @@ function ok(cond, label) {
      'contrôle : une plaque plus grande que le plateau est signalée');
 }
 
-/* ══════════ Verdict ══════════ */
+/* ══════════ Verdict ══════════
+   Apres les tests asynchrones (ecriture du MJ sur un serveur simule). */
+(globalThis.__testMJ || Promise.resolve()).catch(e => { failures.push('test asynchrone : ' + e.message); }).then(() => {
 if (failures.length) {
   console.error(`✗ Smoke-tests : ${failures.length} échec(s) sur ${assertions} assertions`);
   failures.forEach(f => console.error('  • ' + f));
   process.exit(1);
 }
 console.log(`✓ Smoke-tests OK (${assertions} assertions)`);
+});

@@ -1955,7 +1955,7 @@ async function sbGetPlayer(username) {
 }
 async function sbGetAllPlayers() {
   const r = await sbFetch('/rest/v1/players?select=username,data&order=username.asc');
-  if (!r.ok) return [];
+  if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
 async function sbUpdateData(username, data) {
@@ -1966,6 +1966,80 @@ async function sbUpdateData(username, data) {
   });
   if (!r.ok) throw new Error('Sauvegarde échouée : HTTP ' + r.status);
   return r;
+}
+
+/* ── Fusion a trois versions ──
+   _baseMJ : la derniere version de chaque fiche recue du serveur. Ce que le
+   MJ a change = difference entre cette base et sa copie ; c'est cela, et
+   seulement cela, qui est rejoue sur la fiche fraiche. Les tableaux (conditions,
+   objets) se comparent en bloc. */
+const _baseMJ = {};
+function _estObjet(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function cheminsModifies(base, mine, prefixe = [], out = []) {
+  const cles = new Set([...Object.keys(base || {}), ...Object.keys(mine || {})]);
+  cles.forEach(k => {
+    if (!prefixe.length && k === '_rev') return;
+    const b = base ? base[k] : undefined, m = mine ? mine[k] : undefined;
+    if (JSON.stringify(b) === JSON.stringify(m)) return;
+    if (_estObjet(b) && _estObjet(m)) cheminsModifies(b, m, [...prefixe, k], out);
+    else out.push({ chemin: [...prefixe, k], valeur: m, suppr: !(mine && Object.prototype.hasOwnProperty.call(mine, k)) });
+  });
+  return out;
+}
+function appliquerChemins(cible, chemins) {
+  chemins.forEach(({ chemin, valeur, suppr }) => {
+    let o = cible;
+    for (let i = 0; i < chemin.length - 1; i++) {
+      if (!_estObjet(o[chemin[i]])) o[chemin[i]] = {};
+      o = o[chemin[i]];
+    }
+    const k = chemin[chemin.length - 1];
+    if (suppr) delete o[k];
+    else o[k] = valeur === undefined ? undefined : JSON.parse(JSON.stringify(valeur));
+  });
+  return cible;
+}
+function fusionMJ(base, mine, serveur) {
+  return appliquerChemins(JSON.parse(JSON.stringify(serveur || {})), cheminsModifies(base || {}, mine || {}));
+}
+function poserBase(username, data) { _baseMJ[username] = JSON.stringify(data || {}); }
+function baseDe(username) {
+  try { return _baseMJ[username] ? JSON.parse(_baseMJ[username]) : null; } catch { return null; }
+}
+const _envoisEnCours = {};
+/* Ecrit la fiche d'un joueur : relit le serveur, y rejoue les changements du
+   MJ, n'ecrit que si la revision n'a pas bouge (sinon recommence). */
+async function sauverJoueurMJ(username) {
+  const p = allPlayers.find(x => x.username === username);
+  if (!p) throw new Error('Joueur introuvable');
+  _envoisEnCours[username] = true;
+  try {
+    for (let essai = 0; essai < 4; essai++) {
+      const base = baseDe(username);
+      const mineAuDepart = JSON.stringify(p.data || {});
+      const row = await sbGetPlayer(username);
+      if (!row) throw new Error('Joueur introuvable');
+      const serveur = row.data || {};
+      const rev = serveur._rev;
+      const ecrit = base ? fusionMJ(base, JSON.parse(mineAuDepart), serveur) : JSON.parse(mineAuDepart);
+      ecrit._rev = (parseInt(rev) || 0) + 1;
+      const revCond = (rev === undefined || rev === null) ? 'is.null' : `eq.${rev}`;
+      const r = await sbFetch(`/rest/v1/players?username=eq.${encodeURIComponent(username)}&data->>_rev=${revCond}&select=username`,
+        { method: 'PATCH', headers: { 'Prefer': 'return=representation' }, body: JSON.stringify({ data: ecrit }) });
+      if (!r.ok) throw new Error('Sauvegarde échouée : HTTP ' + r.status);
+      if ((await r.json()).length) {
+        /* Ecrit. Ce que le MJ a pu changer pendant l'envoi reste par-dessus. */
+        p.data = fusionMJ(JSON.parse(mineAuDepart), p.data, ecrit);
+        poserBase(username, ecrit);
+        return ecrit;
+      }
+      /* Quelqu'un a ecrit entre la lecture et l'envoi : on recommence sur sa version. */
+      poserBase(username, serveur);
+    }
+    throw new Error('Fiche modifiée en même temps ailleurs — réessaie');
+  } finally {
+    delete _envoisEnCours[username];
+  }
 }
 
 /* ══════════════════════════════════════════
@@ -2004,8 +2078,11 @@ async function doLogin() {
 async function enterDM() {
   document.getElementById('screen-auth').style.display = 'none';
   document.getElementById('screen-dm').style.display   = 'block';
-  await refreshAllPlayers();
+  /* L'etat local (rencontres, monstres, notes) ne depend pas des joueurs :
+     restaure avant l'attente reseau, sinon une action pendant le chargement
+     l'ecrasait avec un etat vide. */
   restoreDmState();
+  await refreshAllPlayers();
   startRealtime();
   renderChatRoomTabs();
   loadDmChat();
@@ -2028,6 +2105,32 @@ function getSbClient() {
   if (!_sbClient && window.supabase) _sbClient = window.supabase.createClient(SB_URL, SB_KEY);
   return _sbClient;
 }
+/* Rendus remis a plus tard parce que le MJ etait en train de saisir. */
+const _rendusDiffs = { chips: false, tiroir: false, panneaux: new Set() };
+document.addEventListener('focusout', () => setTimeout(() => {
+  const ae = document.activeElement;
+  if (_rendusDiffs.chips && !(ae && ae.closest && ae.closest('#init-chips'))) { _rendusDiffs.chips = false; renderInitChips(); }
+  _rendusDiffs.panneaux.forEach(k => {
+    if (!document.getElementById('panel-' + k)?.contains(ae)) { _rendusDiffs.panneaux.delete(k); updatePanel(k); }
+  });
+  if (_rendusDiffs.tiroir) {
+    const corps = document.getElementById('drawer-body');
+    if (!corps?.querySelector('[data-modifie]') && !corps?.contains(ae)) { _rendusDiffs.tiroir = false; renderDrawerBody(); }
+  }
+}, 0), true);
+
+let _rtCoupe = false;
+/* Apres une veille ou une coupure : relire les joueurs et le chat, et
+   renvoyer ce qui attendait. */
+async function rattraperApresCoupure() {
+  try { await refreshAllPlayers(); } catch {}
+  try { loadDmChat(); } catch {}
+  Object.keys(_pendingSaves).forEach(u => { clearTimeout(saveTimers[u]); _commitPlayerSave(u); });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentUser) rattraperApresCoupure();
+});
+
 function startRealtime(_retry = 0) {
   if (!window.supabase) {
     // Lib supabase (deferred) pas encore chargée → réessayer jusqu'à ~5s
@@ -2046,15 +2149,23 @@ function startRealtime(_retry = 0) {
         if (!row?.username || !row?.data) return;
         // Mettre à jour allPlayers en mémoire
         const idx = allPlayers.findIndex(p => p.username === row.username);
-        if (idx !== -1) allPlayers[idx].data = row.data;
+        const enAttente = _pendingSaves[row.username] || _envoisEnCours[row.username];
+        const base = baseDe(row.username);
+        if (idx !== -1) allPlayers[idx].data = enAttente && base ? fusionMJ(base, allPlayers[idx].data, row.data) : row.data;
         else allPlayers.push({ username: row.username, data: row.data });
+        poserBase(row.username, row.data);
         // La fiche du MJ porte les campagnes : si c'est elle qui bouge — un autre
         // navigateur du MJ — la liste et le filtre doivent suivre.
         if (row.username === ADMIN_USER) { chargerCampagnes(); renderSelecteurCampagne(); renderSidebar(); return; }
         // Mise à jour ciblée (barre HP sidebar + panels du joueur) plutôt que tout reconstruire
         updateSidebarPlayerHp(row.username);
-        Object.keys(openPanels).filter(k => k.startsWith('p::' + row.username + '::')).forEach(k => updatePanel(k));
-        renderInitChips();
+        const ae = document.activeElement;
+        Object.keys(openPanels).filter(k => k.startsWith('p::' + row.username + '::')).forEach(k => {
+          if (ae && document.getElementById('panel-' + k)?.contains(ae) && ae.matches('input, textarea, select')) _rendusDiffs.panneaux.add(k);
+          else updatePanel(k);
+        });
+        if (ae && ae.closest && ae.closest('#init-chips') && ae.matches('input, select')) _rendusDiffs.chips = true;
+        else renderInitChips();
         /* Le tiroir ouvert sur ce joueur suit sa fiche — sauf si le MJ y a une
            saisie en cours : la redessiner lui arracherait ce qu'il tape. La
            sauvegarde, elle, n'ecrit de toute facon que ce qu'il a modifie. */
@@ -2063,16 +2174,21 @@ function startRealtime(_retry = 0) {
           const corps = document.getElementById('drawer-body');
           const enCours = corps?.querySelector('[data-modifie]') || corps?.contains(document.activeElement);
           if (!enCours) renderDrawerBody();
+          else _rendusDiffs.tiroir = true;   // redessine des que le MJ quitte la saisie
         }
         document.getElementById('poll-indicator').textContent =
           new Date().toLocaleTimeString('fr', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
       })
       .subscribe(status => {
         if (status === 'SUBSCRIBED') {
+          /* Reconnexion apres une coupure : le temps reel ne rejoue pas ce qui
+             s'est passe pendant ; on relit tout. */
+          if (_rtCoupe) { _rtCoupe = false; rattraperApresCoupure(); }
           _rtHealthy = true;
           document.getElementById('poll-indicator').innerHTML = ic('bolt') + ' Realtime';
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           _rtHealthy = false;
+          _rtCoupe = true;
           document.getElementById('poll-indicator').innerHTML = ic('warn') + ' Polling';
         }
       });
@@ -2161,7 +2277,7 @@ async function sauverCampagnes() {
   if (!d) { dmToast('Fiche du MJ introuvable — campagnes non enregistrées', true); return; }
   d.campagnes = campagnes;
   try {
-    await sbUpdateData(ADMIN_USER, d);
+    await sauverJoueurMJ(ADMIN_USER);
   } catch (e) {
     dmToast('Campagnes non enregistrées : ' + e.message, true);
   }
@@ -2335,7 +2451,21 @@ document.addEventListener('DOMContentLoaded', () => {
 ══════════════════════════════════════════ */
 async function refreshAllPlayers() {
   document.getElementById('poll-indicator').textContent = '↻';
-  allPlayers = await sbGetAllPlayers();
+  let frais;
+  try { frais = await sbGetAllPlayers(); }
+  catch (e) {
+    document.getElementById('poll-indicator').innerHTML = ic('warn') + ' Offline';
+    dmToast('Players could not be loaded — check the connection', true, 'warn');
+    return;
+  }
+  const anciens = new Map(allPlayers.map(p => [p.username, p.data]));
+  frais.forEach(p => {
+    const u = p.username, base = baseDe(u);
+    const enAttente = _pendingSaves[u] || _envoisEnCours[u];
+    poserBase(u, p.data);
+    if (enAttente && base && anciens.has(u)) p.data = fusionMJ(base, anciens.get(u), p.data);
+  });
+  allPlayers = frais;
   chargerCampagnes();
   renderSelecteurCampagne();
   renderSidebar();
@@ -3381,24 +3511,24 @@ function longRest(username, charId, key) {
 
 const _pendingSaves = {};
 const _saveRetries  = {};
-function schedulePlayerSave(username, data) {
-  _pendingSaves[username] = data;
+function schedulePlayerSave(username) {
+  _pendingSaves[username] = true;
   clearTimeout(saveTimers[username]);
-  saveTimers[username] = setTimeout(() => _commitPlayerSave(username, data), 800);
+  saveTimers[username] = setTimeout(() => _commitPlayerSave(username), 800);
 }
 /* Sauvegarde avec feedback : 3 tentatives espacées de 4s, puis toast d'échec.
    Sans ça, une édition de panneau (PV, condition…) qui échouait partait en silence. */
-function _commitPlayerSave(username, data) {
+function _commitPlayerSave(username) {
   delete _pendingSaves[username];
-  sbUpdateData(username, data).then(() => {
+  sauverJoueurMJ(username).then(() => {
     _saveRetries[username] = 0;
   }).catch(() => {
     const n = (_saveRetries[username] || 0) + 1;
     _saveRetries[username] = n;
     if (n < 3) {
       dmToast(`Sauvegarde de ${username} échouée — nouvel essai…`, true, 'warn');
-      _pendingSaves[username] = data;
-      saveTimers[username] = setTimeout(() => _commitPlayerSave(username, data), 4000);
+      _pendingSaves[username] = true;
+      saveTimers[username] = setTimeout(() => _commitPlayerSave(username), 4000);
     } else {
       _saveRetries[username] = 0;
       dmToast(`✗ Impossible de sauvegarder ${username} — vérifie la connexion puis refais la modification`, true);
@@ -3427,14 +3557,21 @@ function dmToast(msg, isError = false, type = '') {
 /* Flush à la fermeture : les éditions DM encore dans la fenêtre de debounce (800ms)
    partent en keepalive au lieu d'être perdues. */
 function flushPendingPlayerSaves() {
-  Object.entries(_pendingSaves).forEach(([u, data]) => {
+  Object.keys(_pendingSaves).forEach(u => {
     clearTimeout(saveTimers[u]);
-    delete _pendingSaves[u];
-    data._rev = (data._rev || 0) + 1;
+    const base = baseDe(u);
+    const data = getPlayerData(u);
+    if (!data) return;
+    /* Seulement si la fiche n'a pas bouge depuis la base : sinon le
+       rattrapage au retour sur la page fera la fusion. */
+    const rev = base ? base._rev : data._rev;
+    const ecrit = JSON.parse(JSON.stringify(data));
+    ecrit._rev = (parseInt(rev) || 0) + 1;
+    const revCond = (rev === undefined || rev === null) ? 'is.null' : `eq.${rev}`;
     try {
-      fetch(`${SB_URL}/rest/v1/players?username=eq.${encodeURIComponent(u)}`, {
+      fetch(`${SB_URL}/rest/v1/players?username=eq.${encodeURIComponent(u)}&data->>_rev=${revCond}`, {
         method: 'PATCH', headers: { ...SB_HDR, 'Prefer': 'return=minimal' },
-        body: JSON.stringify({ data }), keepalive: true
+        body: JSON.stringify({ data: ecrit }), keepalive: true
       }).catch(() => {});
     } catch {}
   });
@@ -4307,7 +4444,7 @@ async function appliquerButin() {
     const recoitObjets = objets.length && p.username === destObjets;
     if (!recoitPieces && !recoitObjets) continue;
     try {
-      const data = JSON.parse(JSON.stringify(p.data || {}));
+      const data = p.data || (p.data = {});
       const slot = data.characters?.[data.activeCharId];
       if (!slot) { rates.push(p.username + ' (pas de fiche active)'); continue; }
       if (!slot.inventory) slot.inventory = { items: [], currency: {} };
@@ -4321,8 +4458,7 @@ async function appliquerButin() {
       if (recoitObjets) {
         objets.forEach(o => slot.inventory.items.push({ qty: o.qty, name: o.name, notes: 'Butin' }));
       }
-      await sbUpdateData(p.username, data);
-      p.data = data;
+      await sauverJoueurMJ(p.username);
       ok++;
     } catch (e) {
       rates.push(p.username);
@@ -5281,9 +5417,7 @@ async function commitDrawerSave() {
   const dot = document.getElementById('drawer-dot');
   const txt = document.getElementById('drawer-save-text');
   try {
-    await sbUpdateData(_drawerPlayer, pdata);
-    const idx = allPlayers.findIndex(p => p.username === _drawerPlayer);
-    if (idx !== -1) allPlayers[idx].data = pdata;
+    await sauverJoueurMJ(_drawerPlayer);
     /* Ecrit : ces champs redeviennent neutres, et chaque ligne reprend le nom
        de son objet comme identite pour la prochaine fois. */
     ecrits.forEach(el => delete el.dataset.modifie);
