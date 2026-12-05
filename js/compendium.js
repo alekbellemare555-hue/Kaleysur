@@ -69,7 +69,7 @@
       Object.entries(GENERAL_FEATS).forEach(([name, f]) => {
         const niv = f.epic ? 'Level 19+' : 'Level 4+';
         const prereq = /Level/.test(f.prereq || '') ? f.prereq : [niv, f.prereq].filter(Boolean).join(', ');
-        out.push({ name, cat: f.epic ? 'Epic Boon' : 'General', prereq, abil: f.asi ? (f.abil === 'choice' ? 'any' : f.abil || '') : '', desc: f.desc || '', source: livre(name) });
+        out.push({ name, cat: f.epic ? 'Epic Boon' : 'General', prereq, abil: f.asi ? (f.abil === 'choice' ? 'any' : String(f.abil || '').replace(/\bFOR\b/g, 'STR').replace(/\bSAG\b/g, 'WIS')) : '', desc: f.desc || '', source: livre(name) });
       });
     const st = typeof FEATURE_CHOICES !== 'undefined' && FEATURE_CHOICES['Fighting Style'];
     if (st) {
@@ -134,8 +134,11 @@
   /* ── Suppléments locaux ──
      Déclarés ici parce qu'ils servent deux fois : au chargement, et dans la clé
      du cache persistant. */
+  /* items-hors-srd-2024.json : les objets 2024 absents du SRD (Dungeon Master's
+     Guide, World of Warcraft, Drops…), descriptions condensees. */
   const ITEMS_LOCAUX = ['items-arcana-unleashed.json', 'items-eberron.json',
-                        'items-faerun-heroes.json', 'items-faerun-adventures.json'];
+                        'items-faerun-heroes.json', 'items-faerun-adventures.json',
+                        'items-hors-srd-2024.json'];
   const MONSTRES_LOCAUX = ['monsters-arcana-unleashed.json', 'monsters-eberron.json',
                            'monsters-faerun-heroes.json', 'monsters-faerun-adventures.json'];
 
@@ -143,6 +146,16 @@
      Open5e les livre en une entree par arme ou armure (« Flame Tongue
      Battleaxe », « Defender (Glaive) », « Battleaxe (+1) »…) : 760 lignes pour
      environ 400 objets. On regroupe ; l'arme ou l'armure se choisit a l'ajout. */
+  /* Le SRD donne a certains objets un nom generique : on les trouve aussi
+     sous le nom que les joueurs connaissent (celui du Dungeon Master's Guide). */
+  const NOMS_USUELS = {
+    'Mysterious Deck': 'Deck of Many Things', 'Handy Haversack': "Heward's Handy Haversack",
+    'Instant Fortress': "Daern's Instant Fortress", 'Marvelous Pigments': "Nolzur's Marvelous Pigments",
+    'Iron Bands': 'Iron Bands of Bilarro', 'Apparatus of the Crab': 'Apparatus of Kwalish',
+    'Efficient Quiver': 'Quiver of Ehlonna', 'Dragon Orb': 'Orb of Dragonkind', 'Feather Token': "Quaal's Feather Token",
+  };
+  const nomUsuel = n => NOMS_USUELS[n] || NOMS_USUELS[String(n || '').replace(/ \(.*\)$/, '')] || '';
+
   const NOMS_FAMILLES = {
     'Berserker': 'Berserker Axe', 'Dancing': 'Dancing Sword', 'Demon': 'Demon Armor',
     'Elven': 'Elven Chain', 'Dwarven': 'Dwarven Plate', 'Vicious': 'Vicious Weapon', 'Vorpal': 'Vorpal Sword',
@@ -325,7 +338,8 @@
 
     let items = _allItems;
     if (query) items = items.filter(i => (i.name || '').toLowerCase().includes(query)
-      || (i.variantes || []).some(v => (v.name || '').toLowerCase().includes(query)));
+      || nomUsuel(i.name).toLowerCase().includes(query)
+      || (i.variantes || []).some(v => (v.name || '').toLowerCase().includes(query) || nomUsuel(v.name).toLowerCase().includes(query)));
     if (_activeTab === 'spells' && levelFilter !== '') {
       items = items.filter(i => String(i.level) === levelFilter);
     }
@@ -415,7 +429,7 @@
           : '';
         div.innerHTML = `
           <div class="comp-item-info" title="Cliquer pour lire la description entière">
-            <div class="comp-item-name">${_esc(item.name)}${item.variantes ? ` <span class="comp-nb-var">${item.variantes.length} variantes</span>` : ''}</div>
+            <div class="comp-item-name">${_esc(item.name)}${nomUsuel(item.name) ? ` <span class="comp-nb-var">${_esc(nomUsuel(item.name))}</span>` : ''}${item.variantes ? ` <span class="comp-nb-var">${item.variantes.length} variantes</span>` : ''}</div>
             <div class="comp-item-meta">${[cat, rarete, harmo, costStr, weight].filter(Boolean).join(' · ')}${_livre(item)}</div>
             ${desc ? `<div class="comp-item-desc">${_esc(desc)}</div>` : ''}
           </div>

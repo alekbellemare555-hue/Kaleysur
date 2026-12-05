@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaleysur-v270';
+const CACHE_NAME = 'kaleysur-v272';
 
 const ASSETS = [
   'index.html',
@@ -23,6 +23,7 @@ const ASSETS = [
   'items-faerun-adventures.json',
   'items-arcana-unleashed.json',
   'items-eberron.json',
+  'items-hors-srd-2024.json',
   'monsters-faerun-heroes.json',
   'monsters-faerun-adventures.json',
   'monsters-arcana-unleashed.json',
