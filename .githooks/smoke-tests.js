@@ -83,6 +83,9 @@ function ok(cond, label) {
     extract(R, 'function niveauLanceurEffectif(classes)'),
     extract(R, 'function emplacementsPersonnage(classes)'),
     extract(J, 'function computeMulticlassSlots(c)'),
+    extract(J, 'function emplacementsTotaux(classes)'),
+    extract(J, 'function poserEmplacements(c)'),
+    extract(J, 'function migrerEmplacements(c)'),
     extract(R, 'const STARTING_ARMOR'),
     extract(R, 'const STARTING_WEAPONS'),
     extract(R, 'const STARTING_SPELLS'),
@@ -101,14 +104,20 @@ function ok(cond, label) {
     extract(J, 'function preparedTotal(c)'),
     extract(J, 'function multiclassPrereqCheck(c, className)'),
     extract(R, 'const CANTRIPS_KNOWN'),
+    extract(R, 'const PROPRIETES_MAITRISE'),
+    extract(R, 'const ARMES_MAITRISE'),
+    extract(R, 'const MAITRISES_BASE'),
     extract(R, 'const FEATURE_CHOICES'),
-    extract(J, 'function featureOptions(featureName, className)'),
+    extract(J, 'function armesMaitrisables(className)'),
+    extract(J, 'function nbMaitrises(className, niveau)'),
+    extract(J, 'function featureOptions(featureName, className, niveau)'),
+    extract(J, 'function choixApresMenu(pris, sel)'),
     extract(J, 'function classeOffreCapacite(className, featureName)'),
     extract(J, 'function languesDeClasse(className, niveau)'),
     extract(J, 'function capacitesRemplacees(className, subclassName, niveau)'),
     extract(J, 'function sousClassesDuNiveau1(className)'),
     extract(J, 'function syncRessourceLameEbene(c)'),
-    extract(J, 'function featureChoicesAt(className, subclassName, level)'),
+    extract(J, 'function featureChoicesAt(className, subclassName, level, niveauClasse)'),
     extract(J, 'function cleChoix(className, featureName)'),
     extract(J, 'function getFeatureChoice(c, featureName, className)'),
     extract(J, 'function migrerChoixCapacites(c)'),
@@ -317,14 +326,14 @@ function ok(cond, label) {
           /* typeLanceur n'est pas repris ici : les declarations de fonction
              d'un eval direct fuient deja dans cette portee, et le redeclarer en
              const provoquerait un conflit de nom au chargement. */
-          LANCEURS } =
+          LANCEURS, ARMES_MAITRISE, PROPRIETES_MAITRISE } =
     new Function(R + '; return { CLASS_DATA, SPECIES_DATA, BACKGROUND_DATA, GENERAL_FEATS,'
       + ' ORIGIN_FEATS, STARTING_EQUIP, DND_CLASSES, SUBCLASS_DATA, PREPARED_SPELLS,'
       + ' STARTING_SPELLS, LANGUAGES, TOOL_CHOICES, MULTICLASS_PREREQ, STARTING_ARMOR,'
       + ' FEATURE_CHOICES, estUA, nomUA, sourceUA, titreUA, STARTING_WEAPONS,'
       + ' CANTRIPS_KNOWN, CLASS_RESOURCES, infoUA, UA_SUBCLASSES,'
       + ' SUBCLASS_RENOMMEES, SOURCE_LIVRE, livreSource, donsDisponibles, ficheDon,'
-      + ' LANCEURS,'
+      + ' LANCEURS, ARMES_MAITRISE, PROPRIETES_MAITRISE,'
       + ' SPELL_PREP_STYLE };')();
   /* L'invariant qui empeche la divergence de revenir : une classe ne peut pas
      figurer dans deux categories. C'est exactement ce qui s'etait produit — le
@@ -2121,6 +2130,96 @@ function ok(cond, label) {
   }
 
 
+
+  /* ── Emplacements de sorts poses par les regles ──
+     La fiche n'affichait que les emplacements enregistres ; ni la montee de
+     niveau ni le createur ne les ecrivaient : un lanceur cree ici restait a 0. */
+  {
+    const Z = o => Object.assign({1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0}, o);
+    eq(emplacementsTotaux([{ classe:'Wizard', niveau:5 }]), Z({1:4,2:3,3:2}), 'emplacements : Magicien 5');
+    eq(emplacementsTotaux([{ classe:'Warlock', niveau:3 }]), Z({2:2}), 'emplacements : Occultiste 3, pacte au niveau 2');
+    eq(emplacementsTotaux([{ classe:'Paladin', niveau:7 }, { classe:'Warlock', niveau:3 }]), Z({1:4,2:5}),
+       'emplacements : Paladin 7 / Occultiste 3, pacte additionne comme a l import D&D Beyond');
+    eq(emplacementsTotaux([{ classe:'Fighter', niveau:5 }]), Z({}), 'emplacements : Guerrier, aucun');
+    eq(emplacementsTotaux([{ classe:'Paladin', niveau:1 }]), Z({1:2}), 'emplacements : Paladin 1 (2024)');
+
+    /* Montee de niveau : le Magicien 2 → 3 recoit ses emplacements du niveau 2. */
+    const w = hero({ classes:[{ classe:'Wizard', sousClasse:'', niveau:2, customSousClasse:'' }], emplacementsSort: Z({1:3}), emplacementsUtilises: {1:2} });
+    const rw = applyLevelUp(w, planLevelUp(w, 'Wizard'), { hp:5, subclass:'Evoker' });
+    eq(w.emplacementsSort, Z({1:4,2:2}), 'montee Magicien 3 : 4 × 1er, 2 × 2e');
+    eq(w.emplacementsUtilises[1], 2, 'montee : les emplacements depenses restent');
+    ok(rw.log.some(l => /^Spell slots : 4 × 1st · 2 × 2nd$/.test(l)), 'montee : le resume annonce les emplacements');
+    /* Chevalier occulte : les emplacements arrivent avec la sous-classe. */
+    const ek = hero({ classes:[{ classe:'Fighter', sousClasse:'', niveau:2, customSousClasse:'' }] });
+    applyLevelUp(ek, planLevelUp(ek, 'Fighter', { subclass:'Eldritch Knight' }), { hp:6, subclass:'Eldritch Knight' });
+    eq(ek.emplacementsSort, Z({1:2}), 'montee Chevalier occulte 3 : 2 × 1er');
+    /* Les emplacements depenses sont plafonnes au nouveau total. */
+    const cap = hero({ classes:[{ classe:'Wizard', sousClasse:'Evoker', niveau:5, customSousClasse:'' }], emplacementsSort: Z({1:9}), emplacementsUtilises: {1:9} });
+    poserEmplacements(cap);
+    eq(cap.emplacementsUtilises[1], 4, 'emplacements depenses plafonnes au total');
+    eq(poserEmplacements(cap), '', 'deja a jour : rien a annoncer');
+
+    /* Fiches restees a zero : remplies une fois ; une saisie a la main reste. */
+    const vieux = hero({ classes:[{ classe:'Paladin', sousClasse:'', niveau:3, customSousClasse:'' }], emplacementsSort: Z({}) });
+    eq(migrerEmplacements(vieux), true, 'migration : Paladin 3 a zero, rempli');
+    eq(vieux.emplacementsSort, Z({1:3}), 'migration : Paladin 3 → 3 × 1er');
+    const main = hero({ classes:[{ classe:'Wizard', sousClasse:'', niveau:5, customSousClasse:'' }], emplacementsSort: Z({1:2}) });
+    eq(migrerEmplacements(main), false, 'migration : une saisie a la main n est pas touchee');
+    eq(migrerEmplacements(hero({ classes:[{ classe:'Fighter', sousClasse:'', niveau:5, customSousClasse:'' }] })), false, 'migration : non-lanceur, rien');
+
+    ok(/poserEmplacements\(c\);\s+\/\/ Paladin, Rodeur/.test(J), 'createur : emplacements poses au niveau 1');
+    ok(/if \(migrerEmplacements\(c\)\) migre = true;/.test(J), 'migration branchee au chargement');
+    ok(J.includes('id="btn-slots-auto"'), 'fiche : bouton de recalcul des emplacements');
+  }
+
+  /* ── Weapon Mastery : un choix, selon la classe et le niveau ── */
+  {
+    eq(Object.keys(ARMES_MAITRISE).length, 38, 'Weapon Mastery : 38 armes du PHB 2024');
+    ok(Object.values(ARMES_MAITRISE).every(a => PROPRIETES_MAITRISE[a.maitrise]), 'chaque arme a une propriete decrite');
+    eq(ARMES_MAITRISE['Greataxe'].maitrise, 'Cleave', 'Greataxe : Cleave');
+    eq(ARMES_MAITRISE['Rapier'].maitrise, 'Vex', 'Rapier : Vex');
+    eq(ARMES_MAITRISE['Quarterstaff'].maitrise, 'Topple', 'Quarterstaff : Topple');
+
+    eq([1, 3, 4, 9, 10, 16, 20].map(n => featureOptions('Weapon Mastery', 'Fighter', n).pick), [3, 3, 4, 4, 5, 6, 6],
+       'Guerrier : 3, puis 4 / 5 / 6 aux niveaux 4, 10, 16');
+    eq([1, 4, 10].map(n => featureOptions('Weapon Mastery', 'Barbarian', n).pick), [2, 3, 4], 'Barbare : 2, 3 au niveau 4, 4 au 10');
+    eq(featureOptions('Weapon Mastery', 'Paladin', 20).pick, 2, 'Paladin : 2');
+    eq(featureOptions('Weapon Mastery', 'Wizard', 5), null, 'Magicien : pas de Weapon Mastery');
+
+    const bar = featureOptions('Weapon Mastery', 'Barbarian', 1).options;
+    ok(bar.includes('Greataxe') && !bar.includes('Longbow') && !bar.includes('Shortbow'), 'Barbare : armes de corps a corps seulement');
+    const rog = featureOptions('Weapon Mastery', 'Rogue', 1).options;
+    ok(rog.includes('Rapier') && rog.includes('Hand Crossbow') && rog.includes('Shortbow') && !rog.includes('Longsword') && !rog.includes('Greatsword'),
+       'Roublard : armes courantes, et de guerre finesse ou legere');
+    eq(featureOptions('Weapon Mastery', 'Fighter', 1).options.length, 38, 'Guerrier : toutes les armes');
+    ok(/^Cleave — Hit with a melee attack/.test(featureOptions('Weapon Mastery', 'Fighter', 1).desc['Greataxe']),
+       'description : la propriete de maitrise de l arme');
+
+    /* Les paliers « Weapon Mastery (4 weapons) » rouvrent le choix a la montee. */
+    const p4 = featureChoicesAt('Fighter', '', 4).find(f => f.name === 'Weapon Mastery');
+    eq(p4 && p4.pick, 4, 'Guerrier niveau 4 : le palier propose une 4e arme');
+    eq(featureChoicesAt('Fighter', '', 1).find(f => f.name === 'Weapon Mastery').pick, 3, 'Guerrier niveau 1 : 3 armes');
+    const g = hero({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:4, customSousClasse:'' }] });
+    setFeatureChoice(g, 'Weapon Mastery', 'Fighter', ['Longsword', 'Greatsword', 'Longbow']);
+    const att = pendingFeatureChoices(g).filter(p => p.name === 'Weapon Mastery');
+    eq(att.map(p => [p.pick, p.fait]), [[4, 3]], 'Guerrier 4 avec 3 armes : une seule attente, 3 sur 4');
+    const g3 = hero({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:3, customSousClasse:'' }] });
+    setFeatureChoice(g3, 'Weapon Mastery', 'Fighter', ['Longsword', 'Greatsword', 'Longbow']);
+    const rg = applyLevelUp(g3, planLevelUp(g3, 'Fighter'), { hp:9, featureChoices: { 'Weapon Mastery': ['Longsword', 'Greatsword', 'Longbow', 'Rapier'] } });
+    ok(rg.ok, 'montee avec la 4e arme : acceptee');
+    eq(getFeatureChoice(g3, 'Weapon Mastery', 'Fighter'), ['Longsword', 'Greatsword', 'Longbow', 'Rapier'], 'montee au niveau 4 : 4 armes retenues');
+
+    /* Un menu change : remplace la position, sans doublon. */
+    const sel = (i, v) => ({ dataset: { fcidx: String(i) }, value: v });
+    eq(choixApresMenu(['A', 'B', 'C'], sel(1, 'D')), ['A', 'D', 'C'], 'menu : remplace l option a sa position');
+    eq(choixApresMenu(['A', 'B'], sel(0, '')), ['B'], 'menu : « Choose » retire l option');
+    eq(choixApresMenu(['A', 'B'], sel(1, 'A')), ['A'], 'menu : pas de doublon');
+
+    /* La fiche : le texte generique s'efface une fois tout choisi. */
+    ok(/choixComplet\(feat\.name, clName, clLvl\) \? '' :/.test(J), 'fiche : le choix remplace le texte de la capacite');
+    ok(!J.includes('function featureChoiceChips'), 'fiche : plus de pastilles, des menus');
+  }
+
   /* ── Effets des objets magiques harmonises ── */
   {
     const inv = (...noms) => ({ items: noms.map(n => (typeof n === 'string' ? { name: n, attuned: true } : n)) });
@@ -2660,7 +2759,7 @@ function ok(cond, label) {
     });
 
     // Niveaux ou le choix se presente
-    eq(featureChoicesAt('Fighter', null, 1).map(f => f.name), ['Fighting Style'], 'Guerrier niveau 1');
+    eq(featureChoicesAt('Fighter', null, 1).map(f => f.name), ['Fighting Style', 'Weapon Mastery'], 'Guerrier niveau 1');
     eq(featureChoicesAt('Paladin', null, 2).map(f => f.name), ['Fighting Style'], 'Paladin niveau 2');
     eq(featureChoicesAt('Cleric', null, 1).map(f => f.name), ['Divine Order'], 'Clerc niveau 1');
     eq(featureChoicesAt('Druid', null, 1).map(f => f.name), ['Primal Order'], 'Druide niveau 1');
@@ -2719,10 +2818,10 @@ function ok(cond, label) {
     // Ce qui reste a decider
     {
       const g = { classes: [{ classe: 'Fighter', sousClasse: 'Champion', niveau: 7 }] };
-      eq(pendingFeatureChoices(g).map(x => x.name), ['Fighting Style', 'Additional Fighting Style'],
-         'Guerrier 7 neuf : deux choix en attente');
+      eq(pendingFeatureChoices(g).map(x => x.name), ['Fighting Style', 'Weapon Mastery', 'Additional Fighting Style'],
+         'Guerrier 7 neuf : trois choix en attente');
       setFeatureChoice(g, 'Fighting Style', 'Fighter', ['Defense']);
-      eq(pendingFeatureChoices(g).map(x => x.name), ['Additional Fighting Style'],
+      eq(pendingFeatureChoices(g).map(x => x.name), ['Weapon Mastery', 'Additional Fighting Style'],
          'un choix fait, un restant');
       const s3 = { classes: [{ classe: 'Sorcerer', sousClasse: '', niveau: 3 }] };
       setFeatureChoice(s3, 'Metamagic', 'Sorcerer', ['Careful']);

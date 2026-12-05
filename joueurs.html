@@ -296,6 +296,11 @@
     .score-objet-badge { font-size:0.68rem; color:#c090e8; text-align:center; margin-top:2px; }
     .capacite-objet-nom { color:#c090e8; font-size:0.85rem; }
     .capacite-objet-source { font-size:0.72rem; color:var(--text-dim); }
+    .cf-fc-selects { display:flex; flex-direction:column; gap:0.45rem; margin-top:0.35rem; }
+    .cf-fc-select { width:100%; max-width:22rem; background:var(--j-input,#0d0d14); border:1px solid var(--j-border-col,#2a2a3a); border-radius:4px; color:var(--j-text,#e8e0d0); font-size:0.8rem; padding:0.3rem 0.4rem; }
+    .cf-fc-desc { font-size:0.8rem; color:var(--j-text,#e8e0d0); line-height:1.45; margin-top:0.25rem; }
+    .cf-fc-desc strong { color:var(--gold,#c9a96e); }
+    .spell-slots-auto-row { display:flex; justify-content:flex-end; margin-bottom:0.4rem; }
     .capacite-objet-desc { font-size:0.8rem; color:var(--j-text,#e8e0d0); line-height:1.45; padding:0.3rem 0.5rem; }
     .atk-del { background:none; border:none; color:var(--danger); cursor:pointer; font-size:1rem; padding:0; line-height:1; }
     .atk-card { display:flex; flex-direction:column; gap:8px; padding:10px 12px; border:1px solid var(--j-border-col,#2a1f0d); border-radius:4px; background:var(--j-panel,#1a1308); }
@@ -3668,6 +3673,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
               <div class="field-input field-input-sm" id="sort-atk" style="padding:0.4rem;text-align:center;">—</div>
             </div>
           </div>
+          <div class="spell-slots-auto-row"><button type="button" class="btn btn-sm" id="btn-slots-auto" title="Set the slot totals from your class levels (2024 rules), keeping slots already spent">↻ Slots from class levels</button></div>
           <div id="spell-slots-grid"></div>
           <div style="margin-top:0.75rem;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
@@ -5290,47 +5296,64 @@ function autoFillClass(classe) {
 /* ════════════════════════════════════════════════════════════
    CLASS FEATURES — Render automatique par niveau
    ════════════════════════════════════════════════════════════ */
-/* Bloc de pastilles pour une capacite a choix, dans la fiche.
-   Rend le choix modifiable partout, pas seulement au moment de monter de
-   niveau : un personnage cree avant cette fonctionnalite peut le renseigner. */
-function featureChoiceChips(featureName, className) {
-  const opt = featureOptions(featureName, className);
-  if (!opt) return '';
-  const pris = getFeatureChoice(C(), featureName, className);
-  const plein = pris.length >= opt.pick;
-  const manque = opt.pick - pris.length;
-  return `<div class="cf-fc">`
-    + `<div class="cf-fc-head">`
-    + (manque > 0
-        ? `<span class="cf-fc-todo">Choose ${manque > 1 ? manque : 'one'}</span>`
-        : `<span class="cf-fc-done">✓ ${pris.join(', ')}</span>`)
-    + `</div>`
-    + `<div class="cf-skill-chips">`
-    + opt.options.map(o => {
-        const on = pris.includes(o);
-        return `<button type="button" class="cf-skill-chip${on ? ' on' : ''}${!on && plein ? ' muted' : ''}"`
-             + ` data-cffeat="${esc(featureName)}" data-cfcls="${esc(className)}" data-cfopt="${esc(o)}"`
-             + ` title="${esc(opt.desc[o] || '')}">${esc(o)}</button>`;
-      }).join('')
-    + `</div></div>`;
+/* Menus deroulants d'une capacite a choix : un par choix a faire, une option
+   deja prise dans un autre menu n'y est plus proposee, et sous chaque menu la
+   description de l'option retenue. attrs : les data-* propres a l'ecran. */
+function menusChoixHtml(nom, opt, pris, attrs) {
+  let html = '';
+  for (let i = 0; i < opt.pick; i++) {
+    const v = pris[i] || '';
+    const ailleurs = new Set(pris.filter((x, j) => j !== i));
+    const src = o => (typeof livreSource === 'function' && livreSource(o)) ? ' (' + livreSource(o) + ')' : '';
+    html += `<div class="cf-fc-slot"><select class="cf-fc-select" ${attrs} data-fcidx="${i}" aria-label="${esc(nom)} ${i + 1}">`
+      + `<option value="">— Choose —</option>`
+      + opt.options.filter(o => !ailleurs.has(o)).map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(o)}${esc(src(o))}</option>`).join('')
+      + `</select>`
+      + (v ? `<div class="cf-fc-desc"><strong>${esc(v)}</strong> — ${esc(opt.desc[v] || '')}</div>` : '')
+      + `</div>`;
+  }
+  return html;
+}
+/* Nouvelle liste apres un changement de menu : l'option a cette position
+   remplacee (ou retiree si « — Choose — »), sans doublon. */
+function choixApresMenu(pris, sel) {
+  const out = (pris || []).slice();
+  out[parseInt(sel.dataset.fcidx) || 0] = sel.value;
+  return [...new Set(out.filter(Boolean))];
 }
 
-/* Clic sur une pastille : ajoute, retire, ou refuse si le quota est atteint. */
-function bindFeatureChoiceChips(root) {
-  root.querySelectorAll('[data-cffeat]').forEach(chip => chip.addEventListener('click', () => {
-    const nom = chip.dataset.cffeat, cls = chip.dataset.cfcls, o = chip.dataset.cfopt;
-    const opt = featureOptions(nom, cls);
-    if (!opt) return;
-    const pris = getFeatureChoice(C(), nom, cls).slice();
-    const i = pris.indexOf(o);
-    if (i >= 0) pris.splice(i, 1);
-    else if (pris.length < opt.pick) pris.push(o);
-    else { showToast(`Already ${opt.pick} chosen for ${nom} — remove one first`); return; }
-    setFeatureChoice(C(), nom, cls, pris);
+/* Choix d'une capacite sur la fiche. Modifiable a tout moment, pas seulement
+   a la montee de niveau : un personnage plus ancien peut le renseigner. */
+function featureChoiceSelects(featureName, className, niveau) {
+  const opt = featureOptions(featureName, className, niveau);
+  if (!opt) return '';
+  const pris = getFeatureChoice(C(), featureName, className);
+  const manque = opt.pick - pris.length;
+  return `<div class="cf-fc cf-fc-selects">`
+    + (manque > 0 ? `<div class="cf-fc-head"><span class="cf-fc-todo">Choose ${manque > 1 ? manque : 'one'}</span></div>` : '')
+    + menusChoixHtml(featureName, opt, pris, `data-cfsel="${esc(featureName)}" data-cfcls="${esc(className)}"`)
+    + `</div>`;
+}
+/* Capacite a choix entierement choisie : son texte generique (« Choose a
+   fighting style: … ») s'efface au profit des options retenues. */
+function choixComplet(featureName, className, niveau) {
+  const opt = featureOptions(featureName, className, niveau);
+  return !!opt && getFeatureChoice(C(), featureName, className).length >= opt.pick;
+}
+
+function bindFeatureChoiceSelects(root) {
+  root.querySelectorAll('[data-cfsel]').forEach(sel => sel.addEventListener('change', () => {
+    const nom = sel.dataset.cfsel, cls = sel.dataset.cfcls;
+    const g = sel.closest('.cf-level-group');
+    if (g?.dataset.cle) _cfNiveauxBascules.set(g.dataset.cle, false);   // reste ouvert
+    setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel));
     renderClassFeatures();
     triggerSave();
   }));
 }
+
+/* Niveaux de capacites ouverts ou fermes a la main, par « classe:niveau ». */
+const _cfNiveauxBascules = new Map();
 
 function renderClassFeatures() {
   renderSpeciesTraits(); // les traits d'species dépendent du total level — même cycle de rendu
@@ -5491,9 +5514,15 @@ function renderClassFeatures() {
 
     const group = document.createElement('div');
     group.className = 'cf-level-group';
+    group.dataset.cle = clName + ':' + lvl;
 
     const allPreview = [...baseFeats, ...subFeats].map(f => f.name).join(', ');
-    const startCollapsed = isPast;
+    /* Un niveau passe reste replie, sauf s'il a un choix a faire ; un niveau
+       ouvert ou ferme a la main le reste quand la fiche se redessine (un choix
+       dans un menu ne replie plus le niveau sous la main du joueur). */
+    const cleNiv = clName + ':' + lvl;
+    const aChoisir = [...baseFeats, ...subFeats].some(f => featureOptions(f.name, clName, clLvl) && !choixComplet(f.name, clName, clLvl));
+    const startCollapsed = _cfNiveauxBascules.has(cleNiv) ? _cfNiveauxBascules.get(cleNiv) : (isPast && !aChoisir);
 
     const header = document.createElement('div');
     header.className = 'cf-level-header'
@@ -5519,8 +5548,8 @@ function renderClassFeatures() {
       if (feat.type === 'epic')     badges += '<span class="cf-badge cf-badge-epic">Epic Boon</span>';
       div.innerHTML = `
         <div class="cf-feature-row"><span class="cf-feature-name">${feat.name}</span>${badges}</div>
-        <div class="cf-feature-desc">${feat.desc}</div>
-      ` + featureChoiceChips(feat.name, clName);
+        ${choixComplet(feat.name, clName, clLvl) ? '' : `<div class="cf-feature-desc">${feat.desc}</div>`}
+      ` + featureChoiceSelects(feat.name, clName, clLvl);
       levelBody.appendChild(div);
     });
 
@@ -5539,8 +5568,8 @@ function renderClassFeatures() {
         badges += `<span class="cf-badge cf-badge-sub">${sousClasse}</span>`;
         div.innerHTML = `
           <div class="cf-feature-row"><span class="cf-feature-name">${feat.name}</span>${badges}</div>
-          <div class="cf-feature-desc">${feat.desc}</div>
-      ` + featureChoiceChips(feat.name, clName);
+          ${choixComplet(feat.name, clName, clLvl) ? '' : `<div class="cf-feature-desc">${feat.desc}</div>`}
+      ` + featureChoiceSelects(feat.name, clName, clLvl);
         levelBody.appendChild(div);
       });
     }
@@ -5548,6 +5577,7 @@ function renderClassFeatures() {
     header.addEventListener('click', () => {
       const wasCollapsed = header.classList.toggle('cf-collapsed');
       levelBody.classList.toggle('cf-hidden', wasCollapsed);
+      _cfNiveauxBascules.set(cleNiv, wasCollapsed);
     });
 
     group.appendChild(header);
@@ -5555,7 +5585,7 @@ function renderClassFeatures() {
     body.appendChild(group);
   } // end for lvl
   }); // end validClasses.forEach
-  bindFeatureChoiceChips(body);
+  bindFeatureChoiceSelects(body);
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -6312,6 +6342,7 @@ function migrateToMulticlass(c) {
      que ce soit s'en serve. */
   if (migrerChoixCapacites(c)) migre = true;
   if (migrerNomsAttaques(c)) migre = true;
+  if (migrerEmplacements(c)) migre = true;
   if (migrerRessources2024(c)) migre = true;
   if (migre) triggerSave();
 }
@@ -6406,6 +6437,41 @@ function syncClassesToLegacy(c) {
    copies, et elles avaient fini par se contredire sur le Psion. */
 function computeMulticlassSlots(c) {
   return emplacementsPersonnage(getClasses(c));
+}
+
+/* Emplacements que les regles donnent, au format de la fiche ({1..9}) :
+   lanceurs (multiclasse compris) plus les emplacements de pacte de
+   l'Occultiste, comme l'import D&D Beyond les additionne. */
+function emplacementsTotaux(classes) {
+  const out = {};
+  for (let i = 1; i <= 9; i++) out[i] = 0;
+  const liste = (classes || []).filter(cl => cl && cl.classe);
+  (emplacementsPersonnage(liste) || []).forEach((n, i) => { out[i + 1] += n || 0; });
+  const wl = liste.filter(cl => cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
+  if (wl) (emplacementsClasse('Warlock', '', wl) || []).forEach((n, i) => { out[i + 1] += n || 0; });
+  return out;
+}
+/* Pose les emplacements calcules ; les emplacements depenses restent, plafonnes.
+   Rend le resume « 4 × 1st · 3 × 2nd » si quelque chose a change, sinon ''. */
+function poserEmplacements(c) {
+  const apres = emplacementsTotaux(getClasses(c));
+  const avant = c.emplacementsSort || {};
+  const change = Object.keys(apres).some(k => (parseInt(avant[k]) || 0) !== apres[k]);
+  if (!change) return '';
+  c.emplacementsSort = apres;
+  c.emplacementsUtilises = c.emplacementsUtilises || {};
+  Object.keys(apres).forEach(k => { c.emplacementsUtilises[k] = Math.min(parseInt(c.emplacementsUtilises[k]) || 0, apres[k]); });
+  const ORD = ['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
+  return Object.keys(apres).filter(k => apres[k]).map(k => `${apres[k]} × ${ORD[k - 1]}`).join(' · ') || 'none';
+}
+/* Fiches creees ou montees avant le calcul : tout a zero alors que la classe
+   lance des sorts. On remplit une fois ; une saisie a la main reste. */
+function migrerEmplacements(c) {
+  const stock = c?.emplacementsSort || {};
+  if (Object.values(stock).some(n => (parseInt(n) || 0) > 0)) return false;
+  const calc = emplacementsTotaux(getClasses(c));
+  if (!Object.values(calc).some(n => n > 0)) return false;
+  return !!poserEmplacements(c);
 }
 
 function renderMulticlasses() {
@@ -9397,10 +9463,43 @@ function abilKeysFromFeat(abilStr) {
 
 /* Options disponibles pour une capacite, selon la classe.
    Renvoie null si la capacite ne demande aucun choix. */
-function featureOptions(featureName, className) {
+/* Armes dont la classe peut choisir la maitrise (regles 2024). */
+function armesMaitrisables(className) {
+  if (typeof ARMES_MAITRISE === 'undefined') return [];
+  const filtre = {
+    Barbarian: a => a.melee,                                     // « Simple or Martial Melee weapons »
+    Rogue:     a => a.cat === 'simple' || a.finesse || a.light,  // ses maitrises : Simple, Martial Finesse ou Light
+  }[className] || (() => true);
+  return Object.keys(ARMES_MAITRISE).filter(n => filtre(ARMES_MAITRISE[n]));
+}
+/* Nombre de maitrises a ce niveau de classe : la base, puis le plus haut
+   palier « Weapon Mastery (N weapons) » atteint. Sans niveau : le maximum. */
+function nbMaitrises(className, niveau) {
+  const base = (typeof MAITRISES_BASE !== 'undefined' && MAITRISES_BASE[className]) || 0;
+  if (!base) return 0;
+  const max = Math.max(1, Math.min(20, parseInt(niveau) || 20));
+  let n = base;
+  for (let lv = 1; lv <= max; lv++) {
+    ((typeof CLASS_DATA !== 'undefined' && CLASS_DATA[className]?.features?.[lv]) || []).forEach(f => {
+      const m = /^Weapon Mastery \((\d+) weapons\)$/.exec(f.name || '');
+      if (m) n = Math.max(n, parseInt(m[1]));
+    });
+  }
+  return n;
+}
+
+function featureOptions(featureName, className, niveau) {
   if (typeof FEATURE_CHOICES === 'undefined') return null;
   let def = FEATURE_CHOICES[featureName];
   if (!def) return null;
+  if (def.maitrise) {
+    const armes = armesMaitrisables(className);
+    const pick = nbMaitrises(className, niveau);
+    if (!armes.length || !pick) return null;
+    const desc = {};
+    armes.forEach(a => { const p = ARMES_MAITRISE[a].maitrise; desc[a] = `${p} — ${PROPRIETES_MAITRISE[p] || ''}`; });
+    return { pick, options: armes, desc };
+  }
   const pick = def.pick || 1;
   // « Additional Fighting Style » (Champion 7) reutilise la liste de base
   const source = def.inherit ? FEATURE_CHOICES[def.inherit] : def;
@@ -9488,11 +9587,15 @@ function syncRessourceLameEbene(c) {
 }
 
 /* Capacites a choix debloquees a un niveau de classe donne (classe + sous-classe). */
-function featureChoicesAt(className, subclassName, level) {
+function featureChoicesAt(className, subclassName, level, niveauClasse) {
   const out = [];
+  /* Le nombre de choix peut dependre du niveau de classe atteint (Weapon
+     Mastery) : par defaut, celui ou la capacite apparait. */
   const voir = (liste) => (liste || []).forEach(f => {
-    const opt = featureOptions(f.name, className);
-    if (opt) out.push({ name: f.name, ...opt });
+    /* « Weapon Mastery (4 weapons) » agrandit le choix de Weapon Mastery. */
+    const nom = /^Weapon Mastery \(\d+ weapons\)$/.test(f.name || '') ? 'Weapon Mastery' : f.name;
+    const opt = featureOptions(nom, className, niveauClasse ?? level);
+    if (opt && !out.some(o => o.name === nom)) out.push({ name: nom, ...opt });
   });
   if (typeof CLASS_DATA !== 'undefined') voir(CLASS_DATA[className]?.features?.[level]);
   if (typeof SUBCLASS_DATA !== 'undefined' && subclassName)
@@ -9591,8 +9694,10 @@ function pendingFeatureChoices(c) {
   getClasses(c).forEach(cl => {
     const lvl = parseInt(cl.niveau) || 1;
     for (let n = 1; n <= lvl; n++) {
-      featureChoicesAt(cl.classe, cl.sousClasse, n).forEach(f => {
+      featureChoicesAt(cl.classe, cl.sousClasse, n, lvl).forEach(f => {
         const fait = getFeatureChoice(c, f.name, cl.classe).length;
+        /* Un choix agrandi par palier (Weapon Mastery) n'est signale qu'une fois. */
+        if (out.some(o => o.name === f.name && o.classe === cl.classe)) return;
         if (fait < f.pick) out.push({ name: f.name, classe: cl.classe, niveau: n, pick: f.pick, fait });
       });
     }
@@ -9854,6 +9959,12 @@ function applyLevelUp(c, plan, choices) {
       log.push(`+${pv} PV max (Draconic Resilience)`);
       if (poserCADraconique(c)) log.push('Unarmored AC : 10 + DEX + CHA (Draconic Resilience)');
     }
+  }
+
+  // ── Emplacements de sorts : recalcules, la sous-classe comprise ──
+  {
+    const resume = poserEmplacements(c);
+    if (resume) log.push(`Spell slots : ${resume}`);
   }
 
   // ── Choix de capacites (style de combat, ordre divin, metamagie…) ──
@@ -14212,6 +14323,14 @@ ${car} characters of notes.
     triggerSave();
   });
 
+  /* ── Recalcul des emplacements depuis les niveaux de classe ── */
+  document.getElementById('btn-slots-auto')?.addEventListener('click', () => {
+    if (!playerData) return;
+    const resume = poserEmplacements(C());
+    renderSpellSlots(); triggerSave();
+    showToast(resume ? `Spell slots : ${resume}` : 'Spell slots already match your class levels');
+  });
+
   /* ── Total emplacements de sorts (champ nombre) ── */
   document.getElementById('spell-slots-grid')?.addEventListener('change', e => {
     const inp = e.target.closest('.spell-slot-total-inp');
@@ -14518,29 +14637,13 @@ ${car} characters of notes.
       if (!liste.length) { box.innerHTML = ''; return; }
       box.innerHTML = liste.map(f => {
         const pris = wizFc[f.name] || [];
-        const plein = pris.length >= f.pick;
         return `<div class="wiz-fc">`
           + `<div class="field-label">${esc(f.name)} — ${f.pick > 1 ? `choose ${f.pick}` : 'choose one'}</div>`
-          + `<div class="cf-skill-chips">`
-          + f.options.map(o => {
-              const on = pris.includes(o);
-              return `<button type="button" class="cf-skill-chip${on ? ' on' : ''}${!on && plein ? ' muted' : ''}"`
-                   + ` data-wfc="${esc(f.name)}" data-wfcopt="${esc(o)}"`
-                   + ` title="${esc((f.desc[o] || '') + (livreSource(o) ? ' — ' + livreSource(o) : ''))}">${esc(o)}</button>`;
-            }).join('')
-          + `</div>`
-          + (pris.length ? `<div class="wiz-fc-note">${pris.map(o =>
-               `<strong>${esc(o)}</strong> — ${esc(f.desc[o] || '')}`).join('<br>')}</div>` : '')
+          + `<div class="cf-fc-selects">${menusChoixHtml(f.name, f, pris, `data-wfc="${esc(f.name)}"`)}</div>`
           + `</div>`;
       }).join('');
-      box.querySelectorAll('[data-wfc]').forEach(chip => chip.addEventListener('click', () => {
-        const nom = chip.dataset.wfc, o = chip.dataset.wfcopt;
-        const def = liste.find(f => f.name === nom);
-        const pris = wizFc[nom] || (wizFc[nom] = []);
-        const i = pris.indexOf(o);
-        if (i >= 0) pris.splice(i, 1);
-        else if (pris.length < def.pick) pris.push(o);
-        else { showToast(`Already ${def.pick} chosen for ${nom} — remove one first`); return; }
+      box.querySelectorAll('[data-wfc]').forEach(sel => sel.addEventListener('change', () => {
+        wizFc[sel.dataset.wfc] = choixApresMenu(wizFc[sel.dataset.wfc], sel);
         renderWizFeatureChoices();
       }));
     }
@@ -14819,6 +14922,7 @@ ${car} characters of notes.
         c.niveau  = 1;
         c.classes = [{ classe: selClass.value, sousClasse: selSub1.value || '', niveau: 1, customSousClasse: '' }];
         c.sousClasse = selSub1.value || '';
+        poserEmplacements(c);   // Paladin, Rodeur… lancent des sorts des le niveau 1 en 2024
         const cd = CLASS_DATA[selClass.value];
         const saveMap = { for:'saveFor', dex:'saveDex', con:'saveCon', int:'saveInt', sag:'saveSag', cha:'saveCha' };
         Object.entries(saveMap).forEach(([a, k]) => { c[k] = cd.saves.includes(a); });
@@ -15003,32 +15107,19 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     const liste = plan?.featureChoices || [];
     bloc.style.display = liste.length ? '' : 'none';
     if (!liste.length) { box.innerHTML = ''; return; }
+    liste.forEach(f => {
+      if (!fcPick[f.name]) fcPick[f.name] = getFeatureChoice(C(), f.name, plan.className).slice(0, f.pick);
+    });
     box.innerHTML = liste.map(f => {
       const pris = fcPick[f.name] || [];
-      const plein = pris.length >= f.pick;
       return `<div class="lvlup-fc">`
         + `<div class="lvlup-block-title">${esc(f.name)}`
         + `<span class="lvlup-req">${f.pick > 1 ? `choose ${f.pick}` : 'choose one'}</span></div>`
-        + `<div class="cf-skill-chips">`
-        + f.options.map(o => {
-            const on = pris.includes(o);
-            return `<button type="button" class="cf-skill-chip${on ? ' on' : ''}${!on && plein ? ' muted' : ''}"`
-                 + ` data-fc="${esc(f.name)}" data-fcopt="${esc(o)}"`
-                 + ` title="${esc((f.desc[o] || '') + (livreSource(o) ? ' — ' + livreSource(o) : ''))}">${esc(o)}</button>`;
-          }).join('')
-        + `</div>`
-        + (pris.length ? `<div class="lvlup-hp-detail">${pris.map(o =>
-             `<strong>${esc(o)}</strong> — ${esc(f.desc[o] || '')}`).join('<br>')}</div>` : '')
+        + `<div class="cf-fc-selects">${menusChoixHtml(f.name, f, pris, `data-fc="${esc(f.name)}"`)}</div>`
         + `</div>`;
     }).join('');
-    box.querySelectorAll('[data-fc]').forEach(chip => chip.addEventListener('click', () => {
-      const nom = chip.dataset.fc, opt = chip.dataset.fcopt;
-      const def = liste.find(f => f.name === nom);
-      const pris = fcPick[nom] || (fcPick[nom] = []);
-      const i = pris.indexOf(opt);
-      if (i >= 0) pris.splice(i, 1);
-      else if (pris.length < def.pick) pris.push(opt);
-      else { showToast(`Already ${def.pick} chosen for ${nom} — remove one first`); return; }
+    box.querySelectorAll('[data-fc]').forEach(sel => sel.addEventListener('change', () => {
+      fcPick[sel.dataset.fc] = choixApresMenu(fcPick[sel.dataset.fc], sel);
       renderFeatureChoices();
     }));
   }

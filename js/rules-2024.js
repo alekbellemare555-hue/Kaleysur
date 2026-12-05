@@ -473,7 +473,68 @@ function donsDisponibles(niveauTotal) {
    `options`       : liste commune a toutes les classes
    `perClassExtra` : ce qu'une classe ajoute EN PLUS de la liste commune
    `inherit` : reutilise les options d'une autre capacite (Champion niv.7) */
+/* ── Weapon Mastery (PHB 2024) ──
+   Proprietes de maitrise et table des armes, relues sur dnd2024.wikidot.com
+   (equipment:weapon). cat : simple/martial ; melee : arme de corps a corps. */
+const PROPRIETES_MAITRISE = {
+  Cleave: 'Hit with a melee attack: make one extra melee attack against a second creature within 5 ft of the first and within your reach; on a hit it takes the weapon\'s damage without your ability modifier (unless negative). Once per turn.',
+  Graze:  'If your attack roll misses, the creature still takes damage equal to the ability modifier you used, of the weapon\'s damage type.',
+  Nick:   'The extra attack of the Light property can be made as part of the Attack action instead of a Bonus Action, once per turn.',
+  Push:   'On a hit, push a Large or smaller creature up to 10 ft straight away from you.',
+  Sap:    'On a hit, the creature has Disadvantage on its next attack roll before the start of your next turn.',
+  Slow:   'On a hit that deals damage, reduce the creature\'s Speed by 10 ft until the start of your next turn (not cumulative).',
+  Topple: 'On a hit, the creature makes a CON save (DC 8 + the attack\'s ability modifier + PB) or has the Prone condition.',
+  Vex:    'On a hit that deals damage, you have Advantage on your next attack roll against that creature before the end of your next turn.',
+};
+const ARMES_MAITRISE = {
+  'Club':           { cat:'simple',  melee:true,  light:true,   maitrise:'Slow' },
+  'Dagger':         { cat:'simple',  melee:true,  finesse:true, light:true, maitrise:'Nick' },
+  'Greatclub':      { cat:'simple',  melee:true,  maitrise:'Push' },
+  'Handaxe':        { cat:'simple',  melee:true,  light:true,   maitrise:'Vex' },
+  'Javelin':        { cat:'simple',  melee:true,  maitrise:'Slow' },
+  'Light Hammer':   { cat:'simple',  melee:true,  light:true,   maitrise:'Nick' },
+  'Mace':           { cat:'simple',  melee:true,  maitrise:'Sap' },
+  'Quarterstaff':   { cat:'simple',  melee:true,  maitrise:'Topple' },
+  'Sickle':         { cat:'simple',  melee:true,  light:true,   maitrise:'Nick' },
+  'Spear':          { cat:'simple',  melee:true,  maitrise:'Sap' },
+  'Dart':           { cat:'simple',  melee:false, finesse:true, maitrise:'Vex' },
+  'Light Crossbow': { cat:'simple',  melee:false, maitrise:'Slow' },
+  'Shortbow':       { cat:'simple',  melee:false, maitrise:'Vex' },
+  'Sling':          { cat:'simple',  melee:false, maitrise:'Slow' },
+  'Battleaxe':      { cat:'martial', melee:true,  maitrise:'Topple' },
+  'Flail':          { cat:'martial', melee:true,  maitrise:'Sap' },
+  'Glaive':         { cat:'martial', melee:true,  maitrise:'Graze' },
+  'Greataxe':       { cat:'martial', melee:true,  maitrise:'Cleave' },
+  'Greatsword':     { cat:'martial', melee:true,  maitrise:'Graze' },
+  'Halberd':        { cat:'martial', melee:true,  maitrise:'Cleave' },
+  'Lance':          { cat:'martial', melee:true,  maitrise:'Topple' },
+  'Longsword':      { cat:'martial', melee:true,  maitrise:'Sap' },
+  'Maul':           { cat:'martial', melee:true,  maitrise:'Topple' },
+  'Morningstar':    { cat:'martial', melee:true,  maitrise:'Sap' },
+  'Pike':           { cat:'martial', melee:true,  maitrise:'Push' },
+  'Rapier':         { cat:'martial', melee:true,  finesse:true, maitrise:'Vex' },
+  'Scimitar':       { cat:'martial', melee:true,  finesse:true, light:true, maitrise:'Nick' },
+  'Shortsword':     { cat:'martial', melee:true,  finesse:true, light:true, maitrise:'Vex' },
+  'Trident':        { cat:'martial', melee:true,  maitrise:'Topple' },
+  'Warhammer':      { cat:'martial', melee:true,  maitrise:'Push' },
+  'War Pick':       { cat:'martial', melee:true,  maitrise:'Sap' },
+  'Whip':           { cat:'martial', melee:true,  finesse:true, maitrise:'Slow' },
+  'Blowgun':        { cat:'martial', melee:false, maitrise:'Vex' },
+  'Hand Crossbow':  { cat:'martial', melee:false, light:true,   maitrise:'Vex' },
+  'Heavy Crossbow': { cat:'martial', melee:false, maitrise:'Push' },
+  'Longbow':        { cat:'martial', melee:false, maitrise:'Slow' },
+  'Musket':         { cat:'martial', melee:false, maitrise:'Slow' },
+  'Pistol':         { cat:'martial', melee:false, maitrise:'Vex' },
+};
+/* Nombre de maitrises au niveau 1 ; les paliers suivants viennent des
+   capacites « Weapon Mastery (N weapons) » de la table de classe. */
+const MAITRISES_BASE = { Barbarian: 2, Fighter: 3, Paladin: 2, Ranger: 2, Rogue: 2 };
+
 const FEATURE_CHOICES = {
+  /* Les armes viennent de ARMES_MAITRISE selon la classe, le nombre selon le
+     niveau : featureOptions le calcule (maitrise: true). */
+  'Weapon Mastery': { maitrise: true },
+
   /* Les dix styles du PHB 2024 sont des dons de categorie « Fighting Style
      Feat », ouverts aux trois classes : « You gain a Fighting Style feat of your
      choice » chez le Guerrier comme chez le Paladin et le Rodeur. Seuls Blessed
