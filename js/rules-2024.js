@@ -3162,6 +3162,49 @@ const SUBCLASS_DATA = {
 
 }; // end SUBCLASS_DATA
 
+/* ── Effets des objets magiques harmonises ──
+   Texte relu sur le SRD 2024 (Open5e, document srd-2024). Cle : le nom de
+   l'objet en minuscules, tel que le compendium l'ajoute a l'inventaire.
+     scores   : { cle, plus, max } (« +2, maximum 20 ») ou { cle, fixe } (« vaut 19 »,
+                sans effet si le score est deja egal ou superieur) ;
+     mods     : bonus plats, sur les cibles des modificateurs de la fiche
+                (ac, all_sv, all_sk, init) ; sansArmure : ni armure ni bouclier ;
+     capacites: affichees dans Features & Traits tant que l'objet est harmonise ;
+                nonNain : seulement si le porteur n'est pas un nain ;
+     aube     : rappel au repos long, avec un tirage de pourcentage. */
+const EFFETS_OBJETS = {
+  'belt of dwarvenkind': {
+    scores: [{ cle: 'con', plus: 2, max: 20 }],
+    capacites: [
+      { name: 'Dwarvish', desc: 'You know Dwarvish.' },
+      { name: 'Friend of Dwarvenkind', desc: 'Advantage on Charisma (Persuasion) checks made to interact with dwarves and duergar.' },
+      { name: 'Darkvision', desc: 'Darkvision 60 ft (only if you are not a dwarf or duergar).', nonNain: true },
+      { name: 'Poison Resistance', desc: 'Resistance to Poison damage, and Advantage on saving throws to avoid or end the Poisoned condition (only if you are not a dwarf or duergar).', nonNain: true },
+    ],
+    aube: { chance: 50, texte: 'beard', reussite: 'you grow a full beard (or a thicker one)', echec: 'no change to your beard' },
+  },
+  'amulet of health':          { scores: [{ cle: 'con', fixe: 19 }] },
+  'gauntlets of ogre power':   { scores: [{ cle: 'for', fixe: 19 }] },
+  'headband of intellect':     { scores: [{ cle: 'int', fixe: 19 }] },
+  'belt of giant strength (hill)':           { scores: [{ cle: 'for', fixe: 21 }] },
+  'belt of giant strength (frost or stone)': { scores: [{ cle: 'for', fixe: 23 }] },
+  'belt of giant strength (fire)':           { scores: [{ cle: 'for', fixe: 25 }] },
+  'belt of giant strength (cloud)':          { scores: [{ cle: 'for', fixe: 27 }] },
+  'belt of giant strength (storm)':          { scores: [{ cle: 'for', fixe: 29 }] },
+  'ring of protection':  { mods: [{ cible: 'ac', val: 1 }, { cible: 'all_sv', val: 1 }] },
+  'cloak of protection': { mods: [{ cible: 'ac', val: 1 }, { cible: 'all_sv', val: 1 }] },
+  'bracers of defense':  { mods: [{ cible: 'ac', val: 2, sansArmure: true }] },
+  'stone of good luck (luckstone)': { mods: [{ cible: 'all_sv', val: 1 }, { cible: 'all_sk', val: 1 }, { cible: 'init', val: 1 }] },
+  'periapt of proof against poison': { capacites: [{ name: 'Poison Immunity', desc: 'Immunity to the Poisoned condition and to Poison damage.' }] },
+  'periapt of health': { capacites: [
+    { name: 'Periapt of Health', desc: 'Magic action: regain 2d4 + 2 HP; once until the next dawn.' },
+    { name: 'Poison Ward', desc: 'Advantage on saving throws to avoid or end the Poisoned condition.' },
+  ] },
+  'necklace of adaptation': { capacites: [{ name: 'Adaptation', desc: 'You breathe normally in any environment, and have Advantage on saving throws to avoid or end the Poisoned condition.' }] },
+  'cloak of elvenkind': { capacites: [{ name: 'Elvenkind', desc: 'Wisdom (Perception) checks to perceive you have Disadvantage; you have Advantage on Dexterity (Stealth) checks.' }] },
+  'ring of free action': { capacites: [{ name: 'Free Action', desc: 'Difficult Terrain costs no extra movement; magic can\'t reduce your Speeds or give you the Paralyzed or Restrained condition.' }] },
+};
+
 /* ── Ressources de classe par défaut ──
    Regles 2024 : colonnes des tables de classe et texte des capacites, relus
    sur dnd2024.wikidot.com. reset :

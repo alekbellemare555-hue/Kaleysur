@@ -51,6 +51,16 @@ function ok(cond, label) {
     extract(J, 'function esc(val)'),
     extract(J, 'function getClasses(c)'),
     extract(J, 'function getTotalLevel(c)'),
+    extract(R, 'const EFFETS_OBJETS'),
+    extract(J, 'const CLES_SCORES'),
+    extract(J, 'function nomObjetNorm(n)'),
+    extract(J, 'function scoreBase(c, cle)'),
+    extract(J, 'function estNain(c)'),
+    extract(J, 'function sansArmure(c)'),
+    extract(J, 'function effetsObjetsActifs(c, inv)'),
+    extract(J, 'function appliquerScoresObjets(c)'),
+    extract(J, 'function synchroniserObjets(c, inv)'),
+    extract(J, 'function rappelsAube(c, inv, tirer = () => Math.floor(Math.random() * 100) + 1)'),
     extract(J, 'function classesReelles(c)'),
     extract(R, 'const BACKGROUND_EQUIP'),
     extract(J, 'function equipementHistorique(bg, choix, outil)'),
@@ -2108,6 +2118,98 @@ function ok(cond, label) {
     ok(/if \(el\.dataset\.f === 'ca'\) poserCAManuelle\(C\(\), C\(\)\.ca\);/.test(J), 'fiche : le champ CA passe par poserCAManuelle');
     ok(/el\.dataset\.f === 'ca'\) poserCAManuelle\(C\(\), C\(\)\.ca\);\n\s*if \(el\.dataset\.f === 'ca' \|\| el\.dataset\.f === 'vitesse'\) renderHero\(\);/.test(J), 'bandeau : aussi');
     ok(/\n\s*poserCAManuelle\(c, c\.ca\);/.test(J), 'admin : aussi');
+  }
+
+
+  /* ── Effets des objets magiques harmonises ── */
+  {
+    const inv = (...noms) => ({ items: noms.map(n => (typeof n === 'string' ? { name: n, attuned: true } : n)) });
+    const perso = extra => hero(Object.assign({ classes:[{ classe:'Fighter', sousClasse:'', niveau:5, customSousClasse:'' }], species:'Human', con:14, pvMax:44, pvActuel:44 }, extra || {}));
+
+    /* Belt of Dwarvenkind : « Your Constitution increases by 2, to a maximum of 20. » */
+    const c = perso();
+    eq(synchroniserObjets(c, inv('Belt of Dwarvenkind')), true, 'Belt : la fiche change');
+    eq(c.con, 16, 'Belt : CON 14 → 16');
+    eq(c.scoresBase, { con: 14 }, 'Belt : le score naturel est garde');
+    eq(c.pvMax, 49, 'Belt : +1 de mod. de CON, fois 5 niveaux = +5 PV max');
+    eq(c.pvActuel, 49, 'Belt : les PV actuels suivent');
+    eq((c.capacitesObjets || []).map(f => f.name), ['Dwarvish', 'Friend of Dwarvenkind', 'Darkvision', 'Poison Resistance'], 'Belt : capacites, dont la resistance au poison');
+    eq(synchroniserObjets(c, inv('Belt of Dwarvenkind')), false, 'Belt : idempotent');
+    /* Deharmoniser : tout revient. */
+    eq(synchroniserObjets(c, inv({ name: 'Belt of Dwarvenkind', attuned: false })), true, 'Belt retiree : la fiche change');
+    eq([c.con, c.pvMax, c.scoresBase, c.capacitesObjets], [14, 44, undefined, undefined], 'Belt retiree : CON, PV et capacites reviennent');
+    /* Plafond a 20, et nain : pas de Darkvision ni de resistance. */
+    const n = perso({ con: 19, species: 'Dwarf' });
+    synchroniserObjets(n, inv('Belt of Dwarvenkind'));
+    eq(n.con, 20, 'Belt : CON 19 → 20 (maximum 20)');
+    eq((n.capacitesObjets || []).map(f => f.name), ['Dwarvish', 'Friend of Dwarvenkind'], 'Belt sur un nain : ni Darkvision ni resistance');
+    const v = perso({ con: 20 });
+    synchroniserObjets(v, inv('Belt of Dwarvenkind'));
+    eq(v.con, 20, 'Belt : rien au-dessus de 20');
+
+    /* Amulet of Health : « Your Constitution is 19… no effect if 19 or higher. » */
+    const a = perso({ con: 12 });
+    synchroniserObjets(a, inv('Amulet of Health'));
+    eq(a.con, 19, 'Amulet of Health : CON 19');
+    eq(a.pvMax, 44 + 3 * 5, 'Amulet of Health : +3 de mod., +15 PV a 5 niveaux');
+    const a2 = perso({ con: 20 });
+    synchroniserObjets(a2, inv('Amulet of Health'));
+    eq(a2.pvMax, 44, 'Amulet of Health : sans effet a 20, PV inchanges');
+    eq(a2.con, 20, 'Amulet of Health : 20 reste 20');
+    const g = perso({ for: 15 });
+    synchroniserObjets(g, inv('Belt of Giant Strength (Storm)'));
+    eq(g.for, 29, 'Belt of Giant Strength (Storm) : FOR 29');
+
+    /* Ring of Protection : +1 CA et sauvegardes ; Bracers : +2 CA sans armure ni bouclier. */
+    const r = perso({ armorConfig:{ mode:'unarmored', shield:false } });
+    synchroniserObjets(r, inv('Ring of Protection', 'Bracers of Defense'));
+    eq(modsDe(r, 'ac'), 3, 'Ring + Bracers sans armure : +3 CA');
+    eq(modsDe(r, 'all_sv'), 1, 'Ring : +1 aux sauvegardes');
+    r.armorConfig = { mode:'heavy', baseAC:18, shield:false };
+    eq(modsDe(r, 'ac'), 1, 'Bracers en armure lourde : plus rien');
+    r.armorConfig = { mode:'unarmored', shield:true };
+    eq(modsDe(r, 'ac'), 1, 'Bracers avec un bouclier : plus rien');
+
+    /* Un objet non harmonise ne fait rien ; un objet inconnu non plus. */
+    eq(synchroniserObjets(perso(), inv({ name:'Ring of Protection', attuned:false }, 'Bag of Holding')), false, 'non harmonise ou inconnu : rien');
+
+    /* Import D&D Beyond : ses scores comptent deja l'objet. */
+    const ddb = perso({ con: 16, objetsDejaComptes: ['Belt of Dwarvenkind'] });
+    eq(synchroniserObjets(ddb, inv('Belt of Dwarvenkind')), false, 'import D&D Beyond : pas de double comptage');
+    eq(ddb.con, 16, 'import D&D Beyond : CON inchangee');
+
+    /* Rappel d'aube : 50 % de barbe, tire. */
+    eq(rappelsAube(perso(), inv('Belt of Dwarvenkind'), () => 37), ['Belt of Dwarvenkind: 50% — d100 = 37, you grow a full beard (or a thicker one)'], 'aube : reussite a 37');
+    eq(rappelsAube(perso(), inv('Belt of Dwarvenkind'), () => 80)[0].includes('no change'), true, 'aube : echec a 80');
+    eq(rappelsAube(perso(), inv('Ring of Protection')), [], 'aube : rien pour un objet sans effet d aube');
+
+    /* Montee de niveau : l'ASI augmente le score naturel, les PV suivent la CON effective. */
+    const m = perso({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:3, customSousClasse:'' }], con:14, pvMax:28, pvActuel:28 });
+    synchroniserObjets(m, inv('Belt of Dwarvenkind'));
+    eq([m.con, m.pvMax], [16, 31], 'niveau 3 avec Belt : CON 16, +3 PV');
+    const rm = applyLevelUp(m, planLevelUp(m, 'Fighter'), { hp: 9, asiMode:'abil', asiA:'con', asiB:'' });
+    ok(rm.ok, 'ASI CON avec Belt : accepte');
+    eq(m.scoresBase, { con: 16 }, 'ASI : le score naturel 14 → 16');
+    eq(m.con, 18, 'ASI : CON effective 18 (16 + 2)');
+    /* 31 + 9 (dont le +3 de CON effective du niveau 4) + 1 x 4 niveaux (CON 16 → 18 effective). */
+    eq(m.pvMax, 31 + 9 + 4, 'ASI : PV du niveau et rattrapage de la CON, sans double comptage');
+    eq(synchroniserObjets(m, inv('Belt of Dwarvenkind')), false, 'apres la montee : rien a rattraper');
+    /* Montee sans ASI : la part de l'objet pour le nouveau niveau n'est pas comptee deux fois. */
+    const q = perso({ classes:[{ classe:'Fighter', sousClasse:'Champion', niveau:4, customSousClasse:'' }], con:14, pvMax:36, pvActuel:36 });
+    synchroniserObjets(q, inv('Belt of Dwarvenkind'));
+    const avantPv = q.pvMax;
+    applyLevelUp(q, planLevelUp(q, 'Fighter'), { hp: 9 });
+    eq(q.pvMax, avantPv + 9, 'montee : seulement les PV du niveau');
+    eq(synchroniserObjets(q, inv('Belt of Dwarvenkind')), false, 'montee : la part de l objet est deja comptee');
+
+    /* La fiche : score naturel dans le champ, l'effectif a cote ; rappel au repos long. */
+    ok(/value="\$\{base\}" min="1" max="30"/.test(J), 'fiche : le champ montre le score naturel');
+    ok(/if \(synchroniserObjets\(C\(\), INV\(\)\)\) triggerSave\(\);/.test(J), 'fiche : resynchronisee a chaque rendu');
+    ok(/const aube = rappelsAube\(c, INV\(\)\);/.test(J), 'repos long : rappels d aube');
+    /* La grille des caracteristiques vit dans le bandeau : son champ saisit le score naturel. */
+    const iVb = J.indexOf("document.getElementById('vb-hero')?.addEventListener('input'");
+    ok(iVb > 0 && /C\(\)\.scoresBase\[el\.dataset\.f\] = parseInt\(el\.value\) \|\| 10;\s*\n\s*appliquerScoresObjets\(C\(\)\);/.test(J.slice(iVb, iVb + 900)), 'bandeau : le champ saisit le score naturel');
+    ok(/objetsDejaComptes: \(d\.inventory \|\| \[\]\)\.filter\(it => it\.isAttuned\)/.test(J), 'import D&D Beyond : objets deja comptes');
   }
 
   /* ── PV saisis a la main a la montee de niveau ── */
