@@ -2435,6 +2435,13 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
   align-self: center;
 }
 .btn-comp-add:hover { background: rgba(201,169,110,0.25); }
+/* Description depliable (clic sur la ligne), choix de la variante a cote du bouton. */
+.comp-item-info { cursor: pointer; }
+.comp-item.ouvert .comp-item-desc { display: block; -webkit-line-clamp: unset; overflow: visible; white-space: pre-line; color: #c8c0b0; }
+.comp-item.ouvert { background: rgba(201,169,110,0.05); }
+.comp-nb-var { font-family: system-ui, sans-serif; font-weight: 400; font-size: 0.66rem; color: var(--text-dim); margin-left: 0.3rem; }
+.comp-add-col { display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; flex-shrink: 0; align-self: center; }
+.comp-variante { max-width: 8.5rem; background: var(--j-input, #0d0d14); border: 1px solid var(--j-border-col, #2a2a3a); border-radius: 4px; color: var(--j-text, #e8e0d0); font-size: 0.72rem; padding: 0.2rem 0.3rem; }
 .btn-comp-add:disabled { opacity: 0.5; cursor: default; }
 .comp-empty {
   text-align: center; padding: 2rem; color: var(--text-label); font-style: italic; font-size: 0.85rem;
