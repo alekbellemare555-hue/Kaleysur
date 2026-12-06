@@ -304,6 +304,8 @@ input,select{font-family:inherit;color-scheme:dark;}
   margin-bottom:0.25rem;width:100%;text-align:left;transition:all 0.12s;
 }
 .camp-perso:hover{border-color:var(--gold-dark,#8a6e1a);}
+.camp-mj{padding:0.6rem 1rem 0.9rem;border-top:1px solid var(--border,#3a3020);display:flex;flex-wrap:wrap;gap:0.35rem;}
+.camp-mj-titre{flex-basis:100%;font-family:'Cinzel',serif;color:var(--gold,#e8c96a);font-size:0.72rem;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:0.2rem;}
 .camp-perso.on{border-color:var(--gold-dark,#8a6e1a);background:rgba(232,201,106,0.12);color:var(--gold,#e8c96a);}
 .camp-perso-sub{margin-left:auto;font-size:0.66rem;color:var(--text-dim,#8a8272);}
 .camp-perso-ailleurs{font-size:0.63rem;color:var(--text-dim,#8a8272);font-style:italic;}
@@ -1497,6 +1499,7 @@ body.sidebar-open #sidebar-backdrop{display:block;}
       </div>
       <div class="group-row" style="padding:0.6rem 1rem 0;"><label>Table de la campagne</label></div>
       <div class="camp-membres" id="camp-membres"></div>
+      <div id="camp-mj" class="camp-mj" hidden></div>
     </div>
   </div>
 
@@ -1793,6 +1796,17 @@ const SB_URL  = 'https://hevwgdsvgepiieuvhclg.supabase.co';
 const SB_KEY  = 'sb_publishable_TDTCogCSFP-Lvus2x3rAAg_60l036tq';
 const SB_HDR  = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
 const ADMIN_USER = 'dm';
+/* Le MJ de cet ecran : le compte connecte. Chaque MJ a ses campagnes (sur
+   sa fiche), son chat et son etat local. Avant, tout passait par le seul
+   compte « dm », et n'importe quel compte joueur ouvrait ce meme ecran. */
+function moi() { return currentUser || ADMIN_USER; }
+/* Comptes autorises : « dm », et ceux qu'il a designes (data.comptesMJ de sa
+   fiche). La fiche de « dm » est lue a la connexion. */
+async function estCompteMJ(user) {
+  if (user === ADMIN_USER) return true;
+  const admin = await sbGetPlayer(ADMIN_USER);
+  return Array.isArray(admin?.data?.comptesMJ) && admin.data.comptesMJ.includes(user);
+}
 const POLL_MS = 10000;
 /* Toutes les conditions decrites dans CONDITION_DESC, sauf Exhaustion qui va
    par niveaux et ne se resume pas a une etiquette. Paralyzed et Petrified
@@ -1855,6 +1869,7 @@ let initState = {
    Persistance localStorage
 ══════════════════════════════════════════ */
 const DM_STATE_KEY = 'kaleysur-dm-v1';
+function cleEtatMJ() { return moi() === ADMIN_USER ? DM_STATE_KEY : DM_STATE_KEY + ':' + moi(); }
 
 function saveDmState() {
   try {
@@ -1863,7 +1878,7 @@ function saveDmState() {
     Object.keys(openPanels).forEach(k => {
       if (k.startsWith('m::') || k.startsWith('f::')) savedPanels[k] = openPanels[k];
     });
-    localStorage.setItem(DM_STATE_KEY, JSON.stringify({
+    localStorage.setItem(cleEtatMJ(), JSON.stringify({
       localMonsters,
       monsterCounter,
       localFriendlies,
@@ -1890,7 +1905,7 @@ function saveDmState() {
 
 function restoreDmState() {
   try {
-    const raw = localStorage.getItem(DM_STATE_KEY);
+    const raw = localStorage.getItem(cleEtatMJ());
     if (!raw) return;
     const s = JSON.parse(raw);
     if (s.localMonsters)   localMonsters   = s.localMonsters;
@@ -1999,8 +2014,53 @@ function appliquerChemins(cible, chemins) {
   });
   return cible;
 }
+/* Listes changees des deux cotes (le joueur coche Prone, le MJ pose Poisoned ;
+   le joueur boit une potion, le MJ distribue un butin) : fusion element par
+   element au lieu de recopier la liste locale en bloc, qui effacait l'ajout de
+   l'autre. Les elements se comparent par leur contenu :
+   - ce que l'autre cote a retire de la base est retire ;
+   - ce que l'autre cote a ajoute est ajoute (une fois, s'il a ete ajoute des
+     deux cotes) ;
+   - le reste suit la liste locale et son ordre.
+   Un meme element modifie des deux cotes apparait en deux versions : rien ne
+   se perd, le joueur fait le tri. */
+function fusionTableaux(base, mine, serveur) {
+  const cle = x => JSON.stringify(x);
+  const compte = arr => { const c = new Map(); (arr || []).forEach(x => c.set(cle(x), (c.get(cle(x)) || 0) + 1)); return c; };
+  const cb = compte(base), cs = compte(serveur), cm = compte(mine);
+  const retires = new Map();
+  cb.forEach((n, k) => { const d = n - (cs.get(k) || 0); if (d > 0) retires.set(k, d); });
+  const out = [];
+  (mine || []).forEach(x => {
+    const k = cle(x), r = retires.get(k) || 0;
+    if (r > 0) { retires.set(k, r - 1); return; }
+    out.push(JSON.parse(k));
+  });
+  const ajoutsFaits = new Map();
+  (serveur || []).forEach(x => {
+    const k = cle(x);
+    const ajoutServeur = (cs.get(k) || 0) - (cb.get(k) || 0);
+    const ajoutLocal = Math.max(0, (cm.get(k) || 0) - (cb.get(k) || 0));
+    const deja = ajoutsFaits.get(k) || 0;
+    if (ajoutServeur - ajoutLocal - deja > 0) { out.push(JSON.parse(k)); ajoutsFaits.set(k, deja + 1); }
+  });
+  return out;
+}
+function _valeurA(o, chemin) {
+  for (const k of chemin) { if (o == null) return undefined; o = o[k]; }
+  return o;
+}
+/* Les chemins locaux a rejouer, avec les listes changees des deux cotes fusionnees. */
+function cheminsAFusionner(base, mine, serveur) {
+  return cheminsModifies(base || {}, mine || {}).map(ch => {
+    const b = _valeurA(base, ch.chemin), s = _valeurA(serveur, ch.chemin);
+    if (!ch.suppr && Array.isArray(ch.valeur) && Array.isArray(b) && Array.isArray(s) && JSON.stringify(b) !== JSON.stringify(s))
+      return { ...ch, valeur: fusionTableaux(b, ch.valeur, s) };
+    return ch;
+  });
+}
 function fusionMJ(base, mine, serveur) {
-  return appliquerChemins(JSON.parse(JSON.stringify(serveur || {})), cheminsModifies(base || {}, mine || {}));
+  return appliquerChemins(JSON.parse(JSON.stringify(serveur || {})), cheminsAFusionner(base, mine, serveur));
 }
 function poserBase(username, data) { _baseMJ[username] = JSON.stringify(data || {}); }
 function baseDe(username) {
@@ -2033,7 +2093,12 @@ async function sauverJoueurMJ(username) {
         poserBase(username, ecrit);
         return ecrit;
       }
-      /* Quelqu'un a ecrit entre la lecture et l'envoi : on recommence sur sa version. */
+      /* Quelqu'un a ecrit entre la lecture et l'envoi : on recommence sur sa
+         version. La copie du MJ est d'abord rebasee (ses changements rejoues
+         sur la version lue) : deplacer la base seule faisait passer pour des
+         changements du MJ tout ce que le joueur avait fait entre-temps, qui
+         etait alors annule au tour suivant. */
+      if (base) p.data = fusionMJ(base, p.data, serveur);
       poserBase(username, serveur);
     }
     throw new Error('Fiche modifiée en même temps ailleurs — réessaie');
@@ -2065,6 +2130,7 @@ async function doLogin() {
     if (!row) throw new Error('Utilisateur inconnu.');
     const h = await hashPwd(pass);
     if (h !== row.password_hash) throw new Error('Mot de passe incorrect.');
+    if (!(await estCompteMJ(user))) throw new Error("Ce compte n'est pas un compte MJ. Demande au MJ principal (dm) de te l'ouvrir.");
     currentUser = user;
     saveSession(user);
     enterDM();
@@ -2156,7 +2222,7 @@ function startRealtime(_retry = 0) {
         poserBase(row.username, row.data);
         // La fiche du MJ porte les campagnes : si c'est elle qui bouge — un autre
         // navigateur du MJ — la liste et le filtre doivent suivre.
-        if (row.username === ADMIN_USER) { chargerCampagnes(); renderSelecteurCampagne(); renderSidebar(); return; }
+        if (row.username === moi()) { chargerCampagnes(); renderSelecteurCampagne(); renderSidebar(); return; }
         // Mise à jour ciblée (barre HP sidebar + panels du joueur) plutôt que tout reconstruire
         updateSidebarPlayerHp(row.username);
         const ae = document.activeElement;
@@ -2229,9 +2295,11 @@ function campagneActive() {
 
 /** Ce personnage passe-t-il le filtre courant ? */
 function persoVisible(username, charId) {
+  const cle = clePerso(username, charId);
   const c = campagneActive();
-  if (!c) return true;
-  return (c.membres || []).includes(clePerso(username, charId));
+  if (c) return (c.membres || []).includes(cle);
+  /* « Toutes les campagnes » : toutes celles de CE MJ, pas tout le site. */
+  return Object.values(campagnes.liste || {}).some(x => (x.membres || []).includes(cle));
 }
 
 /** Les personnages d'un joueur qui passent le filtre, comme [charId, slot]. */
@@ -2243,7 +2311,7 @@ function persosVisibles(player) {
 /** Les joueurs à afficher : jamais le MJ, et au moins un personnage visible. */
 function joueursVisibles() {
   return allPlayers.filter(p =>
-    p.username !== ADMIN_USER && (!campagneActive() || persosVisibles(p).length > 0));
+    p.username !== moi() && persosVisibles(p).length > 0);
 }
 
 /** Le personnage à représenter pour un joueur : l'actif s'il passe le filtre,
@@ -2258,7 +2326,7 @@ function persoRepresentatif(player) {
 
 /* ── Persistance : la fiche du MJ ── */
 function donneesMJ() {
-  return allPlayers.find(p => p.username === ADMIN_USER)?.data || null;
+  return allPlayers.find(p => p.username === moi())?.data || null;
 }
 
 function chargerCampagnes() {
@@ -2277,7 +2345,7 @@ async function sauverCampagnes() {
   if (!d) { dmToast('Fiche du MJ introuvable — campagnes non enregistrées', true); return; }
   d.campagnes = campagnes;
   try {
-    await sauverJoueurMJ(ADMIN_USER);
+    await sauverJoueurMJ(moi());
   } catch (e) {
     dmToast('Campagnes non enregistrées : ' + e.message, true);
   }
@@ -2330,7 +2398,22 @@ function fermerCampagnes() {
   document.getElementById('camp-overlay').classList.remove('open');
 }
 
+/* Comptes MJ : seul « dm » les designe ; chacun aura son propre ecran. */
+function renderComptesMJ() {
+  const box = document.getElementById('camp-mj');
+  if (!box) return;
+  box.hidden = moi() !== ADMIN_USER;
+  if (box.hidden) return;
+  const admin = donneesMJ() || {};
+  const mj = new Set(admin.comptesMJ || []);
+  const comptes = allPlayers.map(p => p.username).filter(u => u !== ADMIN_USER && !u.startsWith('__')).sort();
+  box.innerHTML = '<div class="camp-mj-titre">Comptes MJ — chacun a son propre DM screen</div>'
+    + (comptes.length ? comptes.map(u => `<button class="camp-perso${mj.has(u) ? ' on' : ''}" data-mj="${esc(u)}">${esc(u)}</button>`).join('')
+                      : '<div class="group-empty">Aucun autre compte.</div>');
+}
+
 function renderCampModal() {
+  renderComptesMJ();
   const liste = campagnesTriees();
   const boxListe = document.getElementById('camp-liste');
   const boxMembres = document.getElementById('camp-membres');
@@ -2350,7 +2433,7 @@ function renderCampModal() {
     boxMembres.innerHTML = '<div class="group-empty">Choisis une campagne pour composer sa table.</div>';
   } else {
     const membres = campagnes.liste[_campEdit].membres || [];
-    const joueurs = allPlayers.filter(p => p.username !== ADMIN_USER);
+    const joueurs = allPlayers.filter(p => p.username !== moi() && !p.username.startsWith('__'));
     boxMembres.innerHTML = joueurs.map(p => {
       const chars = Object.entries(p.data?.characters || {});
       if (!chars.length) return '';
@@ -2445,6 +2528,20 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('camp-membres')?.addEventListener('click', e => {
     const btn = e.target.closest('[data-cle]');
     if (btn) basculerMembre(btn.dataset.cle);
+  });
+  /* Comptes MJ : ecrits sur la fiche de « dm » (fusion, comme les campagnes). */
+  document.getElementById('camp-mj')?.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-mj]');
+    if (!btn || moi() !== ADMIN_USER) return;
+    const d = donneesMJ();
+    if (!d) { dmToast('Fiche du MJ introuvable', true); return; }
+    const liste = new Set(d.comptesMJ || []);
+    const u = btn.dataset.mj;
+    if (liste.has(u)) liste.delete(u); else liste.add(u);
+    d.comptesMJ = [...liste].sort();
+    renderComptesMJ();
+    try { await sauverJoueurMJ(ADMIN_USER); dmToast(liste.has(u) ? u + ' peut ouvrir son DM screen' : u + " n'est plus MJ"); }
+    catch (err) { dmToast('Comptes MJ non enregistrés : ' + err.message, true); }
   });
 });
 
@@ -4134,7 +4231,7 @@ function enumerateOpenCombatants(roll = false, skip = null) {
   const rollInit = mod => roll ? Math.floor(Math.random() * 20) + 1 + mod : mod;
 
   allPlayers.forEach(player => {
-    if (player.username === ADMIN_USER) return;
+    if (player.username === moi()) return;
     const data = player.data || {};
     Object.entries(data.characters || {}).forEach(([cid, slot]) => {
       const key = 'p::' + player.username + '::' + cid;
@@ -4884,7 +4981,7 @@ function activerOngletLateral(nom) {
 
 /* Identifiant de salon privé — trié, donc identique des deux côtés. */
 function roomPrivee(joueur) {
-  return 'private:' + [ADMIN_USER, joueur].sort().join(':');
+  return 'private:' + [moi(), joueur].sort().join(':');
 }
 
 /* Le salon doit exister dans chat_rooms pour que le joueur le voie : c'est de
@@ -4897,7 +4994,7 @@ async function assureRoomPrivee(joueur) {
     await sbFetch('/rest/v1/chat_rooms', {
       method: 'POST',
       headers: { 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ id, type: 'private', members: [ADMIN_USER, joueur], created_by: ADMIN_USER })
+      body: JSON.stringify({ id, type: 'private', members: [moi(), joueur], created_by: moi() })
     });
   } catch (e) { /* le message partira quand même, la room se créera plus tard */ }
   return id;
@@ -4949,7 +5046,7 @@ function renderDmChat(msgs) {
     return;
   }
   list.innerHTML = msgs.map(m => `
-    <div class="dm-chat-msg${m.username === ADMIN_USER ? ' dm-own' : ''}">
+    <div class="dm-chat-msg${m.username === moi() ? ' dm-own' : ''}">
       <span class="chat-author">${esc(m.username || '?')}</span>
       <span class="chat-text">${esc(m.message || '')}</span>
     </div>`).join('');
@@ -4963,7 +5060,7 @@ function _appendChatMsg(m) {
   if (placeholder && placeholder.textContent.includes('Aucun')) placeholder.remove();
 
   const div = document.createElement('div');
-  div.className = 'dm-chat-msg' + (m.username === ADMIN_USER ? ' dm-own' : '');
+  div.className = 'dm-chat-msg' + (m.username === moi() ? ' dm-own' : '');
   div.innerHTML = `<span class="chat-author">${esc(m.username || '?')}</span><span class="chat-text">${esc(m.message || '')}</span>`;
   list.appendChild(div);
   list.scrollTop = list.scrollHeight;
@@ -4981,12 +5078,12 @@ async function sendDmMessage() {
   btn.disabled = true;
   try {
     if (_chatRoom.startsWith('private:')) {
-      const joueur = _chatRoom.slice('private:'.length).split(':').find(u => u !== ADMIN_USER);
+      const joueur = _chatRoom.slice('private:'.length).split(':').find(u => u !== moi());
       if (joueur) await assureRoomPrivee(joueur);
     }
     const r = await sbFetch(DM_CHAT_TABLE, {
       method: 'POST',
-      body: JSON.stringify({ username: ADMIN_USER, message: msg, room: _chatRoom, type: 'text' }),
+      body: JSON.stringify({ username: moi(), message: msg, room: _chatRoom, type: 'text' }),
       headers: { 'Prefer': 'return=minimal' }
     });
     if (!r.ok) { inp.value = msg; } // restaurer si erreur
@@ -5122,9 +5219,9 @@ function dmCalc(c){
   const saved = loadSession();
   if (saved) {
     currentUser = saved;
-    sbGetPlayer(saved).then(row => {
-      if (row) enterDM();
-      else clearSession();
+    sbGetPlayer(saved).then(async row => {
+      if (row && await estCompteMJ(saved)) enterDM();
+      else { currentUser = null; clearSession(); }
     }).catch(() => {});
   }
   updateEmptyState();

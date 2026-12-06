@@ -4650,8 +4650,53 @@ function appliquerChemins(cible, chemins) {
   });
   return cible;
 }
+/* Listes changees des deux cotes (le joueur coche Prone, le MJ pose Poisoned ;
+   le joueur boit une potion, le MJ distribue un butin) : fusion element par
+   element au lieu de recopier la liste locale en bloc, qui effacait l'ajout de
+   l'autre. Les elements se comparent par leur contenu :
+   - ce que l'autre cote a retire de la base est retire ;
+   - ce que l'autre cote a ajoute est ajoute (une fois, s'il a ete ajoute des
+     deux cotes) ;
+   - le reste suit la liste locale et son ordre.
+   Un meme element modifie des deux cotes apparait en deux versions : rien ne
+   se perd, le joueur fait le tri. */
+function fusionTableaux(base, mine, serveur) {
+  const cle = x => JSON.stringify(x);
+  const compte = arr => { const c = new Map(); (arr || []).forEach(x => c.set(cle(x), (c.get(cle(x)) || 0) + 1)); return c; };
+  const cb = compte(base), cs = compte(serveur), cm = compte(mine);
+  const retires = new Map();
+  cb.forEach((n, k) => { const d = n - (cs.get(k) || 0); if (d > 0) retires.set(k, d); });
+  const out = [];
+  (mine || []).forEach(x => {
+    const k = cle(x), r = retires.get(k) || 0;
+    if (r > 0) { retires.set(k, r - 1); return; }
+    out.push(JSON.parse(k));
+  });
+  const ajoutsFaits = new Map();
+  (serveur || []).forEach(x => {
+    const k = cle(x);
+    const ajoutServeur = (cs.get(k) || 0) - (cb.get(k) || 0);
+    const ajoutLocal = Math.max(0, (cm.get(k) || 0) - (cb.get(k) || 0));
+    const deja = ajoutsFaits.get(k) || 0;
+    if (ajoutServeur - ajoutLocal - deja > 0) { out.push(JSON.parse(k)); ajoutsFaits.set(k, deja + 1); }
+  });
+  return out;
+}
+function _valeurA(o, chemin) {
+  for (const k of chemin) { if (o == null) return undefined; o = o[k]; }
+  return o;
+}
+/* Les chemins locaux a rejouer, avec les listes changees des deux cotes fusionnees. */
+function cheminsAFusionner(base, mine, serveur) {
+  return cheminsModifies(base || {}, mine || {}).map(ch => {
+    const b = _valeurA(base, ch.chemin), s = _valeurA(serveur, ch.chemin);
+    if (!ch.suppr && Array.isArray(ch.valeur) && Array.isArray(b) && Array.isArray(s) && JSON.stringify(b) !== JSON.stringify(s))
+      return { ...ch, valeur: fusionTableaux(b, ch.valeur, s) };
+    return ch;
+  });
+}
 function fusionDonnees(base, mine, serveur) {
-  return appliquerChemins(JSON.parse(JSON.stringify(serveur || {})), cheminsModifies(base || {}, mine || {}));
+  return appliquerChemins(JSON.parse(JSON.stringify(serveur || {})), cheminsAFusionner(base, mine, serveur));
 }
 /* Ne recule jamais : une reponse lente ne remplace pas une version plus recente. */
 function poserBaseJoueur(json, force) {
@@ -5112,6 +5157,12 @@ function demarrerSession(savedUser) {
       try {
         const { data } = JSON.parse(cached);
         currentUser = savedUser; playerData = data;
+        /* Sans base, le retour du reseau remplacait toute la fiche par celle
+           du cloud : ce qui avait ete fait hors ligne disparaissait. La copie
+           chargee sert de base — sauf si elle portait deja des changements
+           jamais envoyes (attente) : on ne sait alors pas ce qui a bouge, et
+           fusionAvecServeur mettra la version locale de cote avant tout. */
+        if (!lireAttente(savedUser)) poserBaseJoueur(data, true);
         openDashboard();
         updateConnIndicator('offline');
       } catch(e) { clearSession(); }
@@ -5124,14 +5175,37 @@ document.addEventListener('visibilitychange', () => {
 });
 /* Relit la fiche : le temps reel ne rejoue pas ce qui s'est passe pendant
    une veille ou une coupure. */
+/* Version du serveur + changements locaux depuis la base. Sans base (fiche
+   ouverte hors ligne avec des changements en attente), la version locale est
+   mise de cote (copie de conflit + banniere) avant d'etre remplacee : plus
+   rien ne disparait sans un mot.
+   Le personnage affiche reste celui de CET appareil : activeCharId venu d'un
+   autre appareil faisait basculer la fiche en pleine saisie, et le texte des
+   notes de A s'ecrivait dans la page de B. */
+function fusionAvecServeur(serveur) {
+  const base = baseJoueur();
+  let out;
+  if (base) out = fusionDonnees(base, playerData, serveur);
+  else {
+    const sansRev = o => { const x = { ...(o || {}) }; delete x._rev; return JSON.stringify(x); };
+    if (playerData && sansRev(playerData) !== sansRev(serveur) && currentUser) {
+      saveConflictSnapshot(currentUser, JSON.stringify(playerData));
+      setTimeout(() => showConflictBanner(currentUser), 0);
+    }
+    out = JSON.parse(JSON.stringify(serveur));
+  }
+  const ici = playerData?.activeCharId;
+  if (ici && out.characters?.[ici]) out.activeCharId = ici;
+  return out;
+}
+
 async function rattraperFicheDistante() {
   try {
     const row = await sbGetPlayer(currentUser);
     if (!row?.data || !playerData) return;
     const rev = parseInt(row.data._rev) || 0;
     if (rev <= _baseJoueurRev) return;
-    const base = baseJoueur();
-    remplacerDonnees(base ? fusionDonnees(base, playerData, row.data) : row.data);
+    remplacerDonnees(fusionAvecServeur(row.data));
     poserBaseJoueur(row.data);
     _undoStack.length = 0; _hpUndo = null; _updateUndoBtn();
     const tag = document.activeElement?.tagName;
@@ -10422,6 +10496,23 @@ function pendingFeatureChoices(c) {
 }
 
 /* Sorts mineurs connus a un niveau de classe donne. */
+/* Sorts mineurs donnes par un choix de capacite (PHB 2024) :
+   Thaumaturge et Magician, un de plus dans la liste de la classe ;
+   Blessed Warrior, Druidic Warrior et le don Arcane Warrior, deux dans la
+   liste du Clerc, du Druide ou du Magicien. choix : { 'Divine Order': [...] }.
+   Rend [{ cle, n, classe, titre }]. */
+function mineursDesChoix(className, choix) {
+  const a = (nom, opt) => (choix?.[nom] || []).includes(opt);
+  const out = [];
+  if (className === 'Cleric' && a('Divine Order', 'Thaumaturge')) out.push({ cle: 'mineurs', n: 1, classe: 'Cleric', titre: 'Thaumaturge' });
+  if (className === 'Druid' && a('Primal Order', 'Magician')) out.push({ cle: 'mineurs', n: 1, classe: 'Druid', titre: 'Magician' });
+  const style = o => a('Fighting Style', o) || a('Additional Fighting Style', o);
+  if (style('Blessed Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Cleric', titre: 'Blessed Warrior — Cleric cantrips' });
+  else if (style('Druidic Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Druid', titre: 'Druidic Warrior — Druid cantrips' });
+  else if (style('Arcane Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Wizard', titre: 'Arcane Warrior — Wizard cantrips' });
+  return out;
+}
+
 function cantripsAt(className, level) {
   if (typeof CANTRIPS_KNOWN === 'undefined') return 0;
   const t = CANTRIPS_KNOWN[className];
@@ -10729,6 +10820,13 @@ function applyLevelUp(c, plan, choices) {
         c.pvMax = (parseInt(c.pvMax) || 0) + pv;
         c.pvActuel = (parseInt(c.pvActuel) || 0) + pv;
         log.push(`+${pv} PV max (Tough)`);
+      }
+      /* Boon of Fortitude : +40 PV max d'un coup (PHB 2024). Le texte le
+         promettait, rien ne l'appliquait. Une seule fois par personnage. */
+      if (ch.feat === 'Boon of Fortitude' && !c.customFeatures.slice(0, -1).some(x => x.name === 'Boon of Fortitude')) {
+        c.pvMax = (parseInt(c.pvMax) || 0) + 40;
+        c.pvActuel = (parseInt(c.pvActuel) || 0) + 40;
+        log.push('+40 PV max (Boon of Fortitude)');
       }
       /* Resilient donne la maitrise des jets de sauvegarde de la caracteristique
          choisie, en plus du +1. C'est ecrit dans sa description, affichee au
@@ -12225,7 +12323,7 @@ function renderAdminModalTab() {
       <div class="sheet-section">
         <div class="sheet-section-title">Active Conditions</div>
         <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.25rem;">
-          ${['Blinded','Charmed','Frightened','Poisoned','Stunned','Restrained','Incapacitated','Invisible','Paralyzed','Petrified','Prone','Slowed','Deafened'].map(cond => `
+          ${['Blinded','Charmed','Deafened','Frightened','Grappled','Incapacitated','Invisible','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious','Concentrating'].map(cond => `
             <label style="display:flex;align-items:center;gap:0.35rem;font-size:0.82rem;color:#bbb;cursor:pointer;background:var(--j-input,#140f08);border:1px solid var(--j-border-col,#4a3510);border-radius:6px;padding:0.3rem 0.6rem;">
               <input type="checkbox" class="ae-condition" data-cond="${cond}" ${(c.conditions||[]).includes(cond)?'checked':''} style="accent-color:var(--danger);">
               ${cond}
@@ -12482,11 +12580,18 @@ function collecterOngletAdmin() {
     const langEl = document.getElementById('ae-langues');
     if (langEl) c.langues = langEl.value;
 
-    // Conditions
-    c.conditions = [];
+    // Conditions : seules les cases touchees changent la liste. La reconstruire
+    // a partir des cases effacait ce qui n'y figurait pas (Concentrating,
+    // Grappled…) et, par la fusion, ecrasait une condition posee par le joueur
+    // depuis l'ouverture du panneau.
+    let conds = Array.isArray(c.conditions) ? c.conditions.slice() : [];
     document.querySelectorAll('.ae-condition').forEach(cb => {
-      if (cb.checked) c.conditions.push(cb.dataset.cond);
+      if (cb.checked === cb.defaultChecked) return;
+      const k = cb.dataset.cond;
+      if (cb.checked) { if (!conds.includes(k)) conds.push(k); }
+      else conds = conds.filter(x => x !== k);
     });
+    c.conditions = conds;
 
     // Ressources — uniquement les valeurs actuelles
     document.querySelectorAll('.ae-resource-cur').forEach(inp => {
@@ -15629,6 +15734,7 @@ ${car} characters of notes.
       box.querySelectorAll('[data-wfc]').forEach(sel => sel.addEventListener('change', () => {
         wizFc[sel.dataset.wfc] = choixApresMenu(wizFc[sel.dataset.wfc], sel, liste.find(f => f.name === sel.dataset.wfc)?.repetables);
         renderWizFeatureChoices();
+        renderWizSpells();
       }));
     }
 
@@ -15657,23 +15763,28 @@ ${car} characters of notes.
       const box = document.getElementById('wiz-class-spells');
       if (!box) return;
       const cls = selClass.value;
-      const nMin = cls ? cantripsAt(cls, 1) : 0;
+      /* Thaumaturge, Magician, Arcane Warrior : leurs sorts mineurs aussi. */
+      const extras = cls ? mineursDesChoix(cls, wizFc) : [];
+      const nMin = (cls ? cantripsAt(cls, 1) : 0) + extras.filter(x => x.cle === 'mineurs').reduce((t, x) => t + x.n, 0);
+      const bonus = extras.find(x => x.cle === 'bonusMineurs');
+      if (!bonus) wizSorts.bonusMineurs = [];
       const nSorts = cls ? quotaNouveauxSorts(cls, 0, 1) : 0;
-      if (!nMin && !nSorts) { box.innerHTML = ''; return; }
+      if (!nMin && !nSorts && !bonus) { box.innerHTML = ''; return; }
       if (!wizListeSorts) {
         box.innerHTML = '<div class="wiz-fc-note">Loading the spell list…</div>';
         chargerSorts2024().then(l => { wizListeSorts = l; renderWizSpells(); }).catch(() => { box.innerHTML = ''; });
         return;
       }
       const vide = { spells: [] };
-      const bloc = (cle, n, mineurs, titre) => {
+      const bloc = (cle, n, mineurs, titre, classe = cls) => {
         if (!n) return '';
-        const o = sortsProposables(vide, cls, '', 1, wizListeSorts, mineurs);
+        const o = sortsProposables(vide, classe, '', 1, wizListeSorts, mineurs);
         wizSorts[cle] = (wizSorts[cle] || []).filter(x => o.options.includes(x)).slice(0, n);
         return `<div class="wiz-fc"><div class="field-label">${titre} — choose ${n}</div>`
           + `<div class="cf-fc-selects">${menusChoixHtml(titre, { pick: n, options: o.options, desc: o.desc, libelle: o.libelle }, wizSorts[cle], `data-wsp="${cle}"`)}</div></div>`;
       };
-      box.innerHTML = bloc('mineurs', nMin, true, 'Cantrips') + bloc('sorts', nSorts, false, cls === 'Wizard' ? 'Spellbook' : 'Spells');
+      box.innerHTML = bloc('mineurs', nMin, true, 'Cantrips') + bloc('sorts', nSorts, false, cls === 'Wizard' ? 'Spellbook' : 'Spells')
+        + (bonus ? bloc('bonusMineurs', bonus.n, true, bonus.titre, bonus.classe) : '');
       box.querySelectorAll('[data-wsp]').forEach(sel => sel.addEventListener('change', () => {
         wizSorts[sel.dataset.wsp] = choixApresMenu(wizSorts[sel.dataset.wsp], sel);
         renderWizSpells();
@@ -16128,6 +16239,7 @@ ${car} characters of notes.
         const ajouter = (n, extra) => { const it = trouve(n); if (it && !deja.has(normNomSort(n))) { c.spells.push(ficheSort(it, extra)); deja.add(normNomSort(n)); } };
         const livre = selClass.value && SPELL_PREP_STYLE[selClass.value]?.book;
         wizSorts.mineurs.forEach(n => ajouter(n, { prepared: true }));
+        (wizSorts.bonusMineurs || []).forEach(n => ajouter(n, { prepared: true }));
         wizSorts.sorts.forEach(n => ajouter(n, { prepared: !livre }));
         Object.values(wizDons).forEach(d => {
           if (d.don === 'Skilled') d.comp.forEach(k => { if (!(parseInt(c[k]) >= 1)) c[k] = 1; });
@@ -16286,9 +16398,15 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     if (!plan?.ok) { bloc.style.display = 'none'; return; }
     const subPlan = chosenSub || getClasses(C()).find(cl => cl.classe === plan.className)?.sousClasse || '';
     const tl = tiersLanceur(plan.className, subPlan);
-    const nMin = tl ? Math.max(0, tl.mineurs(plan.toLevel) - tl.mineurs(plan.fromLevel)) : (plan.cantripsGained || 0);
+    /* Les choix faits dans cette montee (ordre divin, style de combat) qui
+       donnent des sorts mineurs : un de la classe, ou deux d'une autre liste. */
+    const extras = mineursDesChoix(plan.className, fcPick);
+    const nMin = (tl ? Math.max(0, tl.mineurs(plan.toLevel) - tl.mineurs(plan.fromLevel)) : (plan.cantripsGained || 0))
+      + extras.filter(x => x.cle === 'mineurs').reduce((t, x) => t + x.n, 0);
+    const bonus = extras.find(x => x.cle === 'bonusMineurs');
+    if (!bonus) sortPick.bonusMineurs = [];
     const nSorts = quotaNouveauxSorts(plan.className, plan.fromLevel, plan.toLevel, subPlan);
-    if (!nMin && !nSorts) { bloc.style.display = 'none'; box.innerHTML = ''; return; }
+    if (!nMin && !nSorts && !bonus) { bloc.style.display = 'none'; box.innerHTML = ''; return; }
     bloc.style.display = '';
     if (!listeSorts) {
       box.innerHTML = '<div class="lvlup-hp-detail">Loading the spell list…</div>';
@@ -16297,15 +16415,16 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       return;
     }
     const sub = chosenSub || getClasses(C()).find(cl => cl.classe === plan.className)?.sousClasse || '';
-    const bloc1 = (cle, n, mineurs, titre) => {
+    const bloc1 = (cle, n, mineurs, titre, classe = plan.className) => {
       if (!n) return '';
-      const o = sortsProposables(C(), plan.className, sub, plan.toLevel, listeSorts, mineurs);
+      const o = sortsProposables(C(), classe, classe === plan.className ? sub : '', classe === plan.className ? plan.toLevel : 1, listeSorts, mineurs);
       sortPick[cle] = (sortPick[cle] || []).filter(x => o.options.includes(x)).slice(0, n);
       return `<div class="lvlup-fc"><div class="lvlup-block-title">${titre}<span class="lvlup-req">choose ${n}</span></div>`
         + `<div class="cf-fc-selects">${menusChoixHtml(titre, { pick: n, options: o.options, desc: o.desc, libelle: o.libelle }, sortPick[cle], `data-lvsp="${cle}"`)}</div></div>`;
     };
     box.innerHTML = bloc1('mineurs', nMin, true, 'Cantrips')
-      + bloc1('sorts', nSorts, false, plan.className === 'Wizard' ? 'Spellbook' : 'Spells');
+      + bloc1('sorts', nSorts, false, plan.className === 'Wizard' ? 'Spellbook' : 'Spells')
+      + (bonus ? bloc1('bonusMineurs', bonus.n, true, bonus.titre, bonus.classe) : '');
     box.querySelectorAll('[data-lvsp]').forEach(sel => sel.addEventListener('change', () => {
       sortPick[sel.dataset.lvsp] = choixApresMenu(sortPick[sel.dataset.lvsp], sel);
       renderLvlSpells();
@@ -16338,6 +16457,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     box.querySelectorAll('[data-fc]').forEach(sel => sel.addEventListener('change', () => {
       fcPick[sel.dataset.fc] = choixApresMenu(fcPick[sel.dataset.fc], sel, (plan.featureChoices || []).find(f => f.name === sel.dataset.fc)?.repetables);
       renderFeatureChoices();
+      renderLvlSpells();   // un ordre ou un style peut donner des sorts mineurs
     }));
   }
 
@@ -16652,7 +16772,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     if (!res.ok) { showToast(res.error, 'warn'); return; }
     overlay.classList.remove('open');
     /* Sorts choisis dans la modale. */
-    const choisis = [...(sortPick.mineurs || []), ...(sortPick.sorts || [])];
+    const choisis = [...(sortPick.mineurs || []), ...(sortPick.sorts || []), ...(sortPick.bonusMineurs || [])];
     if (choisis.length && listeSorts) {
       const cc = C(); cc.spells = cc.spells || [];
       const deja = new Set(cc.spells.map(sp => normNomSort(sp.name)));
@@ -18158,8 +18278,7 @@ function startRealtime(username, _retry = 0) {
         /* Changement du MJ ou d'un autre appareil. Avant, il etait jete s'il
            tombait pendant une sauvegarde ou une saisie, et rien ne le
            rattrapait. Maintenant on garde les changements locaux par-dessus. */
-        const base = baseJoueur();
-        remplacerDonnees(base ? fusionDonnees(base, playerData, newData) : newData);
+        remplacerDonnees(fusionAvecServeur(newData));
         poserBaseJoueur(newData);
         /* Les photos d'annulation datent d'avant ce changement : les rejouer
            effacerait les degats ou conditions poses par le MJ. */

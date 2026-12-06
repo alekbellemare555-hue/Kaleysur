@@ -229,6 +229,46 @@ const CAL_ID     = '__calendar__'; // ligne partagée dans la table players
 let syncTimer = null;
 let lastServerHash = null;
 
+/* ── Fusion a trois versions ──
+   La base est la derniere version recue du serveur, gardee en localStorage :
+   une note ajoutee hors ligne survit au rechargement. Ce qui differe entre la
+   base et la copie locale (jour par jour) est rejoue sur la version fraiche du
+   serveur. Avant, chaque envoi remplacait tout l'objet events (la note d'un
+   autre ajoutee entre deux sondages disparaissait), et chaque sondage
+   remplacait la copie locale (une note ajoutee hors ligne disparaissait). */
+const CAL_BASE_KEY = 'kaleysur-calendrier-base';
+function lireBaseCal() {
+  try { return JSON.parse(localStorage.getItem(CAL_BASE_KEY) || 'null'); } catch { return null; }
+}
+function poserBaseCal(data) {
+  try { localStorage.setItem(CAL_BASE_KEY, JSON.stringify(data)); } catch {}
+}
+function donneesLocales() {
+  return { currentDay: state.currentDay, currentYear: state.currentYear, events: state.events };
+}
+function fusionCal(base, local, serveur) {
+  const b = base || {}, l = local || {};
+  const out = JSON.parse(JSON.stringify(serveur || {}));
+  out.events = out.events || {};
+  ['currentDay', 'currentYear'].forEach(k => {
+    if (JSON.stringify(l[k]) !== JSON.stringify(b[k]) && l[k] !== undefined) out[k] = l[k];
+  });
+  const be = b.events || {}, le = l.events || {};
+  new Set([...Object.keys(be), ...Object.keys(le)]).forEach(k => {
+    if (JSON.stringify(be[k]) === JSON.stringify(le[k])) return;   // pas touche ici
+    if (le[k] === undefined) delete out.events[k];
+    else out.events[k] = JSON.parse(JSON.stringify(le[k]));
+  });
+  return out;
+}
+/* Des changements locaux pas encore envoyes ? Sans base (premiere visite
+   depuis cette version), le serveur fait foi : une vieille copie locale ne
+   doit pas ressusciter des notes effacees. */
+function calEnAttente() {
+  const base = lireBaseCal();
+  return !!base && JSON.stringify(fusionCal(base, donneesLocales(), base)) !== JSON.stringify({ ...base, events: base.events || {} });
+}
+
 function setSyncBadge(status, text) {
   const b = document.getElementById('sync-badge');
   if (!b) return;
@@ -255,7 +295,11 @@ async function loadFromServer() {
 
 async function saveToServer() {
   setSyncBadge('syncing', '⟳ Synchro…');
-  const data = { currentDay: state.currentDay, currentYear: state.currentYear, events: state.events };
+  /* Relire le serveur et n'y rejouer que nos changements. Sans reponse (hors
+     ligne), rien ne part : la copie locale et sa base attendent le retour. */
+  const serveur = await loadFromServer();
+  if (serveur === null && !navigator.onLine) { setSyncBadge('offline', '○ Hors ligne'); return; }
+  const data = serveur ? fusionCal(lireBaseCal(), donneesLocales(), serveur) : donneesLocales();
   try {
     // PATCH d'abord
     let r = await sbCalFetch('PATCH', { data });
@@ -269,6 +313,13 @@ async function saveToServer() {
     }
     if (r.ok || r.status === 204) {
       lastServerHash = JSON.stringify(data);
+      poserBaseCal(data);
+      /* Les changements des autres, fusionnes, deviennent la copie locale. */
+      state.currentDay = data.currentDay ?? state.currentDay;
+      state.currentYear = data.currentYear ?? state.currentYear;
+      state.events = data.events ?? state.events;
+      localStorage.setItem('kaleysur-calendrier', JSON.stringify(state));
+      if (!document.getElementById('modal-backdrop')?.classList.contains('open')) render();
       setSyncBadge('', '✓ Synchronisé');
       setTimeout(() => setSyncBadge('', '✓ En ligne'), 2000);
     } else {
@@ -286,10 +337,16 @@ function applyServerData(data) {
   lastServerHash = hash;
   // Appliquer sans écraser si modal ouverte
   const modalOpen = document.getElementById('modal-backdrop')?.classList.contains('open');
-  state.currentDay  = data.currentDay  ?? state.currentDay;
-  state.currentYear = data.currentYear ?? state.currentYear;
-  state.events      = data.events      ?? state.events;
+  /* Nos changements pas encore envoyes restent par-dessus la version recue,
+     puis repartent vers le serveur. */
+  const attente = calEnAttente();
+  const fusion = attente ? fusionCal(lireBaseCal(), donneesLocales(), data) : data;
+  poserBaseCal(data);
+  state.currentDay  = fusion.currentDay  ?? state.currentDay;
+  state.currentYear = fusion.currentYear ?? state.currentYear;
+  state.events      = fusion.events      ?? state.events;
   localStorage.setItem('kaleysur-calendrier', JSON.stringify(state));
+  if (attente) { clearTimeout(syncTimer); syncTimer = setTimeout(saveToServer, 600); }
   if (!modalOpen) {
     viewMonth = monthOfDay(state.currentDay);
     render();
@@ -714,6 +771,8 @@ loadFromServer().then(data => {
 
 // Polling toutes les 8 secondes
 setInterval(pollServer, 8000);
+/* Retour du reseau : ce qui a ete note hors ligne part. */
+window.addEventListener('online', () => { if (calEnAttente()) saveToServer(); });
 </script>
 
   <script>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaleysur-v284';
+const CACHE_NAME = 'kaleysur-v287';
 
 const ASSETS = [
   'index.html',
@@ -157,9 +157,17 @@ const ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
-      // On met en cache les fichiers un par un pour ne pas bloquer si un manque
-      return Promise.allSettled(
-        ASSETS.map(url => cache.add(url).catch(() => {}))
+      /* cache: 'reload' contourne le cache HTTP du navigateur : GitHub Pages
+         sert max-age=600, et deux mises en ligne a moins de 10 minutes
+         d'intervalle rangeaient l'ancien JS dans le nouveau cache, servi
+         ensuite cache d'abord jusqu'a la version suivante.
+         Un fichier secondaire qui manque ne bloque pas l'installation ; un JS
+         ou un CSS qui manque, si : l'ancienne version reste en place plutot
+         que d'activer une version a qui il manque un morceau. */
+      const essentiel = url => /\.(js|css)$/.test(url);
+      return Promise.all(
+        ASSETS.map(url => cache.add(new Request(url, { cache: 'reload' }))
+          .catch(e => { if (essentiel(url)) throw e; }))
       );
     }).then(() => self.skipWaiting())
   );

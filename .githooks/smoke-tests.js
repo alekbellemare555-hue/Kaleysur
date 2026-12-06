@@ -2239,9 +2239,16 @@ function ok(cond, label) {
     eq((life.find(e => e.sort.name === 'Bless') || {}).always, true, 'Bless du domaine : toujours prepare, pas en double avec la liste');
     eq(life.filter(e => e.sort.name === 'Bless').length, 1, 'Bless une seule fois');
 
+    /* Bilan 2 : domaines et cercles 2024 (dnd2024.wikidot.com). */
+    const l7 = toujours(perso('Cleric', 7, 'Life Domain'));
+    ok(l7.includes('Aura of Life') && l7.includes('Death Ward') && !l7.includes('Guardian of Faith'), 'Life Domain 7 : Aura of Life et Death Ward, plus Guardian of Faith');
+    ok(toujours(perso('Cleric', 3, 'Light Domain')).includes('See Invisibility') && !toujours(perso('Cleric', 3, 'Light Domain')).includes('Flaming Sphere'), 'Light Domain 3 : liste 2024');
+    eq(toujours(perso('Druid', 3, 'Circle of the Moon')), ['Cure Wounds', 'Moonbeam', 'Starry Wisp'], 'Circle of the Moon 3 : sorts du cercle');
+    ok(toujours(perso('Druid', 7, 'Circle of the Moon')).includes('Fount of Moonlight'), 'Circle of the Moon 7 : Fount of Moonlight');
+
     /* Serment : Paladin 5 = sorts de niveau 1 et 2, plus Find Steed (Faithful Steed). */
-    eq(toujours(perso('Paladin', 5, 'Oath of the Ancients')), ['Ensnaring Strike', 'Find Steed', 'Misty Step', 'Moonbeam', 'Speak with Animals'], 'Oath of the Ancients 5');
-    eq(toujours(perso('Paladin', 3, 'Oath of the Ancients')), ['Ensnaring Strike', 'Speak with Animals'], 'Oath of the Ancients 3');
+    eq(toujours(perso('Paladin', 5, 'Oath of the Ancients')), ['Divine Smite', 'Ensnaring Strike', 'Find Steed', 'Misty Step', 'Moonbeam', 'Speak with Animals'], 'Oath of the Ancients 5');
+    eq(toujours(perso('Paladin', 3, 'Oath of the Ancients')), ['Divine Smite', 'Ensnaring Strike', 'Speak with Animals'], 'Oath of the Ancients 3 (Divine Smite toujours prepare, PHB 2024)');
 
     /* Ensorceleur : niveaux de classe ecrits « (Sorcerer 3) ; … (5) ». */
     eq(toujours(perso('Sorcerer', 3, 'Draconic Sorcery')), ['Alter Self', 'Chromatic Orb', 'Command', "Dragon's Breath"], 'Draconic Sorcery 3');
@@ -2465,6 +2472,33 @@ function ok(cond, label) {
     ok(/function renderWizSpells\(\)/.test(J) && /wizSorts\.sorts\.forEach\(n => ajouter\(n, \{ prepared: !livre \}\)\);/.test(J), 'createur : sorts du niveau 1 choisis');
     ok(/if \(d\.don === 'Skilled'\) d\.comp\.forEach/.test(J) && /if \(d\.don === 'Magic Initiate'\)/.test(J), 'createur : choix de Skilled et Magic Initiate appliques');
     ok(/if \(bg\.feat === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
+  }
+
+  /* ── Bilan 2 : regles de classe 2024 (dnd2024.wikidot.com, relu le 6 dec.) ── */
+  {
+    const R2 = staged('js/rules-2024.js');
+    const noms = (cls, n) => ((CLASS_DATA[cls]?.features?.[n]) || []).map(f => f.name);
+    ok(noms('Cleric', 5).includes('Sear Undead') && !/Smite Undead/.test(R2), 'Clerc 5 : Sear Undead');
+    eq((featureChoicesAt('Cleric', '', 7).find(f => f.name === 'Blessed Strikes') || {}).options, ['Divine Strike', 'Potent Spellcasting'], 'Clerc 7 : Blessed Strikes au choix');
+    ok(noms('Cleric', 17).includes('Subclass Feature') && !noms('Cleric', 18).includes('Subclass Feature'), 'Clerc : palier de domaine au 17');
+    ok(!/Holy Nimbus/.test(R2.slice(R2.indexOf("'Paladin': {"), R2.indexOf("'Paladin': {") + 9000)) && noms('Paladin', 20).includes('Subclass Feature'), 'Paladin 20 : capacite de serment, plus de Holy Nimbus pour tous');
+    ok(!noms('Druid', 1).includes('Wild Shape') && noms('Druid', 2).includes('Wild Shape'), 'Druide : Forme sauvage au niveau 2');
+    eq([featureChoicesAt('Druid', '', 6).some(f => f.name === 'Elemental Fury'), featureChoicesAt('Druid', '', 7).some(f => f.name === 'Elemental Fury')], [false, true], 'Druide : Elemental Fury au 7');
+    ok(noms('Fighter', 5).includes('Tactical Shift') && noms('Fighter', 9).includes('Tactical Master') && noms('Fighter', 13).includes('Indomitable (2/Long Rest)') && noms('Fighter', 17).includes('Indomitable (3/Long Rest)'), 'Guerrier : Tactical Shift 5, Tactical Master 9, Inflexible 2 et 3');
+    eq([noms('Bard', 5), noms('Bard', 10), noms('Bard', 15)].map(l => l.find(n => /Bardic Inspiration —/.test(n))), ['Bardic Inspiration — d8', 'Bardic Inspiration — d10', 'Bardic Inspiration — d12'], 'Barde : d8 au 5, d10 au 10, d12 au 15');
+    ok(noms('Monk', 10).includes('Self-Restoration') && !noms('Monk', 8).includes('Self-Restoration') && /Flurry of Blows \(1 point\)/.test(R2), 'Moine : Self-Restoration au 10, Flurry a 1 point');
+    ok(/3 for 5 \(Sorcerer 5\), 4 for 6 \(Sorcerer 7\), 5 for 7 \(Sorcerer 9\)/.test(R2) && /Twice per Long Rest\./.test(R2), 'Ensorceleur : couts 2/3/5/6/7, Innate Sorcery deux fois');
+    ok(/Staggering Blow/.test(R2) && /Brutal Strike deals 2d10/.test(R2) && !/Brutal Strike damage increases to 3d10/.test(R2), 'Barbare : Frappe brutale 2024');
+    ok(SUBCLASS_DATA.Cleric['Life Domain'][3].some(f => f.name === 'Preserve Life') && !SUBCLASS_DATA.Cleric['Life Domain'][8], 'Life Domain : Preserve Life, paliers 3/6/17');
+    ok(SUBCLASS_DATA.Druid['Circle of the Moon'][10].some(f => f.name === 'Moonlight Step') && /Arid/.test(SUBCLASS_DATA.Druid['Circle of the Land'][3][0].desc), 'Cercles de la Lune et de la Terre 2024');
+    /* Sorts mineurs donnes par un choix. */
+    const md = new Function(extract(J, 'function mineursDesChoix(className, choix)') + ' return mineursDesChoix;')();
+    eq(md('Cleric', { 'Divine Order': ['Thaumaturge'] }), [{ cle: 'mineurs', n: 1, classe: 'Cleric', titre: 'Thaumaturge' }], 'Thaumaturge : un sort mineur de plus');
+    eq(md('Paladin', { 'Fighting Style': ['Blessed Warrior'] }).map(x => [x.n, x.classe]), [[2, 'Cleric']], 'Blessed Warrior : deux sorts mineurs de Clerc');
+    eq(md('Fighter', { 'Fighting Style': ['Arcane Warrior'] }).map(x => x.classe), ['Wizard'], 'Arcane Warrior : sorts mineurs de Magicien');
+    eq(md('Cleric', { 'Divine Order': ['Protector'] }), [], 'Protector : rien');
+    ok(/\.\.\.\(sortPick\.bonusMineurs \|\| \[\]\)\]/.test(J) && /\(wizSorts\.bonusMineurs \|\| \[\]\)\.forEach/.test(J), 'montee et createur : ces sorts mineurs sont ecrits');
+    ok(/if \(ch\.feat === 'Boon of Fortitude' && /.test(J) && /c\.pvMax = \(parseInt\(c\.pvMax\) \|\| 0\) \+ 40;/.test(J), 'Boon of Fortitude : +40 PV max');
   }
 
   /* ── Bilan 2 : harmonisation, repos long, monnaie, objet equipe supprime ── */
@@ -5174,9 +5208,11 @@ function ok(cond, label) {
      On les déclare ici en `var` : les déclarations de fonction d'un eval sloppy
      fuient vers cette portée, et leurs variables libres s'y résolvent. */
   var ADMIN_USER = 'dm';
+  var currentUser = 'dm';
   var campagnes = { actif: '', liste: {} };
   var allPlayers = [];
   eval([
+    extract(D, 'function moi()'),
     extract(D, 'function clePerso(username, charId)'),
     extract(D, 'function campagnesTriees()'),
     extract(D, 'function campagneActive()'),
@@ -5196,12 +5232,10 @@ function ok(cond, label) {
 
   eq(clePerso('alice', 'c1'), 'alice::c1', 'clé d\'un personnage');
 
-  /* ── Sans campagne choisie : rien ne change ── */
+  /* ── Un MJ sans campagne ne voit personne : il ne voit que SES tables ── */
   eq(campagneActive(), null, 'aucune campagne active par défaut');
-  eq(joueursVisibles().map(p => p.username), ['alice', 'bob', 'clara'],
-     'sans filtre : tous les joueurs, jamais le MJ');
-  eq(persosVisibles(allPlayers[1]).map(([cid]) => cid), ['c1', 'c2'], 'sans filtre : tous les personnages');
-  ok(persoVisible('clara', 'c1'), 'sans filtre : un personnage passe');
+  eq(joueursVisibles().map(p => p.username), [], 'sans campagne : personne, pas tout le site');
+  ok(!persoVisible('clara', 'c1'), 'sans campagne : un personnage du site reste masqué');
 
   /* ── Une campagne choisie : seuls ses personnages ── */
   campagnes = {
@@ -5221,6 +5255,16 @@ function ok(cond, label) {
 
   campagnes.actif = 'b';
   eq(joueursVisibles().map(p => p.username), ['alice', 'clara'], 'changer de campagne change la table');
+  campagnes.actif = '';
+  eq(joueursVisibles().map(p => p.username), ['alice', 'bob', 'clara'], 'toutes MES campagnes : leurs joueurs, jamais le MJ');
+  campagnes.liste.b.membres = ['alice::c2'];
+  eq(joueursVisibles().map(p => p.username), ['alice', 'bob'], 'un joueur hors de mes campagnes reste masqué');
+  ok(!persoVisible('clara', 'c1'), 'toutes mes campagnes : clara hors table');
+  currentUser = 'alice';
+  eq(joueursVisibles().map(p => p.username), ['bob'], 'un autre MJ ne se voit pas lui-même');
+  currentUser = 'dm';
+  campagnes.liste.b.membres = ['alice::c2', 'clara::c1'];
+  campagnes.actif = 'b';
   eq(persosVisibles(allPlayers[1]).map(([cid]) => cid), ['c2'], 'le même joueur, l\'autre personnage');
 
   /* ── Le personnage représentatif suit le filtre ──
@@ -5238,12 +5282,28 @@ function ok(cond, label) {
   /* ── Tri et robustesse ── */
   campagnes = { actif: '', liste: { z: { nom: 'Ayakan' }, a: { nom: 'Les Cendres' } } };
   eq(campagnesTriees().map(([, c]) => c.nom), ['Ayakan', 'Les Cendres'], 'campagnes triées par nom');
-  campagnes = { actif: 'fantome', liste: {} };
+  campagnes = { actif: 'fantome', liste: { a: { nom: 'Les Cendres', membres: ['alice::c1', 'bob::c1', 'clara::c1'] } } };
   eq(campagneActive(), null, 'un identifiant inconnu ne filtre rien');
   eq(joueursVisibles().map(p => p.username), ['alice', 'bob', 'clara'],
-     'un identifiant inconnu laisse tout visible');
+     'un identifiant inconnu : toutes les campagnes du MJ');
   campagnes = { actif: 'a', liste: { a: { nom: 'Vide' } } };
   eq(joueursVisibles(), [], 'une campagne sans membres ne montre personne');
+
+  /* Comptes MJ : chacun son ecran, les joueurs refuses. */
+  {
+    let lu = null;
+    const est = new Function('ADMIN_USER', 'sbGetPlayer', extract(D, 'async function estCompteMJ(user)') + ' return estCompteMJ;')(
+      'dm', async u => { lu = u; return { data: { comptesMJ: ['alice'] } }; });
+    globalThis.__testMJ = Promise.resolve(globalThis.__testMJ).then(async () => {
+      eq([await est('dm'), await est('alice'), await est('bob')], [true, true, false], 'comptes MJ : dm et ceux qu il designe, pas les joueurs');
+      eq(lu, 'dm', 'comptes MJ : la liste est lue sur la fiche de dm');
+    });
+    ok(/if \(!\(await estCompteMJ\(user\)\)\) throw new Error/.test(D) && /if \(row && await estCompteMJ\(saved\)\) enterDM\(\);/.test(D), 'connexion et session : seulement les comptes MJ');
+    ok(/localStorage\.setItem\(cleEtatMJ\(\)/.test(D) && /localStorage\.getItem\(cleEtatMJ\(\)\)/.test(D) && /moi\(\) === ADMIN_USER \? DM_STATE_KEY : DM_STATE_KEY \+ ':' \+ moi\(\)/.test(D), 'etat local par MJ, dm garde le sien');
+    ok(/await sauverJoueurMJ\(moi\(\)\);/.test(D) && /return allPlayers\.find\(p => p\.username === moi\(\)\)\?\.data/.test(D), 'campagnes rangees sur la fiche du MJ connecte');
+    ok(/'private:' \+ \[moi\(\), joueur\]/.test(D) && /username: moi\(\), message: msg/.test(D), 'chat : les salons du MJ connecte');
+    ok(!/ADMIN_USER, joueur|username: ADMIN_USER/.test(D), 'chat : plus rien au nom de dm pour un autre MJ');
+  }
 }
 
 /* ══════════ Butin (dm.html) ══════════ */
@@ -5638,6 +5698,88 @@ function ok(cond, label) {
       eq(serveur._rev, 9, 'MJ : ecrit apres la revision du joueur');
       eq(envois, 2, 'MJ : premier envoi refuse, second accepte');
     });
+  }
+
+  /* Bilan 2 : conflit avec une base en retard (mode Polling) — les degats du
+     joueur ne sont plus annules au second essai. */
+  {
+    const code = bout(Dm, 'const _baseMJ = {};', '/* ══════════════════════════════════════════\n   Session / Auth');
+    let serveur = { _rev: 7, characters: { a: { character: { pvActuel: 22, conditions: [] } } } };
+    let lectures = 0;
+    const sbGetPlayer = async () => {
+      lectures++;
+      const copie = JSON.parse(JSON.stringify(serveur));
+      if (lectures === 1) { serveur.characters.a.character.pvActuel = 20; serveur._rev = 8; }
+      return { data: copie };
+    };
+    const sbFetch = async (url, opts) => {
+      const cond = /_rev=eq\.(\d+)/.exec(url);
+      const ecrit = JSON.parse(opts.body).data;
+      if (cond && parseInt(cond[1]) !== serveur._rev) return { ok: true, json: async () => [] };
+      serveur = ecrit;
+      return { ok: true, json: async () => [{ username: 'bo' }] };
+    };
+    const joueursMJ = [{ username: 'bo', data: { _rev: 6, characters: { a: { character: { pvActuel: 30, conditions: [] } } } } }];
+    const { sauverJoueurMJ, poserBase } = new Function('allPlayers', 'sbGetPlayer', 'sbFetch', code + ' return { sauverJoueurMJ, poserBase };')(joueursMJ, sbGetPlayer, sbFetch);
+    poserBase('bo', joueursMJ[0].data);                                   // base en retard : revision 6
+    joueursMJ[0].data.characters.a.character.conditions = ['Prone'];      // le MJ coche Prone
+    const avant = globalThis.__testMJ;
+    globalThis.__testMJ = Promise.resolve(avant).then(() => sauverJoueurMJ('bo')).then(() => {
+      eq([serveur.characters.a.character.pvActuel, serveur.characters.a.character.conditions], [20, ['Prone']], 'MJ : conflit, base en retard — les PV du joueur restent, Prone s ajoute');
+    });
+  }
+
+  /* Bilan 2 : fiche ouverte hors ligne, personnage affiche, editeur admin. */
+  {
+    const fas = extract(Jx, 'function fusionAvecServeur(serveur)');
+    const moteur = bout(Jx, 'function _estObjet(v)', 'function poserBaseJoueur(');
+    const mk = (base, pd) => {
+      const etat = { snap: 0, banniere: 0, pd };
+      const f = new Function('baseJoueur', 'etat', 'saveConflictSnapshot', 'showConflictBanner', 'setTimeout',
+        moteur + 'let playerData = etat.pd; const currentUser = "aria";' + fas + ' return fusionAvecServeur;')(
+        () => base, etat, () => { etat.snap++; return true; }, () => { etat.banniere++; }, fn => fn());
+      return [f, etat];
+    };
+    const srv = { _rev: 9, activeCharId: 'b', characters: { a: { character: { pvActuel: 30 } }, b: { character: {} } } };
+    let [f, etat] = mk(null, { _rev: 3, activeCharId: 'a', characters: { a: { character: { pvActuel: 22, notes: 'hors ligne' } }, b: { character: {} } } });
+    const r1 = f(srv);
+    eq([etat.snap, etat.banniere, r1.characters.a.character.pvActuel], [1, 1, 30], 'sans base : la version locale est mise de cote avant d etre remplacee');
+    eq(r1.activeCharId, 'a', 'le personnage affiche reste celui de cet appareil');
+    const base = { _rev: 3, activeCharId: 'a', characters: { a: { character: { pvActuel: 30 } }, b: { character: {} } } };
+    [f, etat] = mk(base, { _rev: 3, activeCharId: 'a', characters: { a: { character: { pvActuel: 22 } }, b: { character: {} } } });
+    const r2 = f({ ...srv, characters: { a: { character: { pvActuel: 30, conditions: ['Prone'] } }, b: { character: {} } } });
+    eq([etat.snap, r2.characters.a.character.pvActuel, r2.characters.a.character.conditions, r2.activeCharId], [0, 22, ['Prone'], 'a'], 'avec base : fusion, rien de mis de cote, personnage garde');
+    ok(/if \(!lireAttente\(savedUser\)\) poserBaseJoueur\(data, true\);/.test(Jx), 'ouverture hors ligne : la copie locale sert de base');
+    ok((Jx.match(/remplacerDonnees\(fusionAvecServeur\(/g) || []).length === 2 && !/remplacerDonnees\(base \? fusionDonnees/.test(Jx), 'temps reel et rattrapage passent par fusionAvecServeur');
+    ok(/if \(cb\.checked === cb\.defaultChecked\) return;/.test(Jx) && !/c\.conditions = \[\];\s+document\.querySelectorAll\('\.ae-condition'\)/.test(Jx), 'admin : seules les cases touchees changent les conditions');
+    ok(/'Grappled','Incapacitated','Invisible','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious','Concentrating'\]/.test(Jx) && !/'Slowed'/.test(Jx), 'admin : conditions 2024, sans Slowed');
+  }
+
+  /* Bilan 2 : service worker et calendrier. */
+  {
+    const sw = staged('service-worker.js');
+    ok(/cache\.add\(new Request\(url, \{ cache: 'reload' \}\)\)/.test(sw) && !/Promise\.allSettled/.test(sw), 'SW : pre-cache sans le cache HTTP, JS/CSS obligatoires');
+    const cal = staged('calendrier.html');
+    const fc = new Function(extract(cal, 'function fusionCal(base, local, serveur)') + ' return fusionCal;')();
+    const b = { currentDay: 5, events: { '12': { note: 'a' } } };
+    eq(fc(b, { currentDay: 5, events: { '12': { note: 'a' }, '15': { note: 'MJ' } } }, { currentDay: 5, events: { '12': { note: 'a' }, '20': { note: 'joueur' } } }).events,
+       { '12': { note: 'a' }, '20': { note: 'joueur' }, '15': { note: 'MJ' } }, 'calendrier : les notes des deux cotes restent');
+    eq(fc(b, { currentDay: 5, events: {} }, { currentDay: 6, events: { '12': { note: 'a' } } }), { currentDay: 6, events: {} }, 'calendrier : une suppression locale part, le jour du serveur reste');
+    ok(/window\.addEventListener\('online', \(\) => \{ if \(calEnAttente\(\)\) saveToServer\(\); \}\);/.test(cal) && /return !!base &&/.test(cal), 'calendrier : renvoi au retour du reseau, pas de resurrection sans base');
+  }
+
+  /* Bilan 2 : listes changees des deux cotes. */
+  {
+    const { fusionTableaux } = new Function(bout(Jx, 'function _estObjet(v)', 'function poserBaseJoueur(') + ' return { fusionTableaux };')();
+    eq(fusionTableaux([], ['Prone'], ['Poisoned']), ['Prone', 'Poisoned'], 'listes : Prone du joueur et Poisoned du MJ gardes');
+    const pot2 = { name: 'Potion', qty: 2 }, pot1 = { name: 'Potion', qty: 1 }, butin = { name: 'Gemme', qty: 1 }, epee = { name: 'Epee', qty: 1 };
+    eq(fusionTableaux([epee, pot2], [epee, pot1], [epee, pot2, butin]), [epee, pot1, butin], 'inventaire : potion bue par le joueur, butin du MJ ajoute');
+    eq(fusionTableaux([epee, pot2], [epee, pot2, butin], [pot2]), [pot2, butin], 'inventaire : objet retire par le MJ retire, ajout du joueur garde');
+    eq(fusionTableaux([], ['Prone'], ['Prone']), ['Prone'], 'listes : un meme ajout des deux cotes une seule fois');
+    const fj = fusionDonnees({ _rev: 1, c: { conditions: [] } }, { _rev: 1, c: { conditions: ['Prone'] } }, { _rev: 2, c: { conditions: ['Poisoned'] } });
+    eq(fj.c.conditions, ['Prone', 'Poisoned'], 'fusion joueur : les deux conditions restent');
+    const fm = new Function(bout(Dm, 'const _baseMJ = {};', 'function poserBase(') + ' return fusionMJ;')();
+    eq(fm({ inv: [epee] }, { inv: [epee, butin] }, { inv: [epee, pot1] }).inv, [epee, butin, pot1], 'fusion MJ : butin du MJ et achat du joueur gardes');
   }
 
   /* Branchements. */
