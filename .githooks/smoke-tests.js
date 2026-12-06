@@ -5208,9 +5208,11 @@ function ok(cond, label) {
      On les déclare ici en `var` : les déclarations de fonction d'un eval sloppy
      fuient vers cette portée, et leurs variables libres s'y résolvent. */
   var ADMIN_USER = 'dm';
+  var currentUser = 'dm';
   var campagnes = { actif: '', liste: {} };
   var allPlayers = [];
   eval([
+    extract(D, 'function moi()'),
     extract(D, 'function clePerso(username, charId)'),
     extract(D, 'function campagnesTriees()'),
     extract(D, 'function campagneActive()'),
@@ -5230,12 +5232,10 @@ function ok(cond, label) {
 
   eq(clePerso('alice', 'c1'), 'alice::c1', 'clé d\'un personnage');
 
-  /* ── Sans campagne choisie : rien ne change ── */
+  /* ── Un MJ sans campagne ne voit personne : il ne voit que SES tables ── */
   eq(campagneActive(), null, 'aucune campagne active par défaut');
-  eq(joueursVisibles().map(p => p.username), ['alice', 'bob', 'clara'],
-     'sans filtre : tous les joueurs, jamais le MJ');
-  eq(persosVisibles(allPlayers[1]).map(([cid]) => cid), ['c1', 'c2'], 'sans filtre : tous les personnages');
-  ok(persoVisible('clara', 'c1'), 'sans filtre : un personnage passe');
+  eq(joueursVisibles().map(p => p.username), [], 'sans campagne : personne, pas tout le site');
+  ok(!persoVisible('clara', 'c1'), 'sans campagne : un personnage du site reste masqué');
 
   /* ── Une campagne choisie : seuls ses personnages ── */
   campagnes = {
@@ -5255,6 +5255,16 @@ function ok(cond, label) {
 
   campagnes.actif = 'b';
   eq(joueursVisibles().map(p => p.username), ['alice', 'clara'], 'changer de campagne change la table');
+  campagnes.actif = '';
+  eq(joueursVisibles().map(p => p.username), ['alice', 'bob', 'clara'], 'toutes MES campagnes : leurs joueurs, jamais le MJ');
+  campagnes.liste.b.membres = ['alice::c2'];
+  eq(joueursVisibles().map(p => p.username), ['alice', 'bob'], 'un joueur hors de mes campagnes reste masqué');
+  ok(!persoVisible('clara', 'c1'), 'toutes mes campagnes : clara hors table');
+  currentUser = 'alice';
+  eq(joueursVisibles().map(p => p.username), ['bob'], 'un autre MJ ne se voit pas lui-même');
+  currentUser = 'dm';
+  campagnes.liste.b.membres = ['alice::c2', 'clara::c1'];
+  campagnes.actif = 'b';
   eq(persosVisibles(allPlayers[1]).map(([cid]) => cid), ['c2'], 'le même joueur, l\'autre personnage');
 
   /* ── Le personnage représentatif suit le filtre ──
@@ -5272,12 +5282,28 @@ function ok(cond, label) {
   /* ── Tri et robustesse ── */
   campagnes = { actif: '', liste: { z: { nom: 'Ayakan' }, a: { nom: 'Les Cendres' } } };
   eq(campagnesTriees().map(([, c]) => c.nom), ['Ayakan', 'Les Cendres'], 'campagnes triées par nom');
-  campagnes = { actif: 'fantome', liste: {} };
+  campagnes = { actif: 'fantome', liste: { a: { nom: 'Les Cendres', membres: ['alice::c1', 'bob::c1', 'clara::c1'] } } };
   eq(campagneActive(), null, 'un identifiant inconnu ne filtre rien');
   eq(joueursVisibles().map(p => p.username), ['alice', 'bob', 'clara'],
-     'un identifiant inconnu laisse tout visible');
+     'un identifiant inconnu : toutes les campagnes du MJ');
   campagnes = { actif: 'a', liste: { a: { nom: 'Vide' } } };
   eq(joueursVisibles(), [], 'une campagne sans membres ne montre personne');
+
+  /* Comptes MJ : chacun son ecran, les joueurs refuses. */
+  {
+    let lu = null;
+    const est = new Function('ADMIN_USER', 'sbGetPlayer', extract(D, 'async function estCompteMJ(user)') + ' return estCompteMJ;')(
+      'dm', async u => { lu = u; return { data: { comptesMJ: ['alice'] } }; });
+    globalThis.__testMJ = Promise.resolve(globalThis.__testMJ).then(async () => {
+      eq([await est('dm'), await est('alice'), await est('bob')], [true, true, false], 'comptes MJ : dm et ceux qu il designe, pas les joueurs');
+      eq(lu, 'dm', 'comptes MJ : la liste est lue sur la fiche de dm');
+    });
+    ok(/if \(!\(await estCompteMJ\(user\)\)\) throw new Error/.test(D) && /if \(row && await estCompteMJ\(saved\)\) enterDM\(\);/.test(D), 'connexion et session : seulement les comptes MJ');
+    ok(/localStorage\.setItem\(cleEtatMJ\(\)/.test(D) && /localStorage\.getItem\(cleEtatMJ\(\)\)/.test(D) && /moi\(\) === ADMIN_USER \? DM_STATE_KEY : DM_STATE_KEY \+ ':' \+ moi\(\)/.test(D), 'etat local par MJ, dm garde le sien');
+    ok(/await sauverJoueurMJ\(moi\(\)\);/.test(D) && /return allPlayers\.find\(p => p\.username === moi\(\)\)\?\.data/.test(D), 'campagnes rangees sur la fiche du MJ connecte');
+    ok(/'private:' \+ \[moi\(\), joueur\]/.test(D) && /username: moi\(\), message: msg/.test(D), 'chat : les salons du MJ connecte');
+    ok(!/ADMIN_USER, joueur|username: ADMIN_USER/.test(D), 'chat : plus rien au nom de dm pour un autre MJ');
+  }
 }
 
 /* ══════════ Butin (dm.html) ══════════ */
