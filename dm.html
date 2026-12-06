@@ -3170,8 +3170,11 @@ function attachPlayerPanelEvents(panel, key, username, charId) {
   });
 
   panel.querySelector('[data-key].rest-long')?.addEventListener('click', () => {
-    /* Juste a cote de l'Inspiration : un clic de travers remettait tout a neuf. */
-    if (confirm(`Repos long pour ${charName} ? PV, emplacements, ressources et dés de vie reviennent.`)) longRest(username, charId, key);
+    /* Juste a cote de l'Inspiration : un clic de travers remettait tout a neuf.
+       Le nom est relu ici : charName n'existe que dans renderPlayerPanel, et
+       le citer levait une ReferenceError qui bloquait tout le repos. */
+    const nomPerso = allPlayers.find(p => p.username === username)?.data?.characters?.[charId]?.name || 'ce personnage';
+    if (confirm(`Repos long pour ${nomPerso} ? PV, emplacements, ressources et dés de vie reviennent.`)) longRest(username, charId, key);
   });
 
   panel.querySelectorAll('.hp-qbtn').forEach(btn => {
@@ -3463,6 +3466,36 @@ function getPlayerData(username) {
   return allPlayers.find(p => p.username === username)?.data || null;
 }
 
+/* Suites des degats sur un joueur, regles 2024 — panneau et actions de groupe.
+   - Ce qui depasse les PV restants atteint les PV max : mort instantanee.
+   - Deja a 0 PV, des degats qui passent les PV temporaires : un echec.
+   - Tomber a 0 PV rend Inconscient (donc Neutralise) : fin de la concentration.
+   - Sinon, concentre : jet DD max(10, moitie des degats), plafond 30. Les
+     degats absorbes par les PV temporaires comptent aussi, comme sur la fiche.
+   Un coup critique a 0 PV (deux echecs) se coche a la main.
+   Rend la liste des messages a afficher. */
+function suitesDegatsJoueur(c, avant, degats, r) {
+  const msgs = [];
+  const max = parseInt(c.pvMax) || 0;
+  if (r.applique > 0 && max > 0) {
+    const excedent = avant > 0 ? r.applique - avant : r.applique;
+    if (excedent >= max) { c.mortEchecs = 3; msgs.push('dégâts massifs — mort instantanée'); }
+    else if (avant <= 0) {
+      c.mortEchecs = Math.min(3, (parseInt(c.mortEchecs) || 0) + 1);
+      msgs.push(c.mortEchecs >= 3 ? '3e échec — mort' : `échec au jet contre la mort (${c.mortEchecs}/3)`);
+    }
+  }
+  const concentre = c.concentration || (c.conditions || []).includes('Concentrating');
+  if (concentre && degats > 0) {
+    if (r.hp <= 0) {
+      c.concentration = '';
+      c.conditions = (c.conditions || []).filter(x => x !== 'Concentrating');
+      msgs.push('à 0 PV, concentration rompue');
+    } else msgs.push(`jet de concentration DD ${Math.min(30, Math.max(10, Math.floor(degats / 2)))}`);
+  }
+  return msgs;
+}
+
 function applyHpDelta(username, charId, key, delta) {
   const data = getPlayerData(username);
   if (!data) return;
@@ -3475,9 +3508,8 @@ function applyHpDelta(username, charId, key, delta) {
        des degats donnent un echec au jet de mort. */
     const r = applyDamageWithTemp({ hp: avant, temp: c.pvTemp }, -delta);
     c.pvActuel = r.hp; c.pvTemp = r.temp;
-    if (avant === 0 && r.applique > 0) c.mortEchecs = Math.min(3, (parseInt(c.mortEchecs) || 0) + 1);
-    if (r.applique > 0 && (c.concentration || (c.conditions || []).includes('Concentrating')))
-      dmToast(`${c.characterName || username} : jet de concentration DD ${Math.min(30, Math.max(10, Math.floor(r.applique / 2)))}`, false, 'target');
+    const suites = suitesDegatsJoueur(c, avant, -delta, r);
+    if (suites.length) dmToast(`${c.characterName || username} : ${suites.join(' · ')}`, false, 'target');
   } else {
     c.pvActuel = Math.max(0, Math.min(max, avant + delta));
     /* Revenir au-dessus de 0 remet les jets de mort a zero. */
@@ -3496,6 +3528,9 @@ function playerCondition(username, charId, key, cond, add) {
   c.conditions = Array.isArray(c.conditions) ? c.conditions : [];
   if (add && !c.conditions.includes(cond)) c.conditions.push(cond);
   if (!add) c.conditions = c.conditions.filter(x => x !== cond);
+  /* Sur la fiche, retirer la condition appelle breakConcentration : le sort
+     maintenu restait affiche (bandeau, badge) et redemandait des jets. */
+  if (!add && cond === 'Concentrating') c.concentration = '';
   updatePanel(key);
   schedulePlayerSave(username, data);
 }
@@ -3745,6 +3780,7 @@ function setCombatantCondition(key, cond, add) {
   const present = cible.conditions.includes(cond);
   if (add && !present) cible.conditions.push(cond);
   if (!add) cible.conditions = cible.conditions.filter(x => x !== cond);
+  if (!add && cond === 'Concentrating' && kind === 'p') cible.concentration = '';
   apresSauvegarde();
   updatePanel(key);
   return add ? !present : present;
@@ -3940,8 +3976,9 @@ document.addEventListener('DOMContentLoaded', function initGroupActions() {
     list.forEach(t => {
       if (signe < 0) {
         const r = applyDamageWithTemp(t, n);
+        const suites = t.char ? suitesDegatsJoueur(t.char, t.hp, n, r) : [];
         setCombatantHp(t.id, r.hp, r.temp);
-        resume.push(t.label + ' −' + r.applique + (r.absorbe ? ' (' + r.absorbe + ' absorbés)' : ''));
+        resume.push(t.label + ' −' + r.applique + (r.absorbe ? ' (' + r.absorbe + ' absorbés)' : '') + (suites.length ? ' — ' + suites.join(', ') : ''));
       } else {
         const r = applyHealing(t, n);
         setCombatantHp(t.id, r.hp);
@@ -3989,8 +4026,9 @@ document.addEventListener('DOMContentLoaded', function initGroupActions() {
       const t = combatantState(r.id); if (!t) return;
       const degats = r.reussi ? Math.floor(n / 2) : n;
       const res = applyDamageWithTemp(t, degats);
+      const suites = t.char && degats > 0 ? suitesDegatsJoueur(t.char, t.hp, degats, res) : [];
       setCombatantHp(t.id, res.hp, res.temp);
-      resume.push(t.label + ' −' + res.applique);
+      resume.push(t.label + ' −' + res.applique + (suites.length ? ' — ' + suites.join(', ') : ''));
     });
     renderInitChips(); renderTargets();
     dmToast('DD ' + dernierJet.dc + ' — ' + resume.join(' · '));

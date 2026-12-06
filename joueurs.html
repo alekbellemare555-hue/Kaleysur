@@ -6070,12 +6070,14 @@ function applyHpChange(delta) {
   const c = C();
   const max = parseInt(c.pvMax) || 0;
   const before = parseInt(c.pvActuel) || 0;
+  let resteDegats = 0; // degats qui passent les PV temporaires
   // Les dégâts consomment d'abord les PV temporaires
   if (delta < 0) {
     const temp = parseInt(c.pvTemp) || 0;
     const absorbed = Math.min(temp, -delta);
     c.pvTemp = temp - absorbed;
     const remaining = delta + absorbed; // remaining ≤ 0
+    resteDegats = -remaining;
     c.pvActuel = Math.max(0, Math.min(max, before + remaining));
     // Sync champ pvTemp (même si focusé — la valeur change depuis l'extérieur)
     const inpTemp = document.querySelector('[data-f="pvTemp"]');
@@ -6085,6 +6087,24 @@ function applyHpChange(delta) {
   }
   // Regagner le moindre PV a 0 met fin aux jets de mort (PHB)
   if (before <= 0 && c.pvActuel > 0) { c.mortSucces = 0; c.mortEchecs = 0; }
+  /* Degats a 0 PV, regles 2024 (l'ecran du MJ les appliquait deja) :
+     - ce qui depasse les PV restants atteint les PV max : mort instantanee ;
+     - deja a 0 PV, des degats qui passent les PV temporaires : un echec.
+     Un coup critique (deux echecs) se coche a la main sur les pastilles. */
+  if (resteDegats > 0 && max > 0) {
+    const excedent = before > 0 ? resteDegats - before : resteDegats;
+    let mort = null;
+    if (excedent >= max) { c.mortEchecs = 3; mort = '☠ Massive damage — instant death'; }
+    else if (before <= 0) {
+      c.mortEchecs = Math.min(3, (parseInt(c.mortEchecs) || 0) + 1);
+      mort = c.mortEchecs >= 3 ? '☠ Third failed death save — the character dies' : '✗ Damage at 0 HP — one death save failure';
+    }
+    if (mort) {
+      if (typeof renderHero === 'function') renderHero();
+      if (typeof renderCombat === 'function') renderCombat();
+      if (typeof showToast === 'function') showToast(mort, null, 4200);
+    }
+  }
   pushHpLog(delta, c.pvActuel, max);
   updateHpBar();
   renderHpLog();
@@ -17240,13 +17260,39 @@ document.addEventListener('keydown', e => {
 /* ── 17. Jet de concentration auto — dégâts sur perso concentré ── */
 (function () {
   const _orig = applyHpChange;
+  /* Les boutons −1 / −5 entrent un meme coup en plusieurs clics : un jet par
+     clic multipliait les chances de rompre. Les degats d'une meme rafale
+     (moins de RAFALE_MS entre deux clics) sont cumules en un seul jet. */
+  const RAFALE_MS = 1200;
+  let cumul = 0, minuteur = null, persoRafale = null;
   applyHpChange = function (delta) {
     _orig.apply(this, arguments);
     if (delta < 0 && playerData) {
       const c = C();
-      const conditions = c.conditions || [];
-      if (conditions.includes('Concentrating')) {
-        const dmg = Math.abs(delta);
+      if (!(c.conditions || []).includes('Concentrating')) return;
+      /* Tombe a 0 PV (inconscient) : la concentration est rompue, sans jet. */
+      if ((parseInt(c.pvActuel) || 0) <= 0) {
+        clearTimeout(minuteur); minuteur = null; cumul = 0;
+        breakConcentration();
+        return;
+      }
+      const id = playerData.activeCharId;
+      if (persoRafale !== id) cumul = 0; // autre personnage : nouvelle rafale
+      persoRafale = id;
+      cumul += Math.abs(delta);
+      clearTimeout(minuteur);
+      minuteur = setTimeout(() => {
+        const dmg = cumul;
+        cumul = 0; minuteur = null;
+        /* Changement de personnage pendant la rafale : pas de jet sur l'autre. */
+        if (playerData?.activeCharId === persoRafale) jetConcentration(dmg);
+      }, RAFALE_MS);
+    }
+  };
+  function jetConcentration(dmg) {
+      const c = C();
+      if (!c || !(c.conditions || []).includes('Concentrating')) return;
+      {
         /* Arrondi a l'inferieur et plafond a 30 : le site arrondissait au
            superieur (25 degats → 13 au lieu de 12). */
         const dc = ddConcentration(dmg);
@@ -17262,11 +17308,10 @@ document.addEventListener('keydown', e => {
           { total, detail: `${roll} ${saveBonus >= 0 ? '+' : '−'} ${Math.abs(saveBonus)} = ${total} · `
                          + (succeeded ? '✓ Concentration kept' : '✗ Concentration broken') },
           roll === 20 ? ' nat20' : roll === 1 ? ' nat1' : '');
-        /* Jet rate, ou tombe a 0 PV (inconscient) : la concentration est rompue. */
+        /* Jet rate, ou tombe a 0 PV entre-temps : la concentration est rompue. */
         if (!succeeded || (parseInt(c.pvActuel) || 0) <= 0) breakConcentration();
       }
-    }
-  };
+  }
 })();
 </script>
 

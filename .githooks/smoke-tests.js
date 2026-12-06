@@ -1509,6 +1509,15 @@ function ok(cond, label) {
     ok(/bonusSauvegarde\(c, 'saveCon', 'con'\)/.test(cc), 'concentration : le bonus de sauvegarde, mods compris');
     ok(!/showDiceRoll\(/.test(cc), 'concentration : plus de showDiceRoll, qui consommait l Inspiration');
     ok(!/maintenue/.test(cc), 'concentration : plus de message en francais');
+    /* Les clics −1 / −5 d un meme coup : un seul jet sur le total. A 0 PV, la
+       concentration tombe sans jet. */
+    const cc2 = J.slice(J.indexOf('Jet de concentration auto'), J.indexOf('Jet de concentration auto') + 3200);
+    ok(/const RAFALE_MS = 1200;/.test(cc2) && /cumul \+= Math\.abs\(delta\);/.test(cc2) && /jetConcentration\(dmg\)/.test(cc2), 'concentration : un jet par rafale de degats');
+    ok(/if \(\(parseInt\(c\.pvActuel\) \|\| 0\) <= 0\) \{\s+clearTimeout\(minuteur\); minuteur = null; cumul = 0;\s+breakConcentration\(\);/.test(cc2), 'concentration : rompue a 0 PV sans jet');
+    /* Fiche : degats a 0 PV et mort instantanee, comme l ecran du MJ. */
+    const hp = extract(J, 'function applyHpChange(delta)');
+    ok(/resteDegats = -remaining;/.test(hp) && /const excedent = before > 0 \? resteDegats - before : resteDegats;/.test(hp), 'fiche : excedent de degats calcule apres les PV temporaires');
+    ok(/if \(excedent >= max\) \{ c\.mortEchecs = 3;/.test(hp) && /else if \(before <= 0\) \{\s+c\.mortEchecs = Math\.min\(3, \(parseInt\(c\.mortEchecs\) \|\| 0\) \+ 1\);/.test(hp), 'fiche : mort instantanee et echec a 0 PV');
   }
 
   /* ── Sur telephone, les sections qui apparaissent ont leur onglet ── */
@@ -4104,6 +4113,43 @@ function ok(cond, label) {
      'degats nuls : rien ne bouge');
   eq(applyDamageWithTemp({ hp:30, temp:0 }, -5), { hp:30, temp:0, absorbe:0, applique:0 },
      'degats negatifs ignores');
+
+  /* Suites des degats sur un joueur (panneau et groupe) : jets de mort,
+     mort instantanee, concentration. */
+  {
+    eval(extract(D, 'function suitesDegatsJoueur(c, avant, degats, r)'));
+    const coup = (c, avant, d) => { const r = applyDamageWithTemp({ hp: avant, temp: c.pvTemp }, d); return [suitesDegatsJoueur(c, avant, d, r), r]; };
+    let c = { pvMax: 20, mortEchecs: 1 };
+    coup(c, 0, 4);
+    eq(c.mortEchecs, 2, 'MJ : degats a 0 PV, un echec');
+    c = { pvMax: 20, mortEchecs: 0, pvTemp: 5 };
+    coup(c, 0, 4);
+    eq(c.mortEchecs, 0, 'MJ : a 0 PV, des degats absorbes par les PV temporaires ne donnent pas d echec');
+    c = { pvMax: 20, mortEchecs: 0 };
+    const [m1] = coup(c, 8, 30);
+    eq([c.mortEchecs, /mort instantan/.test(m1.join())], [3, true], 'MJ : 8 PV, 30 degats sur 20 max : mort instantanee');
+    c = { pvMax: 20, mortEchecs: 0 };
+    coup(c, 8, 27);
+    eq(c.mortEchecs, 0, 'MJ : excedent 19 sur 20 max : pas de mort instantanee');
+    c = { pvMax: 20, concentration: 'Hold Person', conditions: ['Concentrating', 'Poisoned'] };
+    const [m2] = coup(c, 8, 12);
+    eq([c.concentration, c.conditions, /concentration rompue/.test(m2.join())], ['', ['Poisoned'], true], 'MJ : tomber a 0 PV met fin a la concentration');
+    c = { pvMax: 40, concentration: 'Bless', conditions: ['Concentrating'], pvTemp: 10 };
+    const [m3] = coup(c, 30, 8);
+    ok(/DD 10/.test(m3.join()) && c.concentration === 'Bless', 'MJ : degats absorbes par les PV temporaires : jet de concentration quand meme');
+    c = { pvMax: 40, concentration: 'Bless', conditions: ['Concentrating'] };
+    ok(/DD 15/.test(coup(c, 40, 31)[0].join()), 'MJ : 31 degats, DD 15');
+    ok(/const suites = t\.char \? suitesDegatsJoueur\(t\.char, t\.hp, n, r\) : \[\];/.test(D)
+       && /const suites = t\.char && degats > 0 \? suitesDegatsJoueur\(t\.char, t\.hp, degats, res\) : \[\];/.test(D),
+       'MJ : les degats de groupe ont les memes suites');
+    ok(/if \(!add && cond === 'Concentrating'\) c\.concentration = '';/.test(D)
+       && /if \(!add && cond === 'Concentrating' && kind === 'p'\) cible\.concentration = '';/.test(D),
+       'MJ : retirer Concentrating met fin au sort maintenu');
+    /* Le repos long du panneau citait charName, qui n existe que dans
+       renderPlayerPanel : ReferenceError, rien ne se passait. */
+    const ev = extract(D, 'function attachPlayerPanelEvents(panel, key, username, charId)');
+    ok(!/\$\{charName\}/.test(ev) && /const nomPerso = allPlayers\.find/.test(ev), 'MJ : le repos long du panneau ne cite plus une variable absente');
+  }
 
   // Soins plafonnes au maximum
   eq(applyHealing({ hp:20, hpMax:30 }, 25), { hp:30, rendu:10 }, 'soin plafonne au maximum');
