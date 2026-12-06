@@ -6977,7 +6977,8 @@ function ficheSort(item, extra) {
     degat: dm ? dm[1].replace(/\s+/g, '') : '',
     typeDegat: dm ? dm[2].charAt(0).toUpperCase() + dm[2].slice(1).toLowerCase() : '',
     portee: item.range || '',
-    action: [item.castingTime || 'Action', item.ritual ? '(Ritual)' : ''].filter(Boolean).join(' '),
+    /* Rituel : ecrit « … or R » dans castingTime (convention du fichier). */
+    action: [(item.castingTime || 'Action').replace(/ or R$/, ''), (item.ritual || / or R$/.test(item.castingTime || '')) ? '(Ritual)' : ''].filter(Boolean).join(' '),
     conc: !!item.concentration,
     desc: bloc ? bloc + '\n\n' + desc : desc,
     _open: false,

@@ -120,4 +120,19 @@ if (pageStagee && fs.existsSync(__dirname + '/gen-sitemap.js')) {
   }
 }
 
+/* ── 5. Index de recherche du lore ──
+   Dieux, organisations et personnages : leurs entrees suivent les pages. */
+if (staged.some(f => /^lore\/(dieux|organisations|personnages)\.html$/.test(f)) && fs.existsSync(__dirname + '/gen-index-lore.js')) {
+  try {
+    const avant = fs.readFileSync('search-index.json', 'utf8');
+    execSync(`node "${__dirname}/gen-index-lore.js"`, { stdio: 'pipe' });
+    if (fs.readFileSync('search-index.json', 'utf8') !== avant) {
+      sh('git add search-index.json');
+      console.log('✓ search-index.json régénéré (lore)');
+    }
+  } catch (e) {
+    console.error('Index du lore non régénéré :', e.message);
+  }
+}
+
 console.log('✓ Pre-commit OK');

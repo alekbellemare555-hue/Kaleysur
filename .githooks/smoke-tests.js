@@ -5226,6 +5226,45 @@ function ok(cond, label) {
   ok(/class="tab-unread\$\{n \? ' visible' : ''\}"/.test(D), 'barre MJ : pastille de non-lus sur le salon');
 }
 
+/* ══════════ Bilan 2 : wiki, recherche, carte, chat du wiki, SW, sorts ══════════ */
+{
+  const W = staged('js/wiki.js');
+  const idx = JSON.parse(staged('search-index.json'));
+  /* Chaque ancre de l'index existe dans sa page (les dieux menaient a des
+     Trinites disparues). */
+  const mortes = idx.filter(e => e.url.includes('#')).filter(e => {
+    const [page, ancre] = e.url.split('#');
+    try { return !staged(page).includes('id="' + ancre + '"'); } catch { return true; }
+  }).map(e => e.url);
+  eq(mortes, [], 'recherche : aucune ancre morte dans search-index.json');
+  /* Chaque fiche d'organisation ou de personnage est trouvable. */
+  ['lore/organisations.html', 'lore/personnages.html'].forEach(p => {
+    const ids = [...staged(p).matchAll(/class="char-sheet" id="([^"]+)"/g)].map(m => m[1]);
+    eq(ids.filter(id => !idx.some(e => e.url === p + '#' + id)), [], 'recherche : toutes les fiches de ' + p + ' indexees');
+  });
+  ok(idx.some(e => e.title === 'Mathair' && e.url === 'lore/dieux.html#trinite-nature'), 'recherche : Mathair dans la Trinite de la Nature');
+  ok(!/_SEARCH_INDEX_FALLBACK = \[/.test(W), 'recherche : plus de copie de secours perimee');
+  const sa = new Function(/const sansAccents = (t => [^;]+);/.exec(W)[0] + ' return sansAccents;')();
+  eq([sa('Éllirhom'), sa('Narkûn'), sa('Cïaaïn')], ['ellirhom', 'narkun', 'ciaain'], 'recherche : sans accents');
+  ok(/e\.key === 'Enter'[\s\S]{0,120}window\.location\.href = \(liens\[i\] \|\| liens\[0\]\)\.href;/.test(W), 'recherche : Entree ouvre le resultat');
+  ok(/\.then\(data => \{ SEARCH_INDEX = data; if \(typeof window\._initRandomPageBtn === 'function'\) window\._initRandomPageBtn\(\); \}\)/.test(W), 'Page Aleatoire : creee quand l index arrive');
+  ok(/html \{ scroll-padding-top: calc\(var\(--nav-h\) \+ 1rem\); \}/.test(staged('css/style.css')), 'ancres : titre sous la barre fixe');
+  ok(/touch-action: none;/.test(staged('css/style.css')), 'carte : la page ne defile plus sous le doigt');
+  const carte = staged('carte.html');
+  ok(/if \(deplace > 5 \|\| \(tactile && toucheDeplace > 10\)\) \{ deplace = 0; return; \}/.test(carte) && /zoomVers\(scale \* nouvel \/ ecartPince, cx, cy\);/.test(carte), 'carte : glisser n ouvre pas de page, pincement pour zoomer');
+  ok(/if \(tactile && zoneTactile !== zone\)/.test(carte), 'carte tactile : premier toucher = fiche de la zone');
+  const sw = staged('service-worker.js');
+  ok(/const delai = setTimeout\(\(\) => depuisCache\(\)\.then\(servir\), 3000\);/.test(sw), 'SW : reseau d abord, cache apres 3 s');
+  const ch = staged('js/chat.js');
+  ok((ch.match(/Object\.assign\(dmConvs, frais\)/g) || []).length === 2, 'chat du wiki : conversations remplacees, pas dupliquees');
+  ok(/\.then\(r => \{ if \(!r \|\| !r\.ok\) echec\(\); \}\)/.test(ch), 'chat du wiki : echec d envoi prive signale');
+  const sorts = JSON.parse(staged('spells-2024.json').replace(/^﻿/, ''));
+  eq(sorts.filter(s => /^crown of madness$/i.test(s.name)).length, 1, 'sorts : Crown of Madness une seule fois');
+  /* Rituels : la convention du fichier (« or R ») est lue par la fiche et le compendium. */
+  ok(/\(item\.ritual \|\| \/ or R\$\/\.test\(item\.castingTime \|\| ''\)\) \? ' · Ritual'/.test(staged('js/compendium.js')), 'compendium : rituel reconnu');
+  eq(ficheSort({ name: 'Detect Magic', level: 1, castingTime: 'Action or R', desc: '' }).action, 'Action (Ritual)', 'fiche : rituel reconnu dans le temps d incantation');
+}
+
 /* ══════════ Campagnes (dm.html) ══════════ */
 {
   const D = staged('dm.html');

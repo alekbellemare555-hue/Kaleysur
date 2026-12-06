@@ -61,6 +61,11 @@ body {
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--gold-dark); }
 
+/* Ancres (table des matieres, resultats de recherche) : le titre vise
+   s'arrete sous la barre fixe au lieu de passer dessous. */
+html { scroll-padding-top: calc(var(--nav-h) + 1rem); }
+.search-result-item.choisi { background: var(--bg-hover, rgba(201,162,39,0.12)); }
+
 /* --- Top navigation --------------------------------------- */
 .top-nav {
   position: fixed;
@@ -2269,6 +2274,7 @@ footer span { color: var(--gold-text); }
       position: relative;
       cursor: grab;
       user-select: none;
+      touch-action: none;   /* glisser et pincer agissent sur la carte, pas sur la page */
       background: #1a1208;
     }
     .map-viewport:active { cursor: grabbing; }
