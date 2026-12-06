@@ -2303,7 +2303,9 @@ function choisirCampagne(id) {
     .filter(k => k.startsWith('p::'))
     .forEach(k => {
       const [, u, cid] = k.split('::');
-      if (!persoVisible(u, cid)) delete openPanels[k];
+      /* Fermer pour de bon : un simple delete laissait le panneau a l'ecran,
+         fige, et le personnage gardait son tour d'initiative. */
+      if (!persoVisible(u, cid)) { closePanel(k); removeInitCombatant(k); }
     });
   renderSelecteurCampagne();
   renderSidebar();
@@ -2702,7 +2704,9 @@ function saveCurrentEncounter() {
   }
   const name = prompt('Nom de la rencontre :', '');
   if (!name || !name.trim()) return;
-  const tpl = e => ({ name: e.name, avatar: e.avatar, hpMax: e.hpMax, ac: e.ac, initiative: parseInt(e.initiative) || 0 });
+  /* statKey : la fiche du bestiaire (bloc de stats, sauvegardes) suit la rencontre. */
+  const tpl = e => ({ name: e.name, avatar: e.avatar, hpMax: e.hpMax, ac: e.ac, initiative: parseInt(e.initiative) || 0,
+                      ...(e.statKey ? { statKey: e.statKey } : {}) });
   const id = 'enc-' + Date.now();
   encounters[id] = { id, name: name.trim(), monsters: openM.map(tpl), friendlies: openF.map(tpl) };
   renderEncounters();
@@ -2997,7 +3001,8 @@ function renderPlayerPanel(panel, key) {
           ${c.ca !== undefined ? `<span class="pbadge">AC ${dmCalc(c).ac}</span>` : ''}
           <span class="pbadge pbadge-pp" title="Perception passive">${ic('eye')} ${dmCalc(c).passivePerc}</span>
           ${c.initiative !== undefined ? `<span class="pbadge">${fmtInit(dmCalc(c).init)} Init</span>` : ''}
-          ${c.vitesse ? `<span class="pbadge">${esc(String(c.vitesse))} ft</span>` : ''}
+          ${c.vitesse ? `<span class="pbadge">${esc(String(parseInt(c.vitesse) ? Math.max(0, parseInt(c.vitesse) - 5 * Math.min(5, parseInt(c.exhaustion) || 0)) : c.vitesse))} ft</span>` : ''}
+          ${(parseInt(c.exhaustion) || 0) > 0 ? `<span class="pbadge" title="Épuisement : −${2 * Math.min(5, parseInt(c.exhaustion) || 0)} aux jets de d20, −${5 * Math.min(5, parseInt(c.exhaustion) || 0)} ft">Épuisement ${parseInt(c.exhaustion)}</span>` : ''}
           ${c.concentration ? `<span class="pbadge pbadge-conc">${ic('target')} ${esc(String(c.concentration).slice(0,12))}</span>` : ''}
           ${c.inspiration ? `<span class="pbadge pbadge-insp">${ic('star')} Inspi.</span>` : ''}
         </div>
@@ -3170,8 +3175,11 @@ function attachPlayerPanelEvents(panel, key, username, charId) {
   });
 
   panel.querySelector('[data-key].rest-long')?.addEventListener('click', () => {
-    /* Juste a cote de l'Inspiration : un clic de travers remettait tout a neuf. */
-    if (confirm(`Repos long pour ${charName} ? PV, emplacements, ressources et dés de vie reviennent.`)) longRest(username, charId, key);
+    /* Juste a cote de l'Inspiration : un clic de travers remettait tout a neuf.
+       Le nom est relu ici : charName n'existe que dans renderPlayerPanel, et
+       le citer levait une ReferenceError qui bloquait tout le repos. */
+    const nomPerso = allPlayers.find(p => p.username === username)?.data?.characters?.[charId]?.name || 'ce personnage';
+    if (confirm(`Repos long pour ${nomPerso} ? PV, emplacements, ressources et dés de vie reviennent.`)) longRest(username, charId, key);
   });
 
   panel.querySelectorAll('.hp-qbtn').forEach(btn => {
@@ -3360,6 +3368,11 @@ function renderCombatantPanel(panel, key, kind) {
 
   // Close / delete
   panel.querySelector('[data-close]')?.addEventListener('click', () => {
+    /* Juste a cote de Dupliquer : un clic de travers effacait un monstre
+       blesse ou en plein combat, sans retour possible. */
+    const blesse = (parseInt(e.hp) || 0) < (parseInt(e.hpMax) || 0) || (e.conditions || []).length;
+    const enCombat = initState.combatants.some(c => c.id === key);
+    if ((blesse || enCombat) && !confirm(`Supprimer « ${e.name} » ? Ses PV, ses conditions et son tour d'initiative seront perdus.`)) return;
     delete cfg.store()[id];
     _expandedMonsterPanels.delete(key);
     _openStatBlocks.delete(key);
@@ -3463,6 +3476,36 @@ function getPlayerData(username) {
   return allPlayers.find(p => p.username === username)?.data || null;
 }
 
+/* Suites des degats sur un joueur, regles 2024 — panneau et actions de groupe.
+   - Ce qui depasse les PV restants atteint les PV max : mort instantanee.
+   - Deja a 0 PV, des degats qui passent les PV temporaires : un echec.
+   - Tomber a 0 PV rend Inconscient (donc Neutralise) : fin de la concentration.
+   - Sinon, concentre : jet DD max(10, moitie des degats), plafond 30. Les
+     degats absorbes par les PV temporaires comptent aussi, comme sur la fiche.
+   Un coup critique a 0 PV (deux echecs) se coche a la main.
+   Rend la liste des messages a afficher. */
+function suitesDegatsJoueur(c, avant, degats, r) {
+  const msgs = [];
+  const max = parseInt(c.pvMax) || 0;
+  if (r.applique > 0 && max > 0) {
+    const excedent = avant > 0 ? r.applique - avant : r.applique;
+    if (excedent >= max) { c.mortEchecs = 3; msgs.push('dégâts massifs — mort instantanée'); }
+    else if (avant <= 0) {
+      c.mortEchecs = Math.min(3, (parseInt(c.mortEchecs) || 0) + 1);
+      msgs.push(c.mortEchecs >= 3 ? '3e échec — mort' : `échec au jet contre la mort (${c.mortEchecs}/3)`);
+    }
+  }
+  const concentre = c.concentration || (c.conditions || []).includes('Concentrating');
+  if (concentre && degats > 0) {
+    if (r.hp <= 0) {
+      c.concentration = '';
+      c.conditions = (c.conditions || []).filter(x => x !== 'Concentrating');
+      msgs.push('à 0 PV, concentration rompue');
+    } else msgs.push(`jet de concentration DD ${Math.min(30, Math.max(10, Math.floor(degats / 2)))}`);
+  }
+  return msgs;
+}
+
 function applyHpDelta(username, charId, key, delta) {
   const data = getPlayerData(username);
   if (!data) return;
@@ -3475,9 +3518,8 @@ function applyHpDelta(username, charId, key, delta) {
        des degats donnent un echec au jet de mort. */
     const r = applyDamageWithTemp({ hp: avant, temp: c.pvTemp }, -delta);
     c.pvActuel = r.hp; c.pvTemp = r.temp;
-    if (avant === 0 && r.applique > 0) c.mortEchecs = Math.min(3, (parseInt(c.mortEchecs) || 0) + 1);
-    if (r.applique > 0 && (c.concentration || (c.conditions || []).includes('Concentrating')))
-      dmToast(`${c.characterName || username} : jet de concentration DD ${Math.min(30, Math.max(10, Math.floor(r.applique / 2)))}`, false, 'target');
+    const suites = suitesDegatsJoueur(c, avant, -delta, r);
+    if (suites.length) dmToast(`${c.characterName || username} : ${suites.join(' · ')}`, false, 'target');
   } else {
     c.pvActuel = Math.max(0, Math.min(max, avant + delta));
     /* Revenir au-dessus de 0 remet les jets de mort a zero. */
@@ -3496,6 +3538,9 @@ function playerCondition(username, charId, key, cond, add) {
   c.conditions = Array.isArray(c.conditions) ? c.conditions : [];
   if (add && !c.conditions.includes(cond)) c.conditions.push(cond);
   if (!add) c.conditions = c.conditions.filter(x => x !== cond);
+  /* Sur la fiche, retirer la condition appelle breakConcentration : le sort
+     maintenu restait affiche (bandeau, badge) et redemandait des jets. */
+  if (!add && cond === 'Concentrating') c.concentration = '';
   updatePanel(key);
   schedulePlayerSave(username, data);
 }
@@ -3619,11 +3664,20 @@ document.getElementById('init-toggle').addEventListener('click', () => {
   syncActivePanelHighlight();
   saveDmState();
 });
+/* Un monstre ou un PNJ a 0 PV n'a plus de tour. Un joueur a 0 PV le garde :
+   c'est son tour de jet contre la mort. */
+function combattantHorsJeu(cb) {
+  if (!cb) return false;
+  if (cb.delayed) return true;
+  if (!/^[mf]::/.test(cb.id || '')) return false;
+  const st = combatantState(cb.id);
+  return !!st && st.hpMax > 0 && st.hp <= 0;
+}
 document.getElementById('init-next').addEventListener('click', () => {
   if (!initState.combatants.length) return;
   let next = (initState.currentIdx + 1) % initState.combatants.length;
   let guard = 0;
-  while (initState.combatants[next]?.delayed && guard++ < initState.combatants.length) {
+  while (combattantHorsJeu(initState.combatants[next]) && guard++ < initState.combatants.length) {
     next = (next + 1) % initState.combatants.length;
   }
   if (next <= initState.currentIdx && next !== initState.currentIdx) initState.round++;
@@ -3745,6 +3799,7 @@ function setCombatantCondition(key, cond, add) {
   const present = cible.conditions.includes(cond);
   if (add && !present) cible.conditions.push(cond);
   if (!add) cible.conditions = cible.conditions.filter(x => x !== cond);
+  if (!add && cond === 'Concentrating' && kind === 'p') cible.concentration = '';
   apresSauvegarde();
   updatePanel(key);
   return add ? !present : present;
@@ -3763,6 +3818,7 @@ function reposLongCommun(c) {
   c.nbDeVieUtilises = 0;
   c.desVieUtilises = {};
   if ((parseInt(c.exhaustion) || 0) > 0) c.exhaustion = (parseInt(c.exhaustion) || 0) - 1;
+  if (c.pacteUtilises !== undefined) c.pacteUtilises = 0;
   c.concentration = '';
   if (Array.isArray(c.conditions)) c.conditions = c.conditions.filter(x => x !== 'Concentrating');
 }
@@ -3811,7 +3867,12 @@ function restCombatant(key, type) {
       const wl = (c.classes || [{ classe: c.classe, niveau: c.niveau }]).filter(cl => cl && cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
       const [nb, niv] = PACTE_OCCULTISTE[Math.max(1, Math.min(20, wl)) - 1];
       c.emplacementsUtilises = c.emplacementsUtilises || {};
-      c.emplacementsUtilises[niv] = Math.max(0, (parseInt(c.emplacementsUtilises[niv]) || 0) - nb);
+      /* Multiclasse : la fiche compte les emplacements de pacte vraiment
+         depenses (c.pacteUtilises) ; seuls ceux-la reviennent, pas ceux de
+         l autre classe qui partagent le meme niveau. */
+      const rendus = c.pacteUtilises !== undefined ? Math.min(nb, parseInt(c.pacteUtilises) || 0) : nb;
+      if (c.pacteUtilises !== undefined) c.pacteUtilises = 0;
+      c.emplacementsUtilises[niv] = Math.max(0, (parseInt(c.emplacementsUtilises[niv]) || 0) - rendus);
       notes.push('emplacements de pacte');
     }
     notes.push(n + ' ressource(s) courte(s)');
@@ -3940,8 +4001,9 @@ document.addEventListener('DOMContentLoaded', function initGroupActions() {
     list.forEach(t => {
       if (signe < 0) {
         const r = applyDamageWithTemp(t, n);
+        const suites = t.char ? suitesDegatsJoueur(t.char, t.hp, n, r) : [];
         setCombatantHp(t.id, r.hp, r.temp);
-        resume.push(t.label + ' −' + r.applique + (r.absorbe ? ' (' + r.absorbe + ' absorbés)' : ''));
+        resume.push(t.label + ' −' + r.applique + (r.absorbe ? ' (' + r.absorbe + ' absorbés)' : '') + (suites.length ? ' — ' + suites.join(', ') : ''));
       } else {
         const r = applyHealing(t, n);
         setCombatantHp(t.id, r.hp);
@@ -3961,18 +4023,25 @@ document.addEventListener('DOMContentLoaded', function initGroupActions() {
     const dc = parseInt($('group-save-dc').value) || 10;
     // Joueurs : modificateur reel calcule par dmCalc. Monstres : leur bloc ne
     // contient pas de caracteristiques, on lance a plat et on le signale.
-    const avecMod = list.map(t => ({
-      id: t.id, label: t.label, estJoueur: !!t.char,
-      mod: t.char ? dmCalc(t.char).save({ key: parts[0], attr: parts[1] }).val : 0
-    }));
+    const avecMod = list.map(t => {
+      const [kind, a] = t.id.split('::');
+      const src = kind === 'm' ? localMonsters[a] : kind === 'f' ? localFriendlies[a] : null;
+      const fiche = src?.statKey ? monsterStats[src.statKey] : null;
+      const conds = (t.char ? t.char.conditions : src?.conditions) || [];
+      let mod = 0, connu = !!t.char;
+      if (t.char) mod = dmCalc(t.char).save({ key: parts[0], attr: parts[1] }).val - dmMalusEpuisement(t.char);
+      else if (fiche) { mod = parseInt(fiche.saves?.[parts[1]] ?? fiche.mods?.[parts[1]]) || 0; connu = true; }
+      return { id: t.id, label: t.label, estJoueur: !!t.char, connu, mod,
+               echecAuto: echecAutoSauvegarde(conds, parts[1]) };
+    });
     dernierJet = { dc, resultats: rollGroupSave(avecMod, dc) };
-    const inconnus = avecMod.filter(x => !x.estJoueur).length;
+    const inconnus = avecMod.filter(x => !x.connu).length;
     $('group-results').innerHTML = dernierJet.resultats.map(r => {
       const m = avecMod.find(x => x.id === r.id);
       const signe = r.mod ? (r.mod > 0 ? '+' + r.mod : String(r.mod)) : '';
       return `<div class="gres ${r.reussi ? 'ok' : 'ko'}">`
            + `<span class="gres-name">${esc(r.label)}</span>`
-           + `<span class="gres-roll">${r.de}${signe}${m && !m.estJoueur ? ' <em>(sans mod.)</em>' : ''}</span>`
+           + `<span class="gres-roll">${r.de}${signe}${m && !m.connu ? ' <em>(sans mod.)</em>' : ''}${r.echecAuto ? ' <em>(échec auto.)</em>' : ''}</span>`
            + `<span class="gres-total">${r.total}</span>`
            + `<span class="gres-verdict">${r.reussi ? '✓ réussi' : '✕ échec'}</span></div>`;
     }).join('')
@@ -3989,8 +4058,9 @@ document.addEventListener('DOMContentLoaded', function initGroupActions() {
       const t = combatantState(r.id); if (!t) return;
       const degats = r.reussi ? Math.floor(n / 2) : n;
       const res = applyDamageWithTemp(t, degats);
+      const suites = t.char && degats > 0 ? suitesDegatsJoueur(t.char, t.hp, degats, res) : [];
       setCombatantHp(t.id, res.hp, res.temp);
-      resume.push(t.label + ' −' + res.applique);
+      resume.push(t.label + ' −' + res.applique + (suites.length ? ' — ' + suites.join(', ') : ''));
     });
     renderInitChips(); renderTargets();
     dmToast('DD ' + dernierJet.dc + ' — ' + resume.join(' · '));
@@ -4044,8 +4114,19 @@ function rollGroupSave(cibles, dc) {
     const de = Math.floor(Math.random() * 20) + 1;
     const mod = parseInt(t.mod) || 0;
     const total = de + mod;
-    return { id: t.id, label: t.label, de, mod, total, reussi: total >= seuil };
+    return { id: t.id, label: t.label, de, mod, total, reussi: !t.echecAuto && total >= seuil, echecAuto: !!t.echecAuto };
   });
+}
+
+/* Epuisement 2024 : −2 par niveau a tous les jets de d20 (comme la fiche). */
+function dmMalusEpuisement(c) {
+  return 2 * Math.min(5, Math.max(0, parseInt(c?.exhaustion) || 0));
+}
+/* Paralyzed, Stunned, Petrified, Unconscious : echec d'office aux sauvegardes
+   de Force et de Dexterite (glossaire 2024). */
+function echecAutoSauvegarde(conditions, attr) {
+  if (attr !== 'for' && attr !== 'dex') return false;
+  return (conditions || []).some(x => ['Paralyzed', 'Stunned', 'Petrified', 'Unconscious'].includes(x));
 }
 
 function enumerateOpenCombatants(roll = false, skip = null) {
@@ -4063,7 +4144,7 @@ function enumerateOpenCombatants(roll = false, skip = null) {
       out.push({
         id: key, label: slot.name || player.username,
         avatar: data.avatar || 'swords', type: 'player',
-        initVal: rollInit(dmCalc(c).init),
+        initVal: rollInit(dmCalc(c).init - dmMalusEpuisement(c)),
         hp: parseInt(c.pvActuel)||0, hpMax: parseInt(c.pvMax)||0
       });
     });
@@ -4356,7 +4437,11 @@ function avatarPourType(type) {
 
 /* Fiches devenues orphelines : plus aucune créature ne les référence. */
 function purgerFiches() {
-  const utilisees = new Set(Object.values(localMonsters).map(m => m.statKey).filter(Boolean));
+  /* Une fiche reste tant qu'un monstre en jeu OU une rencontre preparee s'en sert. */
+  const utilisees = new Set([
+    ...Object.values(localMonsters).map(m => m.statKey),
+    ...Object.values(encounters || {}).flatMap(e => [...(e.monsters || []), ...(e.friendlies || [])].map(t => t.statKey)),
+  ].filter(Boolean));
   Object.keys(monsterStats).forEach(k => { if (!utilisees.has(k)) delete monsterStats[k]; });
 }
 

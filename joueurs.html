@@ -5453,10 +5453,12 @@ function menusChoixHtml(nom, opt, pris, attrs) {
   for (let i = 0; i < opt.pick; i++) {
     const v = pris[i] || '';
     const ailleurs = new Set(pris.filter((x, j) => j !== i));
+    /* Une option repetable (Agonizing Blast…) reste proposee dans chaque menu. */
+    const rep = new Set(opt.repetables || []);
     const src = o => (typeof livreSource === 'function' && livreSource(o)) ? ' (' + livreSource(o) + ')' : '';
     html += `<div class="cf-fc-slot"><select class="cf-fc-select" ${attrs} data-fcidx="${i}" aria-label="${esc(nom)} ${i + 1}">`
       + `<option value="">— Choose —</option>`
-      + opt.options.filter(o => !ailleurs.has(o)).map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc((opt.libelle && opt.libelle[o]) || o)}${esc(src(o))}</option>`).join('')
+      + opt.options.filter(o => rep.has(o) || !ailleurs.has(o)).map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc((opt.libelle && opt.libelle[o]) || o)}${esc(src(o))}</option>`).join('')
       + `</select>`
       + (v ? `<div class="cf-fc-desc"><strong>${esc(v)}</strong> — ${esc(opt.desc[v] || '')}</div>` : '')
       + `</div>`;
@@ -5464,11 +5466,17 @@ function menusChoixHtml(nom, opt, pris, attrs) {
   return html;
 }
 /* Nouvelle liste apres un changement de menu : l'option a cette position
-   remplacee (ou retiree si « — Choose — »), sans doublon. */
-function choixApresMenu(pris, sel) {
+   remplacee (ou retiree si « — Choose — »), sans doublon — sauf les options
+   repetables, qu'on peut prendre plusieurs fois. */
+function choixApresMenu(pris, sel, repetables) {
   const out = (pris || []).slice();
   out[parseInt(sel.dataset.fcidx) || 0] = sel.value;
-  return [...new Set(out.filter(Boolean))];
+  const rep = new Set(repetables || []), vus = new Set();
+  return out.filter(Boolean).filter(x => {
+    if (rep.has(x)) return true;
+    if (vus.has(x)) return false;
+    vus.add(x); return true;
+  });
 }
 
 /* Choix d'une capacite sur la fiche. Modifiable a tout moment, pas seulement
@@ -5496,6 +5504,10 @@ function synchroniserArcanes(c) {
   if (!c || typeof _sorts2024Cache === 'undefined' || !_sorts2024Cache) return [];
   const ajoutes = [];
   c.spells = c.spells || [];
+  /* Un arcane qui n'est plus choisi (choix change, niveau baisse) quitte la
+     liste : il restait a cote du nouveau, toujours pret. */
+  const choisis = new Set([6, 7, 8, 9].flatMap(n => getFeatureChoice(c, `Mystic Arcanum — ${n}th Level`, 'Warlock')).map(normNomSort));
+  c.spells = c.spells.filter(sp => !/^Mystic Arcanum —/.test(sp.desc || '') || choisis.has(normNomSort(sp.name)));
   [6, 7, 8, 9].forEach(n => {
     getFeatureChoice(c, `Mystic Arcanum — ${n}th Level`, 'Warlock').forEach(nom => {
       if (c.spells.some(sp => normNomSort(sp.name) === normNomSort(nom))) return;
@@ -5510,13 +5522,28 @@ function synchroniserArcanes(c) {
   return ajoutes;
 }
 
+/* Competences donnees par un choix de capacite (Student of War) : cochees
+   comme maitrises. Rien n'est retire au changement : la maitrise peut venir
+   d'ailleurs, le joueur decoche lui-meme. Rend les competences ajoutees. */
+function synchroniserCompetencesChoisies(c) {
+  if (!c || typeof SKILLS === 'undefined') return [];
+  const ajoutees = [];
+  getFeatureChoice(c, 'Student of War', 'Fighter').forEach(lbl => {
+    const sk = SKILLS.find(s => s.label === lbl);
+    if (sk && !(parseInt(c[sk.key]) >= 1) && c[sk.key] !== true) { c[sk.key] = 1; ajoutees.push(lbl); }
+  });
+  return ajoutees;
+}
+
 function bindFeatureChoiceSelects(root) {
   root.querySelectorAll('[data-cfsel]').forEach(sel => sel.addEventListener('change', () => {
     const nom = sel.dataset.cfsel, cls = sel.dataset.cfcls;
     const g = sel.closest('.cf-level-group');
     if (g?.dataset.cle) _cfNiveauxBascules.set(g.dataset.cle, false);   // reste ouvert
-    setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel));
-    if (synchroniserArcanes(C()).length) renderSpells();
+    setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel, featureOptions(nom, cls)?.repetables));
+    const nbSorts = (C().spells || []).length;
+    if (synchroniserArcanes(C()).length || (C().spells || []).length !== nbSorts) renderSpells();
+    if (synchroniserCompetencesChoisies(C()).length) { renderSkills(); renderPassiveSkills(); }
     renderClassFeatures();
     triggerSave();
   }));
@@ -6070,12 +6097,14 @@ function applyHpChange(delta) {
   const c = C();
   const max = parseInt(c.pvMax) || 0;
   const before = parseInt(c.pvActuel) || 0;
+  let resteDegats = 0; // degats qui passent les PV temporaires
   // Les dégâts consomment d'abord les PV temporaires
   if (delta < 0) {
     const temp = parseInt(c.pvTemp) || 0;
     const absorbed = Math.min(temp, -delta);
     c.pvTemp = temp - absorbed;
     const remaining = delta + absorbed; // remaining ≤ 0
+    resteDegats = -remaining;
     c.pvActuel = Math.max(0, Math.min(max, before + remaining));
     // Sync champ pvTemp (même si focusé — la valeur change depuis l'extérieur)
     const inpTemp = document.querySelector('[data-f="pvTemp"]');
@@ -6085,6 +6114,24 @@ function applyHpChange(delta) {
   }
   // Regagner le moindre PV a 0 met fin aux jets de mort (PHB)
   if (before <= 0 && c.pvActuel > 0) { c.mortSucces = 0; c.mortEchecs = 0; }
+  /* Degats a 0 PV, regles 2024 (l'ecran du MJ les appliquait deja) :
+     - ce qui depasse les PV restants atteint les PV max : mort instantanee ;
+     - deja a 0 PV, des degats qui passent les PV temporaires : un echec.
+     Un coup critique (deux echecs) se coche a la main sur les pastilles. */
+  if (resteDegats > 0 && max > 0) {
+    const excedent = before > 0 ? resteDegats - before : resteDegats;
+    let mort = null;
+    if (excedent >= max) { c.mortEchecs = 3; mort = '☠ Massive damage — instant death'; }
+    else if (before <= 0) {
+      c.mortEchecs = Math.min(3, (parseInt(c.mortEchecs) || 0) + 1);
+      mort = c.mortEchecs >= 3 ? '☠ Third failed death save — the character dies' : '✗ Damage at 0 HP — one death save failure';
+    }
+    if (mort) {
+      if (typeof renderHero === 'function') renderHero();
+      if (typeof renderCombat === 'function') renderCombat();
+      if (typeof showToast === 'function') showToast(mort, null, 4200);
+    }
+  }
   pushHpLog(delta, c.pvActuel, max);
   updateHpBar();
   renderHpLog();
@@ -6522,6 +6569,7 @@ function migrateToMulticlass(c) {
   if (migrerDegatsObjets(c)) migre = true;
   if (migrerEmplacements(c)) migre = true;
   if (migrerRessources2024(c)) migre = true;
+  if (completerRessources(c)) migre = true;
   if (migre) triggerSave();
 }
 
@@ -6582,6 +6630,32 @@ function migrerRessources2024(c) {
     });
   });
   return true;
+}
+
+/* Ressources a rattraper a chaque chargement et au changement de sous-classe :
+   - celles que la classe donne maintenant et qui manquent (des de superiorite
+     d'un Battle Master deja cree ou choisi dans l'onglet Identite), pour les
+     classes dont la fiche suit deja les ressources ;
+   - la ressource « Spell Slots » de l'Occultiste, qui doublait la grille de
+     sorts. Rend true si la fiche a change. */
+function completerRessources(c) {
+  if (!c || !Array.isArray(c.resources) || typeof CLASS_RESOURCES === 'undefined') return false;
+  let change = false;
+  const classes = classesReelles(c);
+  if (classes.some(cl => cl.classe === 'Warlock') && c.resources.some(r => r.name === 'Spell Slots')) {
+    c.resources = c.resources.filter(r => r.name !== 'Spell Slots');
+    change = true;
+  }
+  classes.forEach(cl => {
+    const frais = CLASS_RESOURCES[cl.classe]?.(parseInt(cl.niveau) || 1, c) || [];
+    if (!frais.some(f => c.resources.some(r => r.name === f.name))) return; // classe non suivie
+    frais.forEach(f => {
+      if (c.resources.some(r => r.name === f.name)) return;
+      c.resources.push({ ...f });
+      change = true;
+    });
+  });
+  return change;
 }
 
 /* Repos court sur les ressources : 'short' revient en entier, 'short1'
@@ -6841,12 +6915,16 @@ function sortsProposables(c, classe, sousClasse, niveau, liste, mineurs) {
 function ajouterSortsAuto(c, liste) {
   c.spells = c.spells || [];
   const deja = new Map(c.spells.map(s => [normNomSort(s.name), s]));
+  /* Sorts que le joueur a retires lui-meme : on ne les remet pas, sauf ceux
+     qu'une capacite rend toujours prets (sous-classe, espece). */
+  const ecartes = new Set(c.sortsEcartes || []);
   const ajoutes = [];
   sortsAutomatiques(c, liste).forEach(({ sort, always }) => {
     const k = normNomSort(sort.name);
     const gratuit = always && sort.level > 0;
     const ex = deja.get(k);
     if (ex) { if (gratuit && !ex.always) { ex.always = true; ex.prepared = true; } return; }
+    if (!gratuit && ecartes.has(k)) return;
     const ligne = ficheSort(sort, { prepared: always || sort.level === 0 });
     if (gratuit) ligne.always = true;
     c.spells.push(ligne);
@@ -6924,7 +7002,8 @@ function renderMulticlasses() {
     subSel.addEventListener('change', () => {
       classes[idx].sousClasse = subSel.value; classes[idx].customSousClasse = '';
       syncClassesToLegacy(c);
-      if (syncRessourceLameEbene(c)) renderResources();
+      const lame = syncRessourceLameEbene(c);
+      if (completerRessources(c) || lame) renderResources();
       renderMulticlasses(); renderClassFeatures(); updateCharSummary(); triggerSave();
     });
     niveauInp.addEventListener('input', () => {
@@ -9177,14 +9256,31 @@ function poserDesVieUtilises(c, reserve) {
 /* Repos court : seuls les emplacements de pacte reviennent. Ils partagent le
    compteur de leur niveau avec ceux des autres classes : on retire au plus
    leur nombre, au lieu de remettre le niveau a zero. */
+/* Magie de pacte du personnage : { niveau, nb, multi } ou null. multi : une
+   autre classe donne aussi des emplacements, qui partagent la meme grille. */
+function infoPacte(c) {
+  const classes = getClasses(c || {});
+  const wl = classes.filter(cl => cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
+  if (!wl || typeof emplacementsClasse !== 'function') return null;
+  const pacte = emplacementsClasse('Warlock', '', wl) || [];
+  const i = pacte.findIndex(n => n > 0);
+  if (i < 0) return null;
+  const autres = typeof emplacementsPersonnage === 'function' ? (emplacementsPersonnage(classes.filter(cl => cl.classe !== 'Warlock')) || []) : [];
+  return { niveau: i + 1, nb: pacte[i], multi: autres.some(n => n > 0) };
+}
+/* Repos court : les emplacements de pacte reviennent. En multiclasse ils
+   partagent la grille des autres classes : on ne rend que ceux que la fiche a
+   vus partir (c.pacteUtilises, tenu par ⚡). Sans ce compte, un Magicien 5 /
+   Occultiste 3 recuperait ses emplacements de Magicien au repos court. Une
+   fiche qui n'a encore rien compte garde l'ancien comportement. */
 function rendreEmplacementsPacte(c) {
-  const wl = getClasses(c).filter(cl => cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
-  if (!wl) return false;
-  const pacte = (typeof emplacementsClasse === 'function' && emplacementsClasse('Warlock', '', wl)) || [];
+  const p = infoPacte(c);
+  if (!p) return false;
   c.emplacementsUtilises = c.emplacementsUtilises || {};
-  pacte.forEach((n, i) => {
-    if (n > 0) c.emplacementsUtilises[i + 1] = Math.max(0, (parseInt(c.emplacementsUtilises[i + 1]) || 0) - n);
-  });
+  let n = p.nb;
+  if (p.multi && c.pacteUtilises !== undefined) n = Math.min(n, parseInt(c.pacteUtilises) || 0);
+  if (p.multi) c.pacteUtilises = 0; else delete c.pacteUtilises;
+  c.emplacementsUtilises[p.niveau] = Math.max(0, (parseInt(c.emplacementsUtilises[p.niveau]) || 0) - n);
   return true;
 }
 
@@ -9285,6 +9381,7 @@ function doLongRest() {
   (c.resources || []).forEach(r => { r.used = 0; });
   // Reset sorts utilisés
   c.emplacementsUtilises = {1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0};
+  if (infoPacte(c)?.multi) c.pacteUtilises = 0; else delete c.pacteUtilises;
   /* Des de vie : TOUS reviennent. « Vous recuperez tous les points de vie
      perdus et tous les des de vie depenses » (glossaire 2024, Repos long). La
      moitie etait la regle de 2014. */
@@ -9295,9 +9392,11 @@ function doLongRest() {
   // PV max
   c.pvActuel = c.pvMax || 0;
   c.pvTemp = 0;
-  // Conditions off + fin de la concentration active
+  // Fin de la concentration active, et de l'inconscience des 0 PV (PV rendus).
+  // Les autres conditions (Petrified, Charmed, malediction…) ne prennent pas fin
+  // avec le repos : elles restent au joueur et au MJ. Le repos les effacait toutes.
   // (on ne touche PAS à s.conc : c'est la propriété "sort de concentration" des sorts)
-  c.conditions = [];
+  c.conditions = (c.conditions || []).filter(x => x !== 'Concentrating' && x !== 'Unconscious');
   c.concentration = '';
   // Death saves remis à zéro
   c.mortSucces = 0; c.mortEchecs = 0;
@@ -10074,7 +10173,17 @@ function featureOptions(featureName, className, niveau) {
       desc[n] = (pre ? '(' + pre + ') ' : '') + v.desc;
       libelle[n] = n + (v.pacte ? ' — needs ' + v.pacte : '');
     });
-    return { pick: INVOCATIONS_PAR_NIVEAU[niv - 1], options: dispo, desc, libelle };
+    return { pick: INVOCATIONS_PAR_NIVEAU[niv - 1], options: dispo, desc, libelle,
+             repetables: dispo.filter(n => INVOCATIONS[n].repeat) };
+  }
+  if (def.competence) {
+    if (className !== def.competence || typeof SKILLS === 'undefined') return null;
+    const liste = (typeof CLASS_DATA !== 'undefined' && CLASS_DATA[def.competence]?.skillList) || [];
+    const opts = liste.map(k => SKILLS.find(s => s.key === k)?.label).filter(Boolean);
+    if (!opts.length) return null;
+    const desc = {};
+    opts.forEach(l => { desc[l] = 'Proficiency in ' + l + '. (Note the Artisan tool on the sheet by hand.)'; });
+    return { pick: 1, options: opts, desc };
   }
   if (def.manoeuvres) {
     if (className !== 'Fighter' || typeof MANOEUVRES === 'undefined') return null;
@@ -10595,6 +10704,7 @@ function applyLevelUp(c, plan, choices) {
     if (retenus.length) log.push(f.name + " : " + retenus.join(", "));
   });
   synchroniserArcanes(c);
+  synchroniserCompetencesChoisies(c);
 
   // ── Expertise ── uniquement sur des competences deja maitrisees
   if (plan.expertiseCount && Array.isArray(ch.expertise)) {
@@ -11177,6 +11287,14 @@ function equippedArmorMismatch(c, inv) {
    dans l'inventaire. Le lien est desormais un drapeau sur l'objet lui-meme. */
 
 const ATTUNE_MAX = 3;
+/* Limite d'harmonisation du personnage : 3, ou celle de l'Artificier 2024
+   (Magic Item Adept 4 au niveau 10, Advanced Artifice 5 au 14, Magic Item
+   Master 6 au 18). */
+function maxHarmonisation(c) {
+  const art = (typeof getClasses === 'function' ? getClasses(c || {}) : []).find(x => x.classe === 'Artificer');
+  const n = parseInt(art?.niveau) || 0;
+  return n >= 18 ? 6 : n >= 14 ? 5 : n >= 10 ? 4 : ATTUNE_MAX;
+}
 
 /* Un objet peut-il faire l'objet d'un lien ? */
 function isAttunable(item) {
@@ -11216,8 +11334,9 @@ function toggleAttune(idx) {
   const it = (inv.items || [])[idx];
   if (!it || !isAttunable(it)) return null;
   if (it.attuned) { it.attuned = false; return `Attunement broken with ${it.name || 'the item'}`; }
-  if (attunedItems(inv).length >= ATTUNE_MAX) {
-    return `Already attuned to ${ATTUNE_MAX} items — break one first`;
+  const limite = maxHarmonisation(C());
+  if (attunedItems(inv).length >= limite) {
+    return `Already attuned to ${limite} items — break one first`;
   }
   it.attuned = true;
   return `Attuned to ${it.name || 'the item'}`;
@@ -11242,8 +11361,9 @@ function renderAttunement() {
   const dispo = (inv.items || []).filter(isAttunable).length;
   const lbl = document.getElementById('attunement-count');
   if (lbl) {
-    lbl.textContent = `${lies.length} / ${ATTUNE_MAX}`;
-    lbl.className = 'attune-count' + (lies.length >= ATTUNE_MAX ? ' full' : '');
+    const limite = maxHarmonisation(C());
+    lbl.textContent = `${lies.length} / ${limite}`;
+    lbl.className = 'attune-count' + (lies.length >= limite ? ' full' : '');
   }
   box.innerHTML = lies.length
     ? lies.map(it => `<div class="attune-item">⟡ ${esc(it.name || 'Unnamed')}</div>`).join('')
@@ -11524,10 +11644,15 @@ function convertCurrency() {
   let total = (parseInt(cur.pp)||0)*1000 + (parseInt(cur.gp)||0)*100
             + (parseInt(cur.ep)||0)*50  + (parseInt(cur.sp)||0)*10
             + (parseInt(cur.cp)||0);
-  cur.pp = Math.floor(total / 1000); total %= 1000;
-  cur.gp = Math.floor(total / 100);  total %= 100;
-  cur.ep = Math.floor(total / 50);   total %= 50;
-  cur.sp = Math.floor(total / 10);   total %= 10;
+  /* Vers l'or : po, pa, pc. Le platine deja la reste du platine ; l'electrum,
+     que personne n'utilise, est fondu dans l'or. Tout passait en platine
+     (150 po → 15 pp) et de l'electrum apparaissait. */
+  const pp = parseInt(cur.pp) || 0;
+  total -= pp * 1000;
+  cur.pp = pp;
+  cur.gp = Math.floor(total / 100); total %= 100;
+  cur.ep = 0;
+  cur.sp = Math.floor(total / 10);  total %= 10;
   cur.cp = total;
   fillCurrency();
   triggerSave();
@@ -11567,6 +11692,23 @@ function castSpell(i) {
   if (!s) return;
   const lvl = parseInt(s.level) || 0;
   if (lvl < 1) return; // cantrips : rien à consommer
+  /* Arcane mystique : une fois par repos long, sans emplacement. Il cherchait
+     un emplacement de niveau 6+, que l'Occultiste n'a pas. */
+  if (/^Mystic Arcanum/.test(s.desc || '')) {
+    const res = (c.resources || []).find(r => r.name === 'Mystic Arcanum');
+    if (res && (parseInt(res.used) || 0) >= (parseInt(res.max) || 0)) { showToast('✗ Mystic Arcanum already used — it returns on a Long Rest'); return; }
+    if (s.conc) {
+      if (c.concentration && c.concentration !== s.name && !confirm(`Already concentrating on "${c.concentration}".\nReplace it with "${s.name || 'this spell'}"?`)) return;
+      c.concentration = s.name || 'Spell';
+      c.conditions = c.conditions || [];
+      if (!c.conditions.includes('Concentrating')) c.conditions.push('Concentrating');
+      renderConditions();
+    }
+    if (res) res.used = (parseInt(res.used) || 0) + 1;
+    renderResources(); updateConcBanner(); triggerSave();
+    showToast(`${s.name || 'Spell'} — Mystic Arcanum used${res ? ` (${Math.max(0, res.max - res.used)}/${res.max} left)` : ''}`, 'sparkle');
+    return;
+  }
   c.emplacementsSort = c.emplacementsSort || {};
   c.emplacementsUtilises = c.emplacementsUtilises || {};
   // Premier niveau >= lvl avec un emplacement disponible
@@ -11577,7 +11719,10 @@ function castSpell(i) {
     if (max - used > 0) { castLvl = L; break; }
   }
   if (!castLvl) { showToast(`✗ No slot available (lvl ${lvl}+)`); return; }
-  if (castLvl > lvl && !confirm(`No level ${lvl} slot available.\nUtiliser un emplacement de niveau ${castLvl} ?`)) return;
+  /* Occultiste : tout sort se lance au niveau du pacte, sans question. */
+  const pacte = infoPacte(c);
+  const surPacte = !!pacte && castLvl === pacte.niveau;
+  if (castLvl > lvl && !(surPacte && !pacte.multi) && !confirm(`No level ${lvl} slot left.\nUse a level ${castLvl} slot?`)) return;
   // Concentration : proposer de remplacer si un autre sort est actif
   if (s.conc) {
     if (c.concentration && c.concentration !== s.name &&
@@ -11589,6 +11734,12 @@ function castSpell(i) {
     renderConditions();
   }
   c.emplacementsUtilises[castLvl] = (parseInt(c.emplacementsUtilises[castLvl]) || 0) + 1;
+  /* Multiclasse : un sort de la liste d'Occultiste part sur le pacte (d'abord),
+     un autre sur les emplacements de l'autre classe. Le repos court ne rend
+     que les premiers. */
+  if (surPacte && pacte.multi && /Classes:[^\n]*Warlock/.test(s.desc || '')) {
+    c.pacteUtilises = Math.min(pacte.nb, (parseInt(c.pacteUtilises) || 0) + 1);
+  }
   const max = parseInt(c.emplacementsSort[castLvl]) || 0;
   renderSpellSlots(); updateConcBanner(); triggerSave();
   showToast(`${s.name || 'Spell'} — level ${castLvl} slot used (${Math.max(0, max - c.emplacementsUtilises[castLvl])}/${max} left)`, 'sparkle');
@@ -14375,7 +14526,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('spell-tbody').addEventListener('click', e => {
     const delBtn = e.target.closest('[data-del-spell]');
     if (delBtn) {
-      C().spells.splice(parseInt(delBtn.dataset.delSpell), 1);
+      const retire = C().spells.splice(parseInt(delBtn.dataset.delSpell), 1)[0];
+      /* Un sort retire de la liste n'est plus rajoute par les sorts
+         automatiques (montee, espece, import) : il revenait a chaque fois. */
+      if (retire?.name) {
+        const ec = new Set(C().sortsEcartes || []);
+        ec.add(normNomSort(retire.name));
+        C().sortsEcartes = [...ec];
+      }
       renderSpells(); updateSpellCalcs(); triggerSave(); return;
     }
     const togBtn = e.target.closest('[data-spell-toggle]');
@@ -14506,8 +14664,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     const btn = e.target.closest('[data-del-item]');
     if (!btn) return;
-    INV().items.splice(parseInt(btn.dataset.delItem), 1);
-    if (synchroniserObjets(C(), INV())) renderAll(); else renderInventory();
+    const idxSuppr = parseInt(btn.dataset.delItem);
+    /* Un objet equipe est d'abord retire : sinon le bouclier gardait son +2
+       a la CA et l'arme sa ligne d'attaque. */
+    const equipe = !!INV().items[idxSuppr]?.equipped;
+    if (equipe) toggleEquip(idxSuppr);
+    INV().items.splice(idxSuppr, 1);
+    if (synchroniserObjets(C(), INV()) || equipe) renderAll(); else renderInventory();
+    if (equipe) calcAndSetAC();
     triggerSave();
   });
   document.querySelectorAll('[data-currency]').forEach(inp => {
@@ -15292,7 +15456,8 @@ ${car} characters of notes.
           const base = parseInt(cell.querySelector('.wiz-abil-sel').value) || 0;
           const plus = (bonus || {})[k] || 0;
           const tot = cell.querySelector('.wiz-abil-total');
-          if (tot) tot.textContent = base && plus ? `→ ${base + plus}` : '';
+          const final = Math.max(base, Math.min(20, base + plus));
+          if (tot) tot.textContent = base && plus ? `→ ${final}${final < base + plus ? ' (max 20)' : ''}` : '';
         });
       };
       [sm, s2, s1].forEach(x => x.addEventListener('change', sync));
@@ -15462,7 +15627,7 @@ ${car} characters of notes.
           + `</div>`;
       }).join('');
       box.querySelectorAll('[data-wfc]').forEach(sel => sel.addEventListener('change', () => {
-        wizFc[sel.dataset.wfc] = choixApresMenu(wizFc[sel.dataset.wfc], sel);
+        wizFc[sel.dataset.wfc] = choixApresMenu(wizFc[sel.dataset.wfc], sel, liste.find(f => f.name === sel.dataset.wfc)?.repetables);
         renderWizFeatureChoices();
       }));
     }
@@ -15876,7 +16041,9 @@ ${car} characters of notes.
         const bonus = bgBonus[k] || 0;
         if (!s.value && !bonus) return;
         const base = s.value ? parseInt(s.value) : (parseInt(c[k]) || 10);
-        c[k] = base + bonus;
+        /* Le bonus d'historique ne porte pas un score au-dela de 20 (PHB 2024).
+           Un score saisi au-dessus de 20 reste tel quel. */
+        c[k] = bonus ? Math.max(base, Math.min(20, base + bonus)) : base;
       });
 
       // Espèce + lignée → vitesse (fx sert aussi au calcul des PV plus bas)
@@ -16107,6 +16274,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
   let chosenSub = '';             // sous-classe en cours de choix, avant confirmation
   let expertisePick = new Set();
   let fcPick = {};                // { "Fighting Style": ["Defense"] }
+  let fcPrerempli = {};           // les choix deja sur la fiche, au remplissage
   let sortPick = { mineurs: [], sorts: [] };   // sorts choisis dans la modale
   let listeSorts = null;                        // spells-2024.json, charge a la demande
 
@@ -16154,7 +16322,10 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     bloc.style.display = liste.length ? '' : 'none';
     if (!liste.length) { box.innerHTML = ''; return; }
     liste.forEach(f => {
-      if (!fcPick[f.name]) fcPick[f.name] = getFeatureChoice(C(), f.name, plan.className).slice(0, f.pick);
+      if (!fcPick[f.name]) {
+        fcPick[f.name] = getFeatureChoice(C(), f.name, plan.className).slice(0, f.pick);
+        fcPrerempli[f.name] = fcPick[f.name].slice();
+      }
     });
     box.innerHTML = liste.map(f => {
       const pris = fcPick[f.name] || [];
@@ -16165,7 +16336,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
         + `</div>`;
     }).join('');
     box.querySelectorAll('[data-fc]').forEach(sel => sel.addEventListener('change', () => {
-      fcPick[sel.dataset.fc] = choixApresMenu(fcPick[sel.dataset.fc], sel);
+      fcPick[sel.dataset.fc] = choixApresMenu(fcPick[sel.dataset.fc], sel, (plan.featureChoices || []).find(f => f.name === sel.dataset.fc)?.repetables);
       renderFeatureChoices();
     }));
   }
@@ -16419,7 +16590,8 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     chosenHp = null; chosenSub = ''; sortPick = { mineurs: [], sorts: [] };
     /* Les choix de capacites et l'Expertise etaient ceux de l'autre classe :
        les maitrises du Guerrier s'ecrivaient sur le Barbare. */
-    fcPick = {}; expertisePick = new Set();
+    fcPick = {}; fcPrerempli = {}; expertisePick = new Set();
+    chosenHp = hpPrevu($('lvlup-class').value);
     refresh();
   });
   /* Fermer sans valider arrete une construction guidee (niveau de depart). */
@@ -16455,7 +16627,8 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     }
     const fcIncomplet = (plan.featureChoices || []).find(f => {
       const n = (fcPick[f.name] || []).length;
-      return n > 0 && n < f.pick;
+      const inchange = JSON.stringify(fcPick[f.name] || []) === JSON.stringify(fcPrerempli[f.name] || []);
+      return n > 0 && n < f.pick && !inchange;
     });
     if (fcIncomplet) {
       showToast('Choose ' + fcIncomplet.pick + ' options for ' + fcIncomplet.name + ', or none.', 'warn');
@@ -16503,6 +16676,15 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     else window._monteeGuidee = null;
   });
 
+  /* PV prevus par l'onglet plan pour le prochain niveau de cette classe, ou
+     null (la moyenne). */
+  function hpPrevu(classe) {
+    const c = C();
+    const ligne = c.levelPlan?.rows?.[getTotalLevel(c)];
+    const hp = parseInt(ligne?.hp);
+    return ligne && hp > 0 && (!ligne.cls || ligne.cls === classe) ? hp : null;
+  }
+
   window.openLevelUpModal = function () {
     if (!playerData) return;
     const c = C();
@@ -16515,11 +16697,16 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
               const etiquette = !pr || pr.ok ? ' ✓' : ' ✗ needs ' + pr.missing.map(m => m.split(' : ')[1] + (m.startsWith(n + ' ') ? '' : ' (' + m.split(' : ')[0] + ')')).join(', ');
               return `<option value="${esc(n)}">${esc(nomUA(n) + etiquette)}</option>`;
             }).join('')}</optgroup>`;
-    chosenHp = null;
+    /* Ce que l'onglet plan prevoit pour ce niveau : sa classe est preselectionnee
+       et ses PV (jet deja fait, valeur du MJ) remplacent la moyenne. La modale
+       les ignorait, puis applyLevelUp ecrasait la ligne du plan. */
+    const ligne = c.levelPlan?.rows?.[getTotalLevel(c)];
+    if (ligne?.cls && [...$('lvlup-class').options].some(o => o.value === ligne.cls)) $('lvlup-class').value = ligne.cls;
+    chosenHp = hpPrevu($('lvlup-class').value);
     chosenSub = '';
     asiMode = 'abil';
     expertisePick = new Set();
-    fcPick = {};
+    fcPick = {}; fcPrerempli = {};
     sortPick = { mineurs: [], sorts: [] };
     overlay.querySelectorAll('[data-asimode]').forEach(b => b.classList.toggle('active', b.dataset.asimode === 'abil'));
     $('lvlup-asi-abil').style.display = ''; $('lvlup-asi-feat').style.display = 'none';
@@ -17240,13 +17427,39 @@ document.addEventListener('keydown', e => {
 /* ── 17. Jet de concentration auto — dégâts sur perso concentré ── */
 (function () {
   const _orig = applyHpChange;
+  /* Les boutons −1 / −5 entrent un meme coup en plusieurs clics : un jet par
+     clic multipliait les chances de rompre. Les degats d'une meme rafale
+     (moins de RAFALE_MS entre deux clics) sont cumules en un seul jet. */
+  const RAFALE_MS = 1200;
+  let cumul = 0, minuteur = null, persoRafale = null;
   applyHpChange = function (delta) {
     _orig.apply(this, arguments);
     if (delta < 0 && playerData) {
       const c = C();
-      const conditions = c.conditions || [];
-      if (conditions.includes('Concentrating')) {
-        const dmg = Math.abs(delta);
+      if (!(c.conditions || []).includes('Concentrating')) return;
+      /* Tombe a 0 PV (inconscient) : la concentration est rompue, sans jet. */
+      if ((parseInt(c.pvActuel) || 0) <= 0) {
+        clearTimeout(minuteur); minuteur = null; cumul = 0;
+        breakConcentration();
+        return;
+      }
+      const id = playerData.activeCharId;
+      if (persoRafale !== id) cumul = 0; // autre personnage : nouvelle rafale
+      persoRafale = id;
+      cumul += Math.abs(delta);
+      clearTimeout(minuteur);
+      minuteur = setTimeout(() => {
+        const dmg = cumul;
+        cumul = 0; minuteur = null;
+        /* Changement de personnage pendant la rafale : pas de jet sur l'autre. */
+        if (playerData?.activeCharId === persoRafale) jetConcentration(dmg);
+      }, RAFALE_MS);
+    }
+  };
+  function jetConcentration(dmg) {
+      const c = C();
+      if (!c || !(c.conditions || []).includes('Concentrating')) return;
+      {
         /* Arrondi a l'inferieur et plafond a 30 : le site arrondissait au
            superieur (25 degats → 13 au lieu de 12). */
         const dc = ddConcentration(dmg);
@@ -17262,11 +17475,10 @@ document.addEventListener('keydown', e => {
           { total, detail: `${roll} ${saveBonus >= 0 ? '+' : '−'} ${Math.abs(saveBonus)} = ${total} · `
                          + (succeeded ? '✓ Concentration kept' : '✗ Concentration broken') },
           roll === 20 ? ' nat20' : roll === 1 ? ' nat1' : '');
-        /* Jet rate, ou tombe a 0 PV (inconscient) : la concentration est rompue. */
+        /* Jet rate, ou tombe a 0 PV entre-temps : la concentration est rompue. */
         if (!succeeded || (parseInt(c.pvActuel) || 0) <= 0) breakConcentration();
       }
-    }
-  };
+  }
 })();
 </script>
 

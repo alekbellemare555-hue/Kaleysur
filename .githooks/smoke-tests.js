@@ -129,7 +129,8 @@ function ok(cond, label) {
     extract(J, 'function nbManoeuvres(niveau)'),
     extract(J, 'function featureOptions(featureName, className, niveau)'),
     extract(J, 'function synchroniserArcanes(c)'),
-    extract(J, 'function choixApresMenu(pris, sel)'),
+    extract(J, 'function synchroniserCompetencesChoisies(c)'),
+    extract(J, 'function choixApresMenu(pris, sel, repetables)'),
     extract(J, 'function classeOffreCapacite(className, featureName)'),
     extract(J, 'function languesDeClasse(className, niveau)'),
     extract(J, 'function capacitesRemplacees(className, subclassName, niveau)'),
@@ -142,6 +143,7 @@ function ok(cond, label) {
     extract(J, 'function deDeVie(c)'),
     extract(J, 'function reserveDesDeVie(c)'),
     extract(J, 'function poserDesVieUtilises(c, reserve)'),
+    extract(J, 'function infoPacte(c)'),
     extract(J, 'function rendreEmplacementsPacte(c)'),
     extract(J, 'function attenteKey(u)'),
     extract(J, 'function lireAttente(u)'),
@@ -1509,6 +1511,15 @@ function ok(cond, label) {
     ok(/bonusSauvegarde\(c, 'saveCon', 'con'\)/.test(cc), 'concentration : le bonus de sauvegarde, mods compris');
     ok(!/showDiceRoll\(/.test(cc), 'concentration : plus de showDiceRoll, qui consommait l Inspiration');
     ok(!/maintenue/.test(cc), 'concentration : plus de message en francais');
+    /* Les clics −1 / −5 d un meme coup : un seul jet sur le total. A 0 PV, la
+       concentration tombe sans jet. */
+    const cc2 = J.slice(J.indexOf('Jet de concentration auto'), J.indexOf('Jet de concentration auto') + 3200);
+    ok(/const RAFALE_MS = 1200;/.test(cc2) && /cumul \+= Math\.abs\(delta\);/.test(cc2) && /jetConcentration\(dmg\)/.test(cc2), 'concentration : un jet par rafale de degats');
+    ok(/if \(\(parseInt\(c\.pvActuel\) \|\| 0\) <= 0\) \{\s+clearTimeout\(minuteur\); minuteur = null; cumul = 0;\s+breakConcentration\(\);/.test(cc2), 'concentration : rompue a 0 PV sans jet');
+    /* Fiche : degats a 0 PV et mort instantanee, comme l ecran du MJ. */
+    const hp = extract(J, 'function applyHpChange(delta)');
+    ok(/resteDegats = -remaining;/.test(hp) && /const excedent = before > 0 \? resteDegats - before : resteDegats;/.test(hp), 'fiche : excedent de degats calcule apres les PV temporaires');
+    ok(/if \(excedent >= max\) \{ c\.mortEchecs = 3;/.test(hp) && /else if \(before <= 0\) \{\s+c\.mortEchecs = Math\.min\(3, \(parseInt\(c\.mortEchecs\) \|\| 0\) \+ 1\);/.test(hp), 'fiche : mort instantanee et echec a 0 PV');
   }
 
   /* ── Sur telephone, les sections qui apparaissent ont leur onglet ── */
@@ -1927,7 +1938,8 @@ function ok(cond, label) {
     eq(col('Monk', 'Focus Points'), T('- 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20'), 'points de Focus (des le niveau 2)');
     eq(col('Ranger', "Hunter's Mark"), T('2 2 2 2 3 3 3 3 4 4 4 4 5 5 5 5 6 6 6 6'), 'Marque du chasseur gratuite');
     eq(col('Sorcerer', 'Sorcery Points'), T('- 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20'), 'points de sorcellerie (des le niveau 2)');
-    eq(col('Warlock', 'Spell Slots'), T('1 2 2 2 2 2 2 2 2 2 3 3 3 3 3 3 4 4 4 4'), 'emplacements de pacte');
+    /* Les emplacements de pacte sont dans la grille de sorts, plus en ressource. */
+    eq(col('Warlock', 'Spell Slots'), T('- - - - - - - - - - - - - - - - - - - -'), 'Occultiste : plus de ressource Spell Slots en double');
     eq(col('Warlock', 'Mystic Arcanum'), T('- - - - - - - - - - 1 1 2 2 3 3 4 4 4 4'), 'Arcanum mystique (plus d entree a 0)');
     eq(col('Sorcerer', 'Innate Sorcery')[0], 2, 'Innate Sorcery : deux fois par repos long');
     eq(col('Rogue', 'Stroke of Luck')[19], 1, 'Roublard 20 : Stroke of Luck');
@@ -2131,7 +2143,7 @@ function ok(cond, label) {
     const r2 = applyLevelUp(e2, planLevelUp(e2, 'Paladin', { subclass:'Oath of the Ebon Blade' }), { hp:7, subclass:'Oath of the Ebon Blade' });
     ok(r2.ok, 'Paladin 3 Lame d ebene : accepte');
     eq(e2.resources.filter(r => /Lay on Hands|Death Coil/.test(r.name)).map(r => r.name), ['Death Coil'], 'montee : une seule reserve, Death Coil');
-    ok(/syncRessourceLameEbene\(c\)\) renderResources\(\);/.test(J), 'fiche : changer de sous-classe bascule la ressource');
+    ok(/const lame = syncRessourceLameEbene\(c\);\s+if \(completerRessources\(c\) \|\| lame\) renderResources\(\);/.test(J), 'fiche : changer de sous-classe bascule la ressource');
   }
 
 
@@ -2443,13 +2455,56 @@ function ok(cond, label) {
       applyLevelUp(m, planLevelUp(m, 'Cleric'), { hp:5 });
       eq(m.caractSort, 'SAG', 'Guerrier → Clerc : SAG posee au multiclassage');
     }
-    ok(/fcPick = \{\}; expertisePick = new Set\(\);\s+refresh\(\);/.test(J), 'montee : changer de classe vide les choix de l autre classe');
+    ok(/fcPick = \{\}; fcPrerempli = \{\}; expertisePick = new Set\(\);\s+chosenHp = hpPrevu\(\$\('lvlup-class'\)\.value\);\s+refresh\(\);/.test(J), 'montee : changer de classe vide les choix de l autre classe');
+    /* Bilan 2 : la montee lit l onglet plan ; un choix entame et inchange passe. */
+    ok(/const ligne = c\.levelPlan\?\.rows\?\.\[getTotalLevel\(c\)\];\s+if \(ligne\?\.cls && /.test(J) && /return ligne && hp > 0 && \(!ligne\.cls \|\| ligne\.cls === classe\) \? hp : null;/.test(J), 'montee : classe et PV prevus dans l onglet plan');
+    ok(/return n > 0 && n < f\.pick && !inchange;/.test(J), 'montee : un choix deja entame, laisse tel quel, ne bloque pas');
     ok(/poserHp\(Math\.max\(1, r\.total \+ plan\.conMod \+ plan\.speciesHp \+ \(plan\.featHp \|\| 0\)\)\)/.test(J), 'montee : le jet de PV compte Robuste, minimum 1');
     ok(/const v = parseInt\(scoreBase\(C\(\), k\)\) \|\| 10;   \/\/ le score naturel/.test(J), 'ASI : juge le score naturel, pas celui d un objet');
     ok(/const f = ficheDon\(sel\.value\) \|\| \{\};/.test(J), 'plan : un don d origine ne leve plus d erreur');
     ok(/function renderWizSpells\(\)/.test(J) && /wizSorts\.sorts\.forEach\(n => ajouter\(n, \{ prepared: !livre \}\)\);/.test(J), 'createur : sorts du niveau 1 choisis');
     ok(/if \(d\.don === 'Skilled'\) d\.comp\.forEach/.test(J) && /if \(d\.don === 'Magic Initiate'\)/.test(J), 'createur : choix de Skilled et Magic Initiate appliques');
     ok(/if \(bg\.feat === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
+  }
+
+  /* ── Bilan 2 : harmonisation, repos long, monnaie, objet equipe supprime ── */
+  {
+    const mh = new Function('ATTUNE_MAX', 'getClasses', 'C', extract(J, 'function maxHarmonisation(c)') + '; return maxHarmonisation;')(3, getClasses, () => ({}));
+    const art = n => ({ classes: [{ classe: 'Artificer', niveau: n }] });
+    eq([mh({ classes: [{ classe: 'Wizard', niveau: 20 }] }), mh(art(9)), mh(art(10)), mh(art(14)), mh(art(18))], [3, 3, 4, 5, 6], 'harmonisation : 3, Artificier 4/5/6 aux niveaux 10/14/18');
+    ok(/const limite = maxHarmonisation\(C\(\)\);\s+if \(attunedItems\(inv\)\.length >= limite\)/.test(J), 'harmonisation : la limite du personnage est appliquee');
+    const artTxt = staged('js/rules-2024.js');
+    ok(!/attune to up to 7/.test(artTxt) && !/Arcane Armament/.test(artTxt) && /name:'Advanced Artifice'/.test(artTxt), 'Artificier : descriptions d harmonisation 2024');
+    const lr = J.slice(J.indexOf('// Fin de la concentration active'), J.indexOf('// Fin de la concentration active') + 600);
+    ok(/c\.conditions = \(c\.conditions \|\| \[\]\)\.filter\(x => x !== 'Concentrating' && x !== 'Unconscious'\);/.test(lr) && !/c\.conditions = \[\];/.test(lr), 'repos long : les autres conditions restent');
+    const cv = new Function('pushUndo', 'fillCurrency', 'triggerSave', 'activeSlot', extract(J, 'function convertCurrency()') + '; return convertCurrency;');
+    const inv = { currency: { pp: 2, gp: 150, ep: 1, sp: 57, cp: 3 } };
+    cv(() => {}, () => {}, () => {}, () => ({ inventory: inv }))();
+    eq(inv.currency, { pp: 2, gp: 156, ep: 0, sp: 2, cp: 3 }, 'Convert : regroupe vers l or, garde le platine, fond l electrum');
+    ok(/const equipe = !!INV\(\)\.items\[idxSuppr\]\?\.equipped;\s+if \(equipe\) toggleEquip\(idxSuppr\);/.test(J), 'supprimer un objet equipe le retire d abord');
+
+    /* Pacte en multiclasse : le repos court ne rend que ce que ⚡ a compte. */
+    const mw = { classes: [{ classe: 'Wizard', niveau: 5 }, { classe: 'Warlock', niveau: 3 }], emplacementsUtilises: { 2: 2 }, pacteUtilises: 0 };
+    eq(infoPacte(mw), { niveau: 2, nb: 2, multi: true }, 'pacte : niveau, nombre, multiclasse');
+    rendreEmplacementsPacte(mw);
+    eq(mw.emplacementsUtilises[2], 2, 'Magicien 5 / Occultiste 3 : deux emplacements de Magicien depenses ne reviennent pas au repos court');
+    mw.pacteUtilises = 1; rendreEmplacementsPacte(mw);
+    eq([mw.emplacementsUtilises[2], mw.pacteUtilises], [1, 0], 'un emplacement de pacte depense revient');
+    const pur = { classes: [{ classe: 'Warlock', niveau: 5 }], emplacementsUtilises: { 3: 2 }, pacteUtilises: 0 };
+    rendreEmplacementsPacte(pur);
+    eq([pur.emplacementsUtilises[3], 'pacteUtilises' in pur], [0, false], 'Occultiste pur : tout revient');
+    const cs = extract(J, 'function castSpell(i)');
+    ok(/if \(castLvl > lvl && !\(surPacte && !pacte\.multi\) && !confirm/.test(cs) && !/Utiliser un emplacement/.test(cs), 'Occultiste : pas de question au niveau du pacte, texte anglais');
+    ok(/if \(\/\^Mystic Arcanum\/\.test\(s\.desc \|\| ''\)\) \{/.test(cs) && /res\.used = \(parseInt\(res\.used\) \|\| 0\) \+ 1;/.test(cs), 'arcane : coche la ressource au lieu d un emplacement');
+
+    /* Ressources rattrapees : des de superiorite, plus de Spell Slots en double. */
+    const cr = new Function('CLASS_RESOURCES', 'classesReelles', extract(J, 'function completerRessources(c)') + '; return completerRessources;')(CLASS_RESOURCES, c => (c.classes || []).filter(x => x.classe));
+    const bm = { classes: [{ classe: 'Fighter', sousClasse: 'Battle Master', niveau: 5 }], resources: [{ name: 'Second Wind', used: 0, max: 3 }] };
+    eq([cr(bm), (bm.resources.find(r => r.name === 'Superiority Dice') || {}).max], [true, 4], 'Battle Master existant : des de superiorite ajoutes');
+    const wk = { classes: [{ classe: 'Warlock', niveau: 5 }], resources: [{ name: 'Spell Slots', used: 1, max: 2 }, { name: 'Magical Cunning', used: 0, max: 1 }] };
+    cr(wk);
+    eq(wk.resources.map(r => r.name), ['Magical Cunning'], 'Occultiste : la ressource Spell Slots en double part');
+    eq(cr({ classes: [{ classe: 'Fighter', niveau: 5 }], resources: [] }), false, 'classe non suivie : rien d ajoute');
   }
 
   /* ── Invocations, manoeuvres, arcanes mystiques ── */
@@ -2472,6 +2527,30 @@ function ok(cond, label) {
     eq((featureChoicesAt('Fighter', 'Battle Master', 10).find(f => f.name === 'Maneuvers') || {}).pick, 7, 'Battle Master 10 : le palier propose 7 manoeuvres');
     eq(featureChoicesAt('Fighter', 'Champion', 3).filter(f => f.name === 'Maneuvers').length, 0, 'Champion : pas de manoeuvres');
     eq(Object.keys(MANOEUVRES).length, 25, '25 manoeuvres (PHB + World of Warcraft)');
+
+    /* Invocations repetables : prenables deux fois. */
+    const i5 = featureOptions('Eldritch Invocations', 'Warlock', 5);
+    eq(i5.repetables.sort(), ['Agonizing Blast', 'Eldritch Spear', 'Lessons of the First Ones', 'Repelling Blast'], 'invocations repetables (PHB 2024)');
+    eq(choixApresMenu(['Agonizing Blast', ''], { dataset: { fcidx: '1' }, value: 'Agonizing Blast' }, i5.repetables), ['Agonizing Blast', 'Agonizing Blast'], 'Agonizing Blast deux fois');
+    eq(choixApresMenu(['Devil\'s Sight', ''], { dataset: { fcidx: '1' }, value: 'Devil\'s Sight' }, i5.repetables), ['Devil\'s Sight'], 'une invocation non repetable : pas de doublon');
+    eq(setFeatureChoice({}, 'Eldritch Invocations', 'Warlock', ['Agonizing Blast', 'Agonizing Blast']), ['Agonizing Blast', 'Agonizing Blast'], 'le doublon repetable est enregistre');
+    ok(/const rep = new Set\(opt\.repetables \|\| \[\]\);/.test(J) && /opt\.options\.filter\(o => rep\.has\(o\) \|\| !ailleurs\.has\(o\)\)/.test(J), 'menus : une option repetable reste dans chaque menu');
+
+    /* Student of War : une competence du Guerrier, cochee comme maitrise. */
+    globalThis.SKILLS = new Function(extract(J, 'const SKILLS = [').replace(/^const SKILLS = /, 'return ').replace(/;\s*$/, ''))();
+    try {
+      const sw = featureOptions('Student of War', 'Fighter', 3);
+      ok(sw && sw.pick === 1 && sw.options.includes('Athletics') && sw.options.includes('Persuasion') && !sw.options.includes('Arcana'), 'Student of War : une competence de la liste du Guerrier');
+      eq((featureChoicesAt('Fighter', 'Battle Master', 3).find(f => f.name === 'Student of War') || {}).pick, 1, 'montee Battle Master 3 : la competence a choisir');
+      const g = { classes: [{ classe: 'Fighter', sousClasse: 'Battle Master', niveau: 3 }] };
+      setFeatureChoice(g, 'Student of War', 'Fighter', ['Insight']);
+      eq([synchroniserCompetencesChoisies(g), g.perspicacite], [['Insight'], 1], 'Student of War : la maitrise est cochee');
+    } finally { delete globalThis.SKILLS; }
+
+    /* Scores a la main : le bonus d historique s arrete a 20. */
+    ok(/c\[k\] = bonus \? Math\.max\(base, Math\.min\(20, base \+ bonus\)\) : base;/.test(J), 'createur : bonus d historique plafonne a 20');
+    /* Sorts retires : plus rajoutes par les sorts automatiques. */
+    ok(/if \(!gratuit && ecartes\.has\(k\)\) return;/.test(J) && /ec\.add\(normNomSort\(retire\.name\)\);/.test(J), 'sorts retires : ne reviennent pas a la montee');
     const bm = CLASS_RESOURCES.Fighter(7, { classes: [{ classe: 'Fighter', sousClasse: 'Battle Master', niveau: 7 }] }).find(r => r.name === 'Superiority Dice');
     eq(bm && bm.max, 5, 'Battle Master 7 : 5 des de superiorite');
 
@@ -2487,6 +2566,9 @@ function ok(cond, label) {
       eq(synchroniserArcanes(c), [a6.options[0]], 'arcane choisi : ajoute a la liste de sorts');
       eq([c.spells[0].always, /^Mystic Arcanum/.test(c.spells[0].desc)], [true, true], 'arcane : toujours pret, note dans la description');
       eq(synchroniserArcanes(c), [], 'arcane : pas de doublon');
+      setFeatureChoice(c, 'Mystic Arcanum — 6th Level', 'Warlock', [a6.options[1]]);
+      synchroniserArcanes(c);
+      eq(c.spells.map(sp => sp.name), [a6.options[1]], 'arcane change : l ancien sort quitte la liste');
     } finally { delete globalThis._sorts2024Cache; }
 
     /* Createur : scores saisis a la main ; PV a la main bien visibles. */
@@ -3887,7 +3969,9 @@ function ok(cond, label) {
     reposLongCommun(c);
     eq([c.nbDeVieUtilises, c.exhaustion, c.concentration, c.conditions], [0, 1, '', ['Poisoned']], 'MJ : repos long rend les des de vie, un epuisement, finit la concentration');
     eq([PACTE_OCCULTISTE[1], PACTE_OCCULTISTE[4], PACTE_OCCULTISTE[10], PACTE_OCCULTISTE[16]], [[2, 1], [2, 3], [3, 5], [4, 5]], 'MJ : magie de pacte 2024');
-    ok(/c\.emplacementsUtilises\[niv\] = Math\.max\(0, \(parseInt\(c\.emplacementsUtilises\[niv\]\) \|\| 0\) - nb\);/.test(D), 'MJ : repos court, seuls les emplacements de pacte');
+    ok(/c\.emplacementsUtilises\[niv\] = Math\.max\(0, \(parseInt\(c\.emplacementsUtilises\[niv\]\) \|\| 0\) - rendus\);/.test(D)
+       && /const rendus = c\.pacteUtilises !== undefined \? Math\.min\(nb, parseInt\(c\.pacteUtilises\) \|\| 0\) : nb;/.test(D),
+       'MJ : repos court, seuls les emplacements de pacte (comptes par la fiche en multiclasse)');
     ok(/const r = applyDamageWithTemp\(\{ hp: avant, temp: c\.pvTemp \}, -delta\);/.test(D), 'MJ : les PV temporaires absorbent les degats du panneau');
     ok(/if \(avant === 0 && c\.pvActuel > 0\) \{ c\.mortSucces = 0; c\.mortEchecs = 0; \}/.test(D), 'MJ : un soin a 0 PV remet les jets de mort a zero');
     ok(/function trierCombattants\(\)/.test(D) && (D.match(/trierCombattants\(\);/g) || []).length >= 5, 'MJ : ajouter un combattant garde le tour');
@@ -4105,6 +4189,43 @@ function ok(cond, label) {
   eq(applyDamageWithTemp({ hp:30, temp:0 }, -5), { hp:30, temp:0, absorbe:0, applique:0 },
      'degats negatifs ignores');
 
+  /* Suites des degats sur un joueur (panneau et groupe) : jets de mort,
+     mort instantanee, concentration. */
+  {
+    eval(extract(D, 'function suitesDegatsJoueur(c, avant, degats, r)'));
+    const coup = (c, avant, d) => { const r = applyDamageWithTemp({ hp: avant, temp: c.pvTemp }, d); return [suitesDegatsJoueur(c, avant, d, r), r]; };
+    let c = { pvMax: 20, mortEchecs: 1 };
+    coup(c, 0, 4);
+    eq(c.mortEchecs, 2, 'MJ : degats a 0 PV, un echec');
+    c = { pvMax: 20, mortEchecs: 0, pvTemp: 5 };
+    coup(c, 0, 4);
+    eq(c.mortEchecs, 0, 'MJ : a 0 PV, des degats absorbes par les PV temporaires ne donnent pas d echec');
+    c = { pvMax: 20, mortEchecs: 0 };
+    const [m1] = coup(c, 8, 30);
+    eq([c.mortEchecs, /mort instantan/.test(m1.join())], [3, true], 'MJ : 8 PV, 30 degats sur 20 max : mort instantanee');
+    c = { pvMax: 20, mortEchecs: 0 };
+    coup(c, 8, 27);
+    eq(c.mortEchecs, 0, 'MJ : excedent 19 sur 20 max : pas de mort instantanee');
+    c = { pvMax: 20, concentration: 'Hold Person', conditions: ['Concentrating', 'Poisoned'] };
+    const [m2] = coup(c, 8, 12);
+    eq([c.concentration, c.conditions, /concentration rompue/.test(m2.join())], ['', ['Poisoned'], true], 'MJ : tomber a 0 PV met fin a la concentration');
+    c = { pvMax: 40, concentration: 'Bless', conditions: ['Concentrating'], pvTemp: 10 };
+    const [m3] = coup(c, 30, 8);
+    ok(/DD 10/.test(m3.join()) && c.concentration === 'Bless', 'MJ : degats absorbes par les PV temporaires : jet de concentration quand meme');
+    c = { pvMax: 40, concentration: 'Bless', conditions: ['Concentrating'] };
+    ok(/DD 15/.test(coup(c, 40, 31)[0].join()), 'MJ : 31 degats, DD 15');
+    ok(/const suites = t\.char \? suitesDegatsJoueur\(t\.char, t\.hp, n, r\) : \[\];/.test(D)
+       && /const suites = t\.char && degats > 0 \? suitesDegatsJoueur\(t\.char, t\.hp, degats, res\) : \[\];/.test(D),
+       'MJ : les degats de groupe ont les memes suites');
+    ok(/if \(!add && cond === 'Concentrating'\) c\.concentration = '';/.test(D)
+       && /if \(!add && cond === 'Concentrating' && kind === 'p'\) cible\.concentration = '';/.test(D),
+       'MJ : retirer Concentrating met fin au sort maintenu');
+    /* Le repos long du panneau citait charName, qui n existe que dans
+       renderPlayerPanel : ReferenceError, rien ne se passait. */
+    const ev = extract(D, 'function attachPlayerPanelEvents(panel, key, username, charId)');
+    ok(!/\$\{charName\}/.test(ev) && /const nomPerso = allPlayers\.find/.test(ev), 'MJ : le repos long du panneau ne cite plus une variable absente');
+  }
+
   // Soins plafonnes au maximum
   eq(applyHealing({ hp:20, hpMax:30 }, 25), { hp:30, rendu:10 }, 'soin plafonne au maximum');
   eq(applyHealing({ hp:10, hpMax:30 }, 8), { hp:18, rendu:8 }, 'soin normal');
@@ -4123,6 +4244,20 @@ function ok(cond, label) {
     // Un DD de 1 est toujours reussi, un DD de 30 avec mod 0 jamais
     ok(rollGroupSave([{ id:'x', mod:0 }], 1)[0].reussi, 'DD 1 toujours reussi');
     ok(!rollGroupSave([{ id:'x', mod:0 }], 30)[0].reussi, 'DD 30 sans modificateur : impossible');
+
+    /* Bilan 2 : echecs automatiques, epuisement, bonus des monstres. */
+    const fns = new Function(extract(D, 'function dmMalusEpuisement(c)') + extract(D, 'function echecAutoSauvegarde(conditions, attr)') + '; return [dmMalusEpuisement, echecAutoSauvegarde];')();
+    const [malus, echecAuto] = fns;
+    ok(!rollGroupSave([{ id:'x', mod:0, echecAuto:true }], 1)[0].reussi, 'echec automatique : rate meme au DD 1');
+    eq([echecAuto(['Paralyzed'], 'dex'), echecAuto(['Stunned'], 'for'), echecAuto(['Paralyzed'], 'sag'), echecAuto(['Poisoned'], 'dex')], [true, true, false, false], 'echec auto : FOR et DEX, conditions qui neutralisent');
+    eq([malus({ exhaustion: 2 }), malus({ exhaustion: 9 }), malus({})], [4, 10, 0], 'epuisement : −2 par niveau');
+    ok(/fiche\.saves\?\.\[parts\[1\]\] \?\? fiche\.mods\?\.\[parts\[1\]\]/.test(D), 'sauvegardes de groupe : bonus du bestiaire pour les monstres');
+    ok(/initVal: rollInit\(dmCalc\(c\)\.init - dmMalusEpuisement\(c\)\)/.test(D), 'initiative du MJ : l epuisement compte');
+    /* Combat : morts sans tour, corbeille confirmee, rencontres et campagnes. */
+    ok(/function combattantHorsJeu\(cb\)/.test(D) && /while \(combattantHorsJeu\(initState\.combatants\[next\]\)/.test(D), 'initiative : les monstres a 0 PV n ont plus de tour');
+    ok(/if \(\(blesse \|\| enCombat\) && !confirm\(/.test(D), 'corbeille d un monstre blesse ou en combat : confirmation');
+    ok(/\.\.\.\(e\.statKey \? \{ statKey: e\.statKey \} : \{\}\)/.test(D) && /Object\.values\(encounters \|\| \{\}\)\.flatMap/.test(D), 'rencontre : la fiche du bestiaire suit et n est pas purgee');
+    ok(/if \(!persoVisible\(u, cid\)\) \{ closePanel\(k\); removeInitCombatant\(k\); \}/.test(D), 'changer de campagne : panneaux fermes, absents retires de l initiative');
   }
 
   // Multiclasse + Jack of All Trades
