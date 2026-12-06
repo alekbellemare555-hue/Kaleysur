@@ -1422,7 +1422,8 @@ function ok(cond, label) {
     /* Le demarrage passe par la decision. */
     ok(/if \(savedUser\) demarrerSession\(savedUser\);/.test(J), 'la restauration passe par demarrerSession');
     const ds = J.slice(J.indexOf('function demarrerSession(savedUser)'), J.indexOf('function demarrerSession(savedUser)') + 1800);
-    ok(/choisirAuDemarrage\(local, row\.data, lireAttente\(savedUser\)\)/.test(ds), 'demarrerSession consulte la copie locale');
+    ok(/const attenteLue = lireAttente\(savedUser\);\s+const choix = choisirAuDemarrage\(local, row\.data, attenteLue\);/.test(ds), 'demarrerSession consulte la copie locale');
+    ok(/if \(choix === 'conflit' && baseAttente\) \{[\s\S]{0,300}playerData = fusionDonnees\(baseAttente, local, row\.data\);/.test(ds), 'reouverture apres une partie hors ligne : fusion avec la base gardee');
     ok(/if \(choix === 'conflit'\) showConflictBanner\(savedUser\);/.test(ds), 'conflit : la banniere s affiche');
   }
 
@@ -2499,6 +2500,17 @@ function ok(cond, label) {
     eq(md('Cleric', { 'Divine Order': ['Protector'] }), [], 'Protector : rien');
     ok(/\.\.\.\(sortPick\.bonusMineurs \|\| \[\]\)\]/.test(J) && /\(wizSorts\.bonusMineurs \|\| \[\]\)\.forEach/.test(J), 'montee et createur : ces sorts mineurs sont ecrits');
     ok(/if \(ch\.feat === 'Boon of Fortitude' && /.test(J) && /c\.pvMax = \(parseInt\(c\.pvMax\) \|\| 0\) \+ 40;/.test(J), 'Boon of Fortitude : +40 PV max');
+  }
+
+  /* ── Bilan 2 : genes de la fiche joueur ── */
+  {
+    const ac = J.slice(J.indexOf('const ALL_CONDITIONS = ['), J.indexOf('const ALL_CONDITIONS = [') + 300);
+    ok(/'Paralyzed','Petrified'/.test(ac) && /Paralyzed:\s+'Incapacitated/.test(J) && /Petrified:\s+'Turned to stone/.test(J), 'conditions : Paralyzed et Petrified sur la fiche');
+    ok(/data-ae-cl="\$\{i\}" data-ae-k="niveau"/.test(J) && /c\.classes = classes; syncClassesToLegacy\(c\);/.test(J) && !/id="ae-niveau"/.test(J), 'admin : classes, sous-classes et niveaux dans c.classes');
+    ok(/for \(let essai = 0; essai < 4 && baseEnvoi; essai\+\+\)/.test(J), 'sauvegarde : jusqu a 4 essais apres un conflit');
+    ok(/baseJson: JSON\.stringify\(base\)/.test(J), 'attente : la base du cloud est gardee pour la reouverture');
+    ok(/<button class="mbn-btn" data-tab="aide">/.test(J) && /id="mbn-admin-btn"/.test(J) && /id="btn-logout-settings"/.test(J), 'telephone : Reference, Admin et Log out accessibles');
+    ok(!/Loadment|Une mise à jour est|'Vous'|Terminer'|Organiser'|Impossible de joindre le serveur|return 'Hier'/.test(J), 'fiche : plus de libelles francais ni de chaines cassees');
   }
 
   /* ── Bilan 2 : harmonisation, repos long, monnaie, objet equipe supprime ── */
