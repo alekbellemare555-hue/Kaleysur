@@ -5453,10 +5453,12 @@ function menusChoixHtml(nom, opt, pris, attrs) {
   for (let i = 0; i < opt.pick; i++) {
     const v = pris[i] || '';
     const ailleurs = new Set(pris.filter((x, j) => j !== i));
+    /* Une option repetable (Agonizing Blast…) reste proposee dans chaque menu. */
+    const rep = new Set(opt.repetables || []);
     const src = o => (typeof livreSource === 'function' && livreSource(o)) ? ' (' + livreSource(o) + ')' : '';
     html += `<div class="cf-fc-slot"><select class="cf-fc-select" ${attrs} data-fcidx="${i}" aria-label="${esc(nom)} ${i + 1}">`
       + `<option value="">— Choose —</option>`
-      + opt.options.filter(o => !ailleurs.has(o)).map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc((opt.libelle && opt.libelle[o]) || o)}${esc(src(o))}</option>`).join('')
+      + opt.options.filter(o => rep.has(o) || !ailleurs.has(o)).map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc((opt.libelle && opt.libelle[o]) || o)}${esc(src(o))}</option>`).join('')
       + `</select>`
       + (v ? `<div class="cf-fc-desc"><strong>${esc(v)}</strong> — ${esc(opt.desc[v] || '')}</div>` : '')
       + `</div>`;
@@ -5464,11 +5466,17 @@ function menusChoixHtml(nom, opt, pris, attrs) {
   return html;
 }
 /* Nouvelle liste apres un changement de menu : l'option a cette position
-   remplacee (ou retiree si « — Choose — »), sans doublon. */
-function choixApresMenu(pris, sel) {
+   remplacee (ou retiree si « — Choose — »), sans doublon — sauf les options
+   repetables, qu'on peut prendre plusieurs fois. */
+function choixApresMenu(pris, sel, repetables) {
   const out = (pris || []).slice();
   out[parseInt(sel.dataset.fcidx) || 0] = sel.value;
-  return [...new Set(out.filter(Boolean))];
+  const rep = new Set(repetables || []), vus = new Set();
+  return out.filter(Boolean).filter(x => {
+    if (rep.has(x)) return true;
+    if (vus.has(x)) return false;
+    vus.add(x); return true;
+  });
 }
 
 /* Choix d'une capacite sur la fiche. Modifiable a tout moment, pas seulement
@@ -5514,14 +5522,28 @@ function synchroniserArcanes(c) {
   return ajoutes;
 }
 
+/* Competences donnees par un choix de capacite (Student of War) : cochees
+   comme maitrises. Rien n'est retire au changement : la maitrise peut venir
+   d'ailleurs, le joueur decoche lui-meme. Rend les competences ajoutees. */
+function synchroniserCompetencesChoisies(c) {
+  if (!c || typeof SKILLS === 'undefined') return [];
+  const ajoutees = [];
+  getFeatureChoice(c, 'Student of War', 'Fighter').forEach(lbl => {
+    const sk = SKILLS.find(s => s.label === lbl);
+    if (sk && !(parseInt(c[sk.key]) >= 1) && c[sk.key] !== true) { c[sk.key] = 1; ajoutees.push(lbl); }
+  });
+  return ajoutees;
+}
+
 function bindFeatureChoiceSelects(root) {
   root.querySelectorAll('[data-cfsel]').forEach(sel => sel.addEventListener('change', () => {
     const nom = sel.dataset.cfsel, cls = sel.dataset.cfcls;
     const g = sel.closest('.cf-level-group');
     if (g?.dataset.cle) _cfNiveauxBascules.set(g.dataset.cle, false);   // reste ouvert
-    setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel));
+    setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel, featureOptions(nom, cls)?.repetables));
     const nbSorts = (C().spells || []).length;
     if (synchroniserArcanes(C()).length || (C().spells || []).length !== nbSorts) renderSpells();
+    if (synchroniserCompetencesChoisies(C()).length) { renderSkills(); renderPassiveSkills(); }
     renderClassFeatures();
     triggerSave();
   }));
@@ -6893,12 +6915,16 @@ function sortsProposables(c, classe, sousClasse, niveau, liste, mineurs) {
 function ajouterSortsAuto(c, liste) {
   c.spells = c.spells || [];
   const deja = new Map(c.spells.map(s => [normNomSort(s.name), s]));
+  /* Sorts que le joueur a retires lui-meme : on ne les remet pas, sauf ceux
+     qu'une capacite rend toujours prets (sous-classe, espece). */
+  const ecartes = new Set(c.sortsEcartes || []);
   const ajoutes = [];
   sortsAutomatiques(c, liste).forEach(({ sort, always }) => {
     const k = normNomSort(sort.name);
     const gratuit = always && sort.level > 0;
     const ex = deja.get(k);
     if (ex) { if (gratuit && !ex.always) { ex.always = true; ex.prepared = true; } return; }
+    if (!gratuit && ecartes.has(k)) return;
     const ligne = ficheSort(sort, { prepared: always || sort.level === 0 });
     if (gratuit) ligne.always = true;
     c.spells.push(ligne);
@@ -10147,7 +10173,17 @@ function featureOptions(featureName, className, niveau) {
       desc[n] = (pre ? '(' + pre + ') ' : '') + v.desc;
       libelle[n] = n + (v.pacte ? ' — needs ' + v.pacte : '');
     });
-    return { pick: INVOCATIONS_PAR_NIVEAU[niv - 1], options: dispo, desc, libelle };
+    return { pick: INVOCATIONS_PAR_NIVEAU[niv - 1], options: dispo, desc, libelle,
+             repetables: dispo.filter(n => INVOCATIONS[n].repeat) };
+  }
+  if (def.competence) {
+    if (className !== def.competence || typeof SKILLS === 'undefined') return null;
+    const liste = (typeof CLASS_DATA !== 'undefined' && CLASS_DATA[def.competence]?.skillList) || [];
+    const opts = liste.map(k => SKILLS.find(s => s.key === k)?.label).filter(Boolean);
+    if (!opts.length) return null;
+    const desc = {};
+    opts.forEach(l => { desc[l] = 'Proficiency in ' + l + '. (Note the Artisan tool on the sheet by hand.)'; });
+    return { pick: 1, options: opts, desc };
   }
   if (def.manoeuvres) {
     if (className !== 'Fighter' || typeof MANOEUVRES === 'undefined') return null;
@@ -10668,6 +10704,7 @@ function applyLevelUp(c, plan, choices) {
     if (retenus.length) log.push(f.name + " : " + retenus.join(", "));
   });
   synchroniserArcanes(c);
+  synchroniserCompetencesChoisies(c);
 
   // ── Expertise ── uniquement sur des competences deja maitrisees
   if (plan.expertiseCount && Array.isArray(ch.expertise)) {
@@ -14489,7 +14526,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('spell-tbody').addEventListener('click', e => {
     const delBtn = e.target.closest('[data-del-spell]');
     if (delBtn) {
-      C().spells.splice(parseInt(delBtn.dataset.delSpell), 1);
+      const retire = C().spells.splice(parseInt(delBtn.dataset.delSpell), 1)[0];
+      /* Un sort retire de la liste n'est plus rajoute par les sorts
+         automatiques (montee, espece, import) : il revenait a chaque fois. */
+      if (retire?.name) {
+        const ec = new Set(C().sortsEcartes || []);
+        ec.add(normNomSort(retire.name));
+        C().sortsEcartes = [...ec];
+      }
       renderSpells(); updateSpellCalcs(); triggerSave(); return;
     }
     const togBtn = e.target.closest('[data-spell-toggle]');
@@ -15412,7 +15456,8 @@ ${car} characters of notes.
           const base = parseInt(cell.querySelector('.wiz-abil-sel').value) || 0;
           const plus = (bonus || {})[k] || 0;
           const tot = cell.querySelector('.wiz-abil-total');
-          if (tot) tot.textContent = base && plus ? `→ ${base + plus}` : '';
+          const final = Math.max(base, Math.min(20, base + plus));
+          if (tot) tot.textContent = base && plus ? `→ ${final}${final < base + plus ? ' (max 20)' : ''}` : '';
         });
       };
       [sm, s2, s1].forEach(x => x.addEventListener('change', sync));
@@ -15582,7 +15627,7 @@ ${car} characters of notes.
           + `</div>`;
       }).join('');
       box.querySelectorAll('[data-wfc]').forEach(sel => sel.addEventListener('change', () => {
-        wizFc[sel.dataset.wfc] = choixApresMenu(wizFc[sel.dataset.wfc], sel);
+        wizFc[sel.dataset.wfc] = choixApresMenu(wizFc[sel.dataset.wfc], sel, liste.find(f => f.name === sel.dataset.wfc)?.repetables);
         renderWizFeatureChoices();
       }));
     }
@@ -15996,7 +16041,9 @@ ${car} characters of notes.
         const bonus = bgBonus[k] || 0;
         if (!s.value && !bonus) return;
         const base = s.value ? parseInt(s.value) : (parseInt(c[k]) || 10);
-        c[k] = base + bonus;
+        /* Le bonus d'historique ne porte pas un score au-dela de 20 (PHB 2024).
+           Un score saisi au-dessus de 20 reste tel quel. */
+        c[k] = bonus ? Math.max(base, Math.min(20, base + bonus)) : base;
       });
 
       // Espèce + lignée → vitesse (fx sert aussi au calcul des PV plus bas)
@@ -16227,6 +16274,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
   let chosenSub = '';             // sous-classe en cours de choix, avant confirmation
   let expertisePick = new Set();
   let fcPick = {};                // { "Fighting Style": ["Defense"] }
+  let fcPrerempli = {};           // les choix deja sur la fiche, au remplissage
   let sortPick = { mineurs: [], sorts: [] };   // sorts choisis dans la modale
   let listeSorts = null;                        // spells-2024.json, charge a la demande
 
@@ -16274,7 +16322,10 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     bloc.style.display = liste.length ? '' : 'none';
     if (!liste.length) { box.innerHTML = ''; return; }
     liste.forEach(f => {
-      if (!fcPick[f.name]) fcPick[f.name] = getFeatureChoice(C(), f.name, plan.className).slice(0, f.pick);
+      if (!fcPick[f.name]) {
+        fcPick[f.name] = getFeatureChoice(C(), f.name, plan.className).slice(0, f.pick);
+        fcPrerempli[f.name] = fcPick[f.name].slice();
+      }
     });
     box.innerHTML = liste.map(f => {
       const pris = fcPick[f.name] || [];
@@ -16285,7 +16336,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
         + `</div>`;
     }).join('');
     box.querySelectorAll('[data-fc]').forEach(sel => sel.addEventListener('change', () => {
-      fcPick[sel.dataset.fc] = choixApresMenu(fcPick[sel.dataset.fc], sel);
+      fcPick[sel.dataset.fc] = choixApresMenu(fcPick[sel.dataset.fc], sel, (plan.featureChoices || []).find(f => f.name === sel.dataset.fc)?.repetables);
       renderFeatureChoices();
     }));
   }
@@ -16539,7 +16590,8 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     chosenHp = null; chosenSub = ''; sortPick = { mineurs: [], sorts: [] };
     /* Les choix de capacites et l'Expertise etaient ceux de l'autre classe :
        les maitrises du Guerrier s'ecrivaient sur le Barbare. */
-    fcPick = {}; expertisePick = new Set();
+    fcPick = {}; fcPrerempli = {}; expertisePick = new Set();
+    chosenHp = hpPrevu($('lvlup-class').value);
     refresh();
   });
   /* Fermer sans valider arrete une construction guidee (niveau de depart). */
@@ -16575,7 +16627,8 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     }
     const fcIncomplet = (plan.featureChoices || []).find(f => {
       const n = (fcPick[f.name] || []).length;
-      return n > 0 && n < f.pick;
+      const inchange = JSON.stringify(fcPick[f.name] || []) === JSON.stringify(fcPrerempli[f.name] || []);
+      return n > 0 && n < f.pick && !inchange;
     });
     if (fcIncomplet) {
       showToast('Choose ' + fcIncomplet.pick + ' options for ' + fcIncomplet.name + ', or none.', 'warn');
@@ -16623,6 +16676,15 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     else window._monteeGuidee = null;
   });
 
+  /* PV prevus par l'onglet plan pour le prochain niveau de cette classe, ou
+     null (la moyenne). */
+  function hpPrevu(classe) {
+    const c = C();
+    const ligne = c.levelPlan?.rows?.[getTotalLevel(c)];
+    const hp = parseInt(ligne?.hp);
+    return ligne && hp > 0 && (!ligne.cls || ligne.cls === classe) ? hp : null;
+  }
+
   window.openLevelUpModal = function () {
     if (!playerData) return;
     const c = C();
@@ -16635,11 +16697,16 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
               const etiquette = !pr || pr.ok ? ' ✓' : ' ✗ needs ' + pr.missing.map(m => m.split(' : ')[1] + (m.startsWith(n + ' ') ? '' : ' (' + m.split(' : ')[0] + ')')).join(', ');
               return `<option value="${esc(n)}">${esc(nomUA(n) + etiquette)}</option>`;
             }).join('')}</optgroup>`;
-    chosenHp = null;
+    /* Ce que l'onglet plan prevoit pour ce niveau : sa classe est preselectionnee
+       et ses PV (jet deja fait, valeur du MJ) remplacent la moyenne. La modale
+       les ignorait, puis applyLevelUp ecrasait la ligne du plan. */
+    const ligne = c.levelPlan?.rows?.[getTotalLevel(c)];
+    if (ligne?.cls && [...$('lvlup-class').options].some(o => o.value === ligne.cls)) $('lvlup-class').value = ligne.cls;
+    chosenHp = hpPrevu($('lvlup-class').value);
     chosenSub = '';
     asiMode = 'abil';
     expertisePick = new Set();
-    fcPick = {};
+    fcPick = {}; fcPrerempli = {};
     sortPick = { mineurs: [], sorts: [] };
     overlay.querySelectorAll('[data-asimode]').forEach(b => b.classList.toggle('active', b.dataset.asimode === 'abil'));
     $('lvlup-asi-abil').style.display = ''; $('lvlup-asi-feat').style.display = 'none';

@@ -680,6 +680,8 @@ const FEATURE_CHOICES = {
   /* Calcules par featureOptions selon la classe et le niveau. */
   'Eldritch Invocations': { invocations: true },
   'Maneuvers': { manoeuvres: true },
+  /* Battle Master : une competence de la liste du Guerrier de niveau 1. */
+  'Student of War': { competence: 'Fighter' },
   /* Les armes viennent de ARMES_MAITRISE selon la classe, le nombre selon le
      niveau : featureOptions le calcule (maitrise: true). */
   'Weapon Mastery': { maitrise: true },
@@ -2219,7 +2221,7 @@ const SUBCLASS_DATA = {
     3:[
       { name:'Combat Superiority', desc:'4 Superiority Dice (d8), all regained on a Short or Long Rest; one more at levels 7 and 15. One maneuver per attack. Maneuver save DC = 8 + STR or DEX modifier + PB.' },
       { name:'Maneuvers', desc:'Learn 3 maneuvers (5 at level 7, 7 at level 10, 9 at level 15). Each time you learn new ones, you may swap one you know.' },
-      { name:'Student of War', desc:'Gain proficiency with one Artisan\'s Tool of your choice.' }
+      { name:'Student of War', desc:'Gain proficiency with one Artisan\'s Tool of your choice, and with one skill of your choice from the Fighter\'s level 1 skill list.' }
     ],
     7:[
       { name:'Know Your Enemy', desc:'Bonus Action: learn the Immunities, Resistances and Vulnerabilities of a creature you see within 30 ft. Once per Long Rest, or spend a Superiority Die to use it again.' },

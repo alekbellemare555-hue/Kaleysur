@@ -129,7 +129,8 @@ function ok(cond, label) {
     extract(J, 'function nbManoeuvres(niveau)'),
     extract(J, 'function featureOptions(featureName, className, niveau)'),
     extract(J, 'function synchroniserArcanes(c)'),
-    extract(J, 'function choixApresMenu(pris, sel)'),
+    extract(J, 'function synchroniserCompetencesChoisies(c)'),
+    extract(J, 'function choixApresMenu(pris, sel, repetables)'),
     extract(J, 'function classeOffreCapacite(className, featureName)'),
     extract(J, 'function languesDeClasse(className, niveau)'),
     extract(J, 'function capacitesRemplacees(className, subclassName, niveau)'),
@@ -2454,7 +2455,10 @@ function ok(cond, label) {
       applyLevelUp(m, planLevelUp(m, 'Cleric'), { hp:5 });
       eq(m.caractSort, 'SAG', 'Guerrier → Clerc : SAG posee au multiclassage');
     }
-    ok(/fcPick = \{\}; expertisePick = new Set\(\);\s+refresh\(\);/.test(J), 'montee : changer de classe vide les choix de l autre classe');
+    ok(/fcPick = \{\}; fcPrerempli = \{\}; expertisePick = new Set\(\);\s+chosenHp = hpPrevu\(\$\('lvlup-class'\)\.value\);\s+refresh\(\);/.test(J), 'montee : changer de classe vide les choix de l autre classe');
+    /* Bilan 2 : la montee lit l onglet plan ; un choix entame et inchange passe. */
+    ok(/const ligne = c\.levelPlan\?\.rows\?\.\[getTotalLevel\(c\)\];\s+if \(ligne\?\.cls && /.test(J) && /return ligne && hp > 0 && \(!ligne\.cls \|\| ligne\.cls === classe\) \? hp : null;/.test(J), 'montee : classe et PV prevus dans l onglet plan');
+    ok(/return n > 0 && n < f\.pick && !inchange;/.test(J), 'montee : un choix deja entame, laisse tel quel, ne bloque pas');
     ok(/poserHp\(Math\.max\(1, r\.total \+ plan\.conMod \+ plan\.speciesHp \+ \(plan\.featHp \|\| 0\)\)\)/.test(J), 'montee : le jet de PV compte Robuste, minimum 1');
     ok(/const v = parseInt\(scoreBase\(C\(\), k\)\) \|\| 10;   \/\/ le score naturel/.test(J), 'ASI : juge le score naturel, pas celui d un objet');
     ok(/const f = ficheDon\(sel\.value\) \|\| \{\};/.test(J), 'plan : un don d origine ne leve plus d erreur');
@@ -2523,6 +2527,30 @@ function ok(cond, label) {
     eq((featureChoicesAt('Fighter', 'Battle Master', 10).find(f => f.name === 'Maneuvers') || {}).pick, 7, 'Battle Master 10 : le palier propose 7 manoeuvres');
     eq(featureChoicesAt('Fighter', 'Champion', 3).filter(f => f.name === 'Maneuvers').length, 0, 'Champion : pas de manoeuvres');
     eq(Object.keys(MANOEUVRES).length, 25, '25 manoeuvres (PHB + World of Warcraft)');
+
+    /* Invocations repetables : prenables deux fois. */
+    const i5 = featureOptions('Eldritch Invocations', 'Warlock', 5);
+    eq(i5.repetables.sort(), ['Agonizing Blast', 'Eldritch Spear', 'Lessons of the First Ones', 'Repelling Blast'], 'invocations repetables (PHB 2024)');
+    eq(choixApresMenu(['Agonizing Blast', ''], { dataset: { fcidx: '1' }, value: 'Agonizing Blast' }, i5.repetables), ['Agonizing Blast', 'Agonizing Blast'], 'Agonizing Blast deux fois');
+    eq(choixApresMenu(['Devil\'s Sight', ''], { dataset: { fcidx: '1' }, value: 'Devil\'s Sight' }, i5.repetables), ['Devil\'s Sight'], 'une invocation non repetable : pas de doublon');
+    eq(setFeatureChoice({}, 'Eldritch Invocations', 'Warlock', ['Agonizing Blast', 'Agonizing Blast']), ['Agonizing Blast', 'Agonizing Blast'], 'le doublon repetable est enregistre');
+    ok(/const rep = new Set\(opt\.repetables \|\| \[\]\);/.test(J) && /opt\.options\.filter\(o => rep\.has\(o\) \|\| !ailleurs\.has\(o\)\)/.test(J), 'menus : une option repetable reste dans chaque menu');
+
+    /* Student of War : une competence du Guerrier, cochee comme maitrise. */
+    globalThis.SKILLS = new Function(extract(J, 'const SKILLS = [').replace(/^const SKILLS = /, 'return ').replace(/;\s*$/, ''))();
+    try {
+      const sw = featureOptions('Student of War', 'Fighter', 3);
+      ok(sw && sw.pick === 1 && sw.options.includes('Athletics') && sw.options.includes('Persuasion') && !sw.options.includes('Arcana'), 'Student of War : une competence de la liste du Guerrier');
+      eq((featureChoicesAt('Fighter', 'Battle Master', 3).find(f => f.name === 'Student of War') || {}).pick, 1, 'montee Battle Master 3 : la competence a choisir');
+      const g = { classes: [{ classe: 'Fighter', sousClasse: 'Battle Master', niveau: 3 }] };
+      setFeatureChoice(g, 'Student of War', 'Fighter', ['Insight']);
+      eq([synchroniserCompetencesChoisies(g), g.perspicacite], [['Insight'], 1], 'Student of War : la maitrise est cochee');
+    } finally { delete globalThis.SKILLS; }
+
+    /* Scores a la main : le bonus d historique s arrete a 20. */
+    ok(/c\[k\] = bonus \? Math\.max\(base, Math\.min\(20, base \+ bonus\)\) : base;/.test(J), 'createur : bonus d historique plafonne a 20');
+    /* Sorts retires : plus rajoutes par les sorts automatiques. */
+    ok(/if \(!gratuit && ecartes\.has\(k\)\) return;/.test(J) && /ec\.add\(normNomSort\(retire\.name\)\);/.test(J), 'sorts retires : ne reviennent pas a la montee');
     const bm = CLASS_RESOURCES.Fighter(7, { classes: [{ classe: 'Fighter', sousClasse: 'Battle Master', niveau: 7 }] }).find(r => r.name === 'Superiority Dice');
     eq(bm && bm.max, 5, 'Battle Master 7 : 5 des de superiorite');
 
