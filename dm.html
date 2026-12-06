@@ -2303,7 +2303,9 @@ function choisirCampagne(id) {
     .filter(k => k.startsWith('p::'))
     .forEach(k => {
       const [, u, cid] = k.split('::');
-      if (!persoVisible(u, cid)) delete openPanels[k];
+      /* Fermer pour de bon : un simple delete laissait le panneau a l'ecran,
+         fige, et le personnage gardait son tour d'initiative. */
+      if (!persoVisible(u, cid)) { closePanel(k); removeInitCombatant(k); }
     });
   renderSelecteurCampagne();
   renderSidebar();
@@ -2702,7 +2704,9 @@ function saveCurrentEncounter() {
   }
   const name = prompt('Nom de la rencontre :', '');
   if (!name || !name.trim()) return;
-  const tpl = e => ({ name: e.name, avatar: e.avatar, hpMax: e.hpMax, ac: e.ac, initiative: parseInt(e.initiative) || 0 });
+  /* statKey : la fiche du bestiaire (bloc de stats, sauvegardes) suit la rencontre. */
+  const tpl = e => ({ name: e.name, avatar: e.avatar, hpMax: e.hpMax, ac: e.ac, initiative: parseInt(e.initiative) || 0,
+                      ...(e.statKey ? { statKey: e.statKey } : {}) });
   const id = 'enc-' + Date.now();
   encounters[id] = { id, name: name.trim(), monsters: openM.map(tpl), friendlies: openF.map(tpl) };
   renderEncounters();
@@ -2997,7 +3001,8 @@ function renderPlayerPanel(panel, key) {
           ${c.ca !== undefined ? `<span class="pbadge">AC ${dmCalc(c).ac}</span>` : ''}
           <span class="pbadge pbadge-pp" title="Perception passive">${ic('eye')} ${dmCalc(c).passivePerc}</span>
           ${c.initiative !== undefined ? `<span class="pbadge">${fmtInit(dmCalc(c).init)} Init</span>` : ''}
-          ${c.vitesse ? `<span class="pbadge">${esc(String(c.vitesse))} ft</span>` : ''}
+          ${c.vitesse ? `<span class="pbadge">${esc(String(parseInt(c.vitesse) ? Math.max(0, parseInt(c.vitesse) - 5 * Math.min(5, parseInt(c.exhaustion) || 0)) : c.vitesse))} ft</span>` : ''}
+          ${(parseInt(c.exhaustion) || 0) > 0 ? `<span class="pbadge" title="Épuisement : −${2 * Math.min(5, parseInt(c.exhaustion) || 0)} aux jets de d20, −${5 * Math.min(5, parseInt(c.exhaustion) || 0)} ft">Épuisement ${parseInt(c.exhaustion)}</span>` : ''}
           ${c.concentration ? `<span class="pbadge pbadge-conc">${ic('target')} ${esc(String(c.concentration).slice(0,12))}</span>` : ''}
           ${c.inspiration ? `<span class="pbadge pbadge-insp">${ic('star')} Inspi.</span>` : ''}
         </div>
@@ -3363,6 +3368,11 @@ function renderCombatantPanel(panel, key, kind) {
 
   // Close / delete
   panel.querySelector('[data-close]')?.addEventListener('click', () => {
+    /* Juste a cote de Dupliquer : un clic de travers effacait un monstre
+       blesse ou en plein combat, sans retour possible. */
+    const blesse = (parseInt(e.hp) || 0) < (parseInt(e.hpMax) || 0) || (e.conditions || []).length;
+    const enCombat = initState.combatants.some(c => c.id === key);
+    if ((blesse || enCombat) && !confirm(`Supprimer « ${e.name} » ? Ses PV, ses conditions et son tour d'initiative seront perdus.`)) return;
     delete cfg.store()[id];
     _expandedMonsterPanels.delete(key);
     _openStatBlocks.delete(key);
@@ -3654,11 +3664,20 @@ document.getElementById('init-toggle').addEventListener('click', () => {
   syncActivePanelHighlight();
   saveDmState();
 });
+/* Un monstre ou un PNJ a 0 PV n'a plus de tour. Un joueur a 0 PV le garde :
+   c'est son tour de jet contre la mort. */
+function combattantHorsJeu(cb) {
+  if (!cb) return false;
+  if (cb.delayed) return true;
+  if (!/^[mf]::/.test(cb.id || '')) return false;
+  const st = combatantState(cb.id);
+  return !!st && st.hpMax > 0 && st.hp <= 0;
+}
 document.getElementById('init-next').addEventListener('click', () => {
   if (!initState.combatants.length) return;
   let next = (initState.currentIdx + 1) % initState.combatants.length;
   let guard = 0;
-  while (initState.combatants[next]?.delayed && guard++ < initState.combatants.length) {
+  while (combattantHorsJeu(initState.combatants[next]) && guard++ < initState.combatants.length) {
     next = (next + 1) % initState.combatants.length;
   }
   if (next <= initState.currentIdx && next !== initState.currentIdx) initState.round++;
@@ -4004,18 +4023,25 @@ document.addEventListener('DOMContentLoaded', function initGroupActions() {
     const dc = parseInt($('group-save-dc').value) || 10;
     // Joueurs : modificateur reel calcule par dmCalc. Monstres : leur bloc ne
     // contient pas de caracteristiques, on lance a plat et on le signale.
-    const avecMod = list.map(t => ({
-      id: t.id, label: t.label, estJoueur: !!t.char,
-      mod: t.char ? dmCalc(t.char).save({ key: parts[0], attr: parts[1] }).val : 0
-    }));
+    const avecMod = list.map(t => {
+      const [kind, a] = t.id.split('::');
+      const src = kind === 'm' ? localMonsters[a] : kind === 'f' ? localFriendlies[a] : null;
+      const fiche = src?.statKey ? monsterStats[src.statKey] : null;
+      const conds = (t.char ? t.char.conditions : src?.conditions) || [];
+      let mod = 0, connu = !!t.char;
+      if (t.char) mod = dmCalc(t.char).save({ key: parts[0], attr: parts[1] }).val - dmMalusEpuisement(t.char);
+      else if (fiche) { mod = parseInt(fiche.saves?.[parts[1]] ?? fiche.mods?.[parts[1]]) || 0; connu = true; }
+      return { id: t.id, label: t.label, estJoueur: !!t.char, connu, mod,
+               echecAuto: echecAutoSauvegarde(conds, parts[1]) };
+    });
     dernierJet = { dc, resultats: rollGroupSave(avecMod, dc) };
-    const inconnus = avecMod.filter(x => !x.estJoueur).length;
+    const inconnus = avecMod.filter(x => !x.connu).length;
     $('group-results').innerHTML = dernierJet.resultats.map(r => {
       const m = avecMod.find(x => x.id === r.id);
       const signe = r.mod ? (r.mod > 0 ? '+' + r.mod : String(r.mod)) : '';
       return `<div class="gres ${r.reussi ? 'ok' : 'ko'}">`
            + `<span class="gres-name">${esc(r.label)}</span>`
-           + `<span class="gres-roll">${r.de}${signe}${m && !m.estJoueur ? ' <em>(sans mod.)</em>' : ''}</span>`
+           + `<span class="gres-roll">${r.de}${signe}${m && !m.connu ? ' <em>(sans mod.)</em>' : ''}${r.echecAuto ? ' <em>(échec auto.)</em>' : ''}</span>`
            + `<span class="gres-total">${r.total}</span>`
            + `<span class="gres-verdict">${r.reussi ? '✓ réussi' : '✕ échec'}</span></div>`;
     }).join('')
@@ -4088,8 +4114,19 @@ function rollGroupSave(cibles, dc) {
     const de = Math.floor(Math.random() * 20) + 1;
     const mod = parseInt(t.mod) || 0;
     const total = de + mod;
-    return { id: t.id, label: t.label, de, mod, total, reussi: total >= seuil };
+    return { id: t.id, label: t.label, de, mod, total, reussi: !t.echecAuto && total >= seuil, echecAuto: !!t.echecAuto };
   });
+}
+
+/* Epuisement 2024 : −2 par niveau a tous les jets de d20 (comme la fiche). */
+function dmMalusEpuisement(c) {
+  return 2 * Math.min(5, Math.max(0, parseInt(c?.exhaustion) || 0));
+}
+/* Paralyzed, Stunned, Petrified, Unconscious : echec d'office aux sauvegardes
+   de Force et de Dexterite (glossaire 2024). */
+function echecAutoSauvegarde(conditions, attr) {
+  if (attr !== 'for' && attr !== 'dex') return false;
+  return (conditions || []).some(x => ['Paralyzed', 'Stunned', 'Petrified', 'Unconscious'].includes(x));
 }
 
 function enumerateOpenCombatants(roll = false, skip = null) {
@@ -4107,7 +4144,7 @@ function enumerateOpenCombatants(roll = false, skip = null) {
       out.push({
         id: key, label: slot.name || player.username,
         avatar: data.avatar || 'swords', type: 'player',
-        initVal: rollInit(dmCalc(c).init),
+        initVal: rollInit(dmCalc(c).init - dmMalusEpuisement(c)),
         hp: parseInt(c.pvActuel)||0, hpMax: parseInt(c.pvMax)||0
       });
     });
@@ -4400,7 +4437,11 @@ function avatarPourType(type) {
 
 /* Fiches devenues orphelines : plus aucune créature ne les référence. */
 function purgerFiches() {
-  const utilisees = new Set(Object.values(localMonsters).map(m => m.statKey).filter(Boolean));
+  /* Une fiche reste tant qu'un monstre en jeu OU une rencontre preparee s'en sert. */
+  const utilisees = new Set([
+    ...Object.values(localMonsters).map(m => m.statKey),
+    ...Object.values(encounters || {}).flatMap(e => [...(e.monsters || []), ...(e.friendlies || [])].map(t => t.statKey)),
+  ].filter(Boolean));
   Object.keys(monsterStats).forEach(k => { if (!utilisees.has(k)) delete monsterStats[k]; });
 }
 

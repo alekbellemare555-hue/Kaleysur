@@ -4244,6 +4244,20 @@ function ok(cond, label) {
     // Un DD de 1 est toujours reussi, un DD de 30 avec mod 0 jamais
     ok(rollGroupSave([{ id:'x', mod:0 }], 1)[0].reussi, 'DD 1 toujours reussi');
     ok(!rollGroupSave([{ id:'x', mod:0 }], 30)[0].reussi, 'DD 30 sans modificateur : impossible');
+
+    /* Bilan 2 : echecs automatiques, epuisement, bonus des monstres. */
+    const fns = new Function(extract(D, 'function dmMalusEpuisement(c)') + extract(D, 'function echecAutoSauvegarde(conditions, attr)') + '; return [dmMalusEpuisement, echecAutoSauvegarde];')();
+    const [malus, echecAuto] = fns;
+    ok(!rollGroupSave([{ id:'x', mod:0, echecAuto:true }], 1)[0].reussi, 'echec automatique : rate meme au DD 1');
+    eq([echecAuto(['Paralyzed'], 'dex'), echecAuto(['Stunned'], 'for'), echecAuto(['Paralyzed'], 'sag'), echecAuto(['Poisoned'], 'dex')], [true, true, false, false], 'echec auto : FOR et DEX, conditions qui neutralisent');
+    eq([malus({ exhaustion: 2 }), malus({ exhaustion: 9 }), malus({})], [4, 10, 0], 'epuisement : −2 par niveau');
+    ok(/fiche\.saves\?\.\[parts\[1\]\] \?\? fiche\.mods\?\.\[parts\[1\]\]/.test(D), 'sauvegardes de groupe : bonus du bestiaire pour les monstres');
+    ok(/initVal: rollInit\(dmCalc\(c\)\.init - dmMalusEpuisement\(c\)\)/.test(D), 'initiative du MJ : l epuisement compte');
+    /* Combat : morts sans tour, corbeille confirmee, rencontres et campagnes. */
+    ok(/function combattantHorsJeu\(cb\)/.test(D) && /while \(combattantHorsJeu\(initState\.combatants\[next\]\)/.test(D), 'initiative : les monstres a 0 PV n ont plus de tour');
+    ok(/if \(\(blesse \|\| enCombat\) && !confirm\(/.test(D), 'corbeille d un monstre blesse ou en combat : confirmation');
+    ok(/\.\.\.\(e\.statKey \? \{ statKey: e\.statKey \} : \{\}\)/.test(D) && /Object\.values\(encounters \|\| \{\}\)\.flatMap/.test(D), 'rencontre : la fiche du bestiaire suit et n est pas purgee');
+    ok(/if \(!persoVisible\(u, cid\)\) \{ closePanel\(k\); removeInitCombatant\(k\); \}/.test(D), 'changer de campagne : panneaux fermes, absents retires de l initiative');
   }
 
   // Multiclasse + Jack of All Trades
