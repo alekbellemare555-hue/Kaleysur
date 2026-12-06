@@ -1918,6 +1918,9 @@
 
   /* Chat FAB — remonter au-dessus de la barre basse */
   #chat-fab { bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important; }
+  /* Le panneau s'ouvre AU-DESSUS de la bulle : elle couvrait le bouton Envoyer,
+     et toucher ↑ fermait le chat au lieu d'envoyer. */
+  #chat-panel { bottom: calc(68px + 46px + 8px + env(safe-area-inset-bottom, 0px)); right: 0.6rem; left: 0.6rem; width: auto; max-height: calc(100vh - 68px - 46px - 8px - 70px); }
 
   /* Undo toast — remonter au-dessus de la barre basse */
   #undo-toast { bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important; }
@@ -13745,6 +13748,9 @@ function initChat() {
     _chatOpen = !_chatOpen;
     panel.classList.toggle('open', _chatOpen);
     if (_chatOpen) loadRooms();
+    /* Fermer par la bulle comme par ✕ : sans revenir a la liste, le salon
+       restait « ouvert » et ses nouveaux messages ne comptaient pas en non-lus. */
+    else showRoomList();
   });
 
   // Fermer

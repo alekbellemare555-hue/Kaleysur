@@ -4184,19 +4184,23 @@ function ok(cond, label) {
     /* Sur une seule ligne, la moitie des boutons etaient hors de l ecran a
        400 px (Groupe, Butin, Fiches, ↺, Deco.). Mesure dans la page avant et
        apres, a 320, 360, 400 et 1024 px. */
-    const i = D.indexOf('@media(max-width:600px){\n  :root{--dm-nav-h:104px;}');
-    ok(i !== -1, 'telephone : un bloc ≤600px reserve deux lignes a la barre');
+    const i = D.indexOf('@media(max-width:900px){\n  :root{--dm-nav-h:104px;}');
+    ok(i !== -1, 'telephone : un bloc ≤900px reserve deux lignes a la barre');
     const m = D.slice(i, i + 400);
     ok(/#dm-nav\{height:auto;[^}]*flex-wrap:wrap/.test(m), 'telephone : la barre passe a la ligne');
     /* Apres le bloc ≤768px, qui reimposerait sinon son remplissage. */
     ok(i > D.indexOf('Petite tablette / phablet'), 'le bloc telephone vient apres le bloc ≤768px');
     const js = D.slice(D.indexOf('(function suivreHauteurNav()'), D.indexOf('(function suivreHauteurNav()') + 1400);
-    ok(/matchMedia\('\(max-width:600px\)'\)/.test(js), '--dm-nav-h ne suit la barre que sur telephone');
+    ok(/matchMedia\('\(max-width:900px\)'\)/.test(js), '--dm-nav-h ne suit la barre que sur telephone');
     /* Sur ordinateur la barre est dimensionnee par --nav-h : la faire suivre sa
        propre hauteur bouclerait. Et a 0 px la barre est cachee avant la
        connexion : on ne l ecrit pas. */
     ok(/telephone\.matches && nav\.offsetHeight > 0/.test(js), 'une barre cachee (0 px) n impose pas sa hauteur');
     ok(/removeProperty\('--dm-nav-h'\)/.test(js), 'hors telephone, la valeur du CSS revient');
+    /* Bilan 2 : focus limite au grand ecran, chat au-dessus de la bulle. */
+    ok(/@media\(min-width:901px\)\{\s+body\.focus-mode #dm-sidebar\{display:none;\}/.test(D) && /document\.body\.classList\.remove\('focus-mode'\);/.test(D), 'MJ : Focus limite au grand ecran, retire a la rotation');
+    const Jc = staged('joueurs.html');
+    ok(/#chat-panel \{ bottom: calc\(68px \+ 46px \+ 8px/.test(Jc) && /if \(_chatOpen\) loadRooms\(\);\s+\/\*[\s\S]{0,220}\*\/\s+else showRoomList\(\);/.test(Jc), 'chat telephone : panneau au-dessus de la bulle, fermer par la bulle revient a la liste');
     /* --nav-h est la hauteur de la barre du wiki (style.css) : la redefinir ici
        etirait cette barre sur telephone, et elle cachait la 1re ligne du MJ. */
     ok(!/--nav-h\s*:/.test(D) && !/setProperty\('--nav-h'/.test(D), 'le MJ ne redefinit pas --nav-h (barre du wiki)');

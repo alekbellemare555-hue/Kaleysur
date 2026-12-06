@@ -694,8 +694,13 @@ input,select{font-family:inherit;color-scheme:dark;}
 .chip-delay-btn:hover{color:var(--gold);}
 
 /* ── Mode focus (sidebar DM masquée) ── */
-body.focus-mode #dm-sidebar{display:none;}
-body.focus-mode #dm-main{width:100%;}
+/* Grand ecran seulement : sous 900 px la barre devient un tiroir (☰). Sans
+   cette limite, Focus active puis tablette tournee en portrait, ☰ n'ouvrait
+   plus qu'un voile noir, la barre restant en display:none. */
+@media(min-width:901px){
+  body.focus-mode #dm-sidebar{display:none;}
+  body.focus-mode #dm-main{width:100%;}
+}
 
 /* ── Sidebar wiki cachée (toggle ⚜) ── */
 body.wiki-sidebar-hidden{--sidebar-w:0px;}
@@ -1381,9 +1386,13 @@ body.sidebar-open #sidebar-backdrop{display:block;}
    (Groupe, Butin, Fiches, ↺, Deco.). Apres le bloc ≤768px, qui sinon
    reimposerait son remplissage. --dm-nav-h suit la hauteur reelle de la barre,
    mesuree par suivreHauteurNav ; 104px n'est que la valeur du premier rendu. */
-@media(max-width:600px){
+/* Jusqu'a 900 px, pas seulement 600 : entre 601 et ~820 px (telephone en
+   paysage, iPad mini en portrait), Fiches, ↺ et Deco. sortaient encore a droite. */
+@media(max-width:900px){
   :root{--dm-nav-h:104px;}
   #dm-nav{height:auto;min-height:54px;flex-wrap:wrap;align-content:center;row-gap:0.3rem;padding:0.3rem 0.5rem;}
+}
+@media(max-width:600px){
   .brand{display:none;}
 }
 </style>
@@ -4776,7 +4785,7 @@ async function appliquerButin() {
 (function suivreHauteurNav() {
   const nav = document.getElementById('dm-nav');
   if (!nav || !window.ResizeObserver || !window.matchMedia) return;
-  const telephone = window.matchMedia('(max-width:600px)');
+  const telephone = window.matchMedia('(max-width:900px)');
   const suivre = () => {
     /* 0 px : la barre est cachee avec l'ecran du MJ, avant la connexion. La
        mesurer a ce moment ecrivait --dm-nav-h: 0px ; on garde alors la valeur du
@@ -4825,6 +4834,12 @@ document.addEventListener('keydown', e => {
 document.getElementById('btn-focus').addEventListener('click', () => {
   document.body.classList.toggle('focus-mode');
   document.getElementById('btn-focus').classList.toggle('active', document.body.classList.contains('focus-mode'));
+});
+/* Passage sous 900 px (rotation) : Focus n'a plus de sens, son bouton est cache. */
+window.matchMedia?.('(max-width:900px)').addEventListener?.('change', e => {
+  if (!e.matches) return;
+  document.body.classList.remove('focus-mode');
+  document.getElementById('btn-focus')?.classList.remove('active');
 });
 
 /* ══════════════════════════════════════════
