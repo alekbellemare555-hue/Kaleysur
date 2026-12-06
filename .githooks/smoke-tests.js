@@ -2239,9 +2239,16 @@ function ok(cond, label) {
     eq((life.find(e => e.sort.name === 'Bless') || {}).always, true, 'Bless du domaine : toujours prepare, pas en double avec la liste');
     eq(life.filter(e => e.sort.name === 'Bless').length, 1, 'Bless une seule fois');
 
+    /* Bilan 2 : domaines et cercles 2024 (dnd2024.wikidot.com). */
+    const l7 = toujours(perso('Cleric', 7, 'Life Domain'));
+    ok(l7.includes('Aura of Life') && l7.includes('Death Ward') && !l7.includes('Guardian of Faith'), 'Life Domain 7 : Aura of Life et Death Ward, plus Guardian of Faith');
+    ok(toujours(perso('Cleric', 3, 'Light Domain')).includes('See Invisibility') && !toujours(perso('Cleric', 3, 'Light Domain')).includes('Flaming Sphere'), 'Light Domain 3 : liste 2024');
+    eq(toujours(perso('Druid', 3, 'Circle of the Moon')), ['Cure Wounds', 'Moonbeam', 'Starry Wisp'], 'Circle of the Moon 3 : sorts du cercle');
+    ok(toujours(perso('Druid', 7, 'Circle of the Moon')).includes('Fount of Moonlight'), 'Circle of the Moon 7 : Fount of Moonlight');
+
     /* Serment : Paladin 5 = sorts de niveau 1 et 2, plus Find Steed (Faithful Steed). */
-    eq(toujours(perso('Paladin', 5, 'Oath of the Ancients')), ['Ensnaring Strike', 'Find Steed', 'Misty Step', 'Moonbeam', 'Speak with Animals'], 'Oath of the Ancients 5');
-    eq(toujours(perso('Paladin', 3, 'Oath of the Ancients')), ['Ensnaring Strike', 'Speak with Animals'], 'Oath of the Ancients 3');
+    eq(toujours(perso('Paladin', 5, 'Oath of the Ancients')), ['Divine Smite', 'Ensnaring Strike', 'Find Steed', 'Misty Step', 'Moonbeam', 'Speak with Animals'], 'Oath of the Ancients 5');
+    eq(toujours(perso('Paladin', 3, 'Oath of the Ancients')), ['Divine Smite', 'Ensnaring Strike', 'Speak with Animals'], 'Oath of the Ancients 3 (Divine Smite toujours prepare, PHB 2024)');
 
     /* Ensorceleur : niveaux de classe ecrits « (Sorcerer 3) ; … (5) ». */
     eq(toujours(perso('Sorcerer', 3, 'Draconic Sorcery')), ['Alter Self', 'Chromatic Orb', 'Command', "Dragon's Breath"], 'Draconic Sorcery 3');
@@ -2465,6 +2472,33 @@ function ok(cond, label) {
     ok(/function renderWizSpells\(\)/.test(J) && /wizSorts\.sorts\.forEach\(n => ajouter\(n, \{ prepared: !livre \}\)\);/.test(J), 'createur : sorts du niveau 1 choisis');
     ok(/if \(d\.don === 'Skilled'\) d\.comp\.forEach/.test(J) && /if \(d\.don === 'Magic Initiate'\)/.test(J), 'createur : choix de Skilled et Magic Initiate appliques');
     ok(/if \(bg\.feat === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
+  }
+
+  /* ── Bilan 2 : regles de classe 2024 (dnd2024.wikidot.com, relu le 6 dec.) ── */
+  {
+    const R2 = staged('js/rules-2024.js');
+    const noms = (cls, n) => ((CLASS_DATA[cls]?.features?.[n]) || []).map(f => f.name);
+    ok(noms('Cleric', 5).includes('Sear Undead') && !/Smite Undead/.test(R2), 'Clerc 5 : Sear Undead');
+    eq((featureChoicesAt('Cleric', '', 7).find(f => f.name === 'Blessed Strikes') || {}).options, ['Divine Strike', 'Potent Spellcasting'], 'Clerc 7 : Blessed Strikes au choix');
+    ok(noms('Cleric', 17).includes('Subclass Feature') && !noms('Cleric', 18).includes('Subclass Feature'), 'Clerc : palier de domaine au 17');
+    ok(!/Holy Nimbus/.test(R2.slice(R2.indexOf("'Paladin': {"), R2.indexOf("'Paladin': {") + 9000)) && noms('Paladin', 20).includes('Subclass Feature'), 'Paladin 20 : capacite de serment, plus de Holy Nimbus pour tous');
+    ok(!noms('Druid', 1).includes('Wild Shape') && noms('Druid', 2).includes('Wild Shape'), 'Druide : Forme sauvage au niveau 2');
+    eq([featureChoicesAt('Druid', '', 6).some(f => f.name === 'Elemental Fury'), featureChoicesAt('Druid', '', 7).some(f => f.name === 'Elemental Fury')], [false, true], 'Druide : Elemental Fury au 7');
+    ok(noms('Fighter', 5).includes('Tactical Shift') && noms('Fighter', 9).includes('Tactical Master') && noms('Fighter', 13).includes('Indomitable (2/Long Rest)') && noms('Fighter', 17).includes('Indomitable (3/Long Rest)'), 'Guerrier : Tactical Shift 5, Tactical Master 9, Inflexible 2 et 3');
+    eq([noms('Bard', 5), noms('Bard', 10), noms('Bard', 15)].map(l => l.find(n => /Bardic Inspiration —/.test(n))), ['Bardic Inspiration — d8', 'Bardic Inspiration — d10', 'Bardic Inspiration — d12'], 'Barde : d8 au 5, d10 au 10, d12 au 15');
+    ok(noms('Monk', 10).includes('Self-Restoration') && !noms('Monk', 8).includes('Self-Restoration') && /Flurry of Blows \(1 point\)/.test(R2), 'Moine : Self-Restoration au 10, Flurry a 1 point');
+    ok(/3 for 5 \(Sorcerer 5\), 4 for 6 \(Sorcerer 7\), 5 for 7 \(Sorcerer 9\)/.test(R2) && /Twice per Long Rest\./.test(R2), 'Ensorceleur : couts 2/3/5/6/7, Innate Sorcery deux fois');
+    ok(/Staggering Blow/.test(R2) && /Brutal Strike deals 2d10/.test(R2) && !/Brutal Strike damage increases to 3d10/.test(R2), 'Barbare : Frappe brutale 2024');
+    ok(SUBCLASS_DATA.Cleric['Life Domain'][3].some(f => f.name === 'Preserve Life') && !SUBCLASS_DATA.Cleric['Life Domain'][8], 'Life Domain : Preserve Life, paliers 3/6/17');
+    ok(SUBCLASS_DATA.Druid['Circle of the Moon'][10].some(f => f.name === 'Moonlight Step') && /Arid/.test(SUBCLASS_DATA.Druid['Circle of the Land'][3][0].desc), 'Cercles de la Lune et de la Terre 2024');
+    /* Sorts mineurs donnes par un choix. */
+    const md = new Function(extract(J, 'function mineursDesChoix(className, choix)') + ' return mineursDesChoix;')();
+    eq(md('Cleric', { 'Divine Order': ['Thaumaturge'] }), [{ cle: 'mineurs', n: 1, classe: 'Cleric', titre: 'Thaumaturge' }], 'Thaumaturge : un sort mineur de plus');
+    eq(md('Paladin', { 'Fighting Style': ['Blessed Warrior'] }).map(x => [x.n, x.classe]), [[2, 'Cleric']], 'Blessed Warrior : deux sorts mineurs de Clerc');
+    eq(md('Fighter', { 'Fighting Style': ['Arcane Warrior'] }).map(x => x.classe), ['Wizard'], 'Arcane Warrior : sorts mineurs de Magicien');
+    eq(md('Cleric', { 'Divine Order': ['Protector'] }), [], 'Protector : rien');
+    ok(/\.\.\.\(sortPick\.bonusMineurs \|\| \[\]\)\]/.test(J) && /\(wizSorts\.bonusMineurs \|\| \[\]\)\.forEach/.test(J), 'montee et createur : ces sorts mineurs sont ecrits');
+    ok(/if \(ch\.feat === 'Boon of Fortitude' && /.test(J) && /c\.pvMax = \(parseInt\(c\.pvMax\) \|\| 0\) \+ 40;/.test(J), 'Boon of Fortitude : +40 PV max');
   }
 
   /* ── Bilan 2 : harmonisation, repos long, monnaie, objet equipe supprime ── */

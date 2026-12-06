@@ -744,8 +744,18 @@ const FEATURE_CHOICES = {
     pick: 1,
     options: ['Primal Strike','Potent Spellcasting'],
     desc: {
-      'Primal Strike':       'Your Wild Shape melee attacks count as Magical for resistances.',
-      'Potent Spellcasting': 'Add your WIS modifier to the damage of your Druid cantrips.',
+      'Primal Strike':       'Once per turn, a weapon or Wild Shape attack hit deals an extra 1d8 Cold, Fire, Lightning or Thunder damage (2d8 at level 15).',
+      'Potent Spellcasting': 'Add your WIS modifier to the damage of your Druid cantrips (and +300 ft of range at level 15).',
+    },
+  },
+
+  /* Clerc niveau 7 : un choix en 2024, pas un cumul. */
+  'Blessed Strikes': {
+    pick: 1,
+    options: ['Divine Strike','Potent Spellcasting'],
+    desc: {
+      'Divine Strike':       'Once per turn, a weapon hit deals an extra 1d8 Necrotic or Radiant damage (2d8 at level 14).',
+      'Potent Spellcasting': 'Add your WIS modifier to the damage of your Cleric cantrips (and Temporary HP at level 14).',
     },
   },
 
@@ -1233,14 +1243,14 @@ const CLASS_DATA = {
     ],
     11: [{ name:'Relentless Rage', type:'feature', desc:"If reduced to 0 HP while Raging, make a DC 10 CON save to drop to 1 HP instead. DC increases by 5 each time you succeed; resets on Long Rest." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    13: [{ name:'Improved Brutal Strike', type:'feature', desc:"Brutal Strike damage increases to 2d10, and you can choose two effects on a Brutal Strike." }],
+    13: [{ name:'Improved Brutal Strike', type:'feature', desc:"New Brutal Strike effects: Staggering Blow (the target has Disadvantage on its next save and can't make Opportunity Attacks until your next turn) and Sundering Blow (the next attack roll by someone else against it before your next turn gets +5)." }],
     14: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Barbarian subclass." }],
-    15: [{ name:'Persistent Rage', type:'feature', desc:"Your Rage can only end early if you choose to end it or you fall Unconscious. You no longer need to attack or take damage to maintain it." }],
+    15: [{ name:'Persistent Rage', type:'feature', desc:"When you roll Initiative, you can regain all spent Rage uses (once per Long Rest). Your Rage now lasts 10 minutes without needing to be extended, ending early only if you fall Unconscious or don Heavy armor." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    17: [{ name:'Improved Brutal Strike', type:'feature', desc:"Brutal Strike damage increases to 3d10." }],
-    18: [{ name:'Indomitable Might', type:'feature', desc:"If your total on a STR check is less than your STR score, use your STR score instead." }],
+    17: [{ name:'Improved Brutal Strike', type:'feature', desc:"Brutal Strike deals 2d10 extra damage, and you can apply two different effects." }],
+    18: [{ name:'Indomitable Might', type:'feature', desc:"If your total on a STR check or STR saving throw is lower than your STR score, use the score instead." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Primal Champion', type:'feature', desc:"Your STR score increases by 4 and your CON score increases by 4. Your maximum for those scores is also increased by 4." }]
+    20: [{ name:'Primal Champion', type:'feature', desc:"Your STR and CON scores increase by 4, to a maximum of 25." }]
   }
 },
 
@@ -1264,22 +1274,24 @@ const CLASS_DATA = {
     ],
     3: [{ name:'Bard Subclass', type:'subclass', desc:"Choose a Bard College: Dance, Glamour, Lore, Valor, or Whispers. You gain the first subclass feature." }],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    5: [{ name:'Font of Inspiration', type:'feature', desc:"You now regain expended Bardic Inspiration uses when you finish a Short or Long Rest." }],
+    5: [
+      { name:'Font of Inspiration', type:'feature', desc:"You now regain expended Bardic Inspiration uses when you finish a Short or Long Rest." },
+      { name:'Bardic Inspiration — d8', type:'feature', desc:"Your Bardic Inspiration die increases to a d8." }
+    ],
     6: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Bard College." }],
     7: [{ name:'Countercharm', type:'feature', desc:"As a Reaction, start a performance. Until the end of your next turn, you and allies within 30 ft have Advantage on saving throws to avoid or end the Frightened and Charmed conditions." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     9: [{ name:'Expertise', type:'feature', desc:"Choose 2 more skills. Your proficiency bonus is doubled for checks using those skills (4 total)." }],
     10: [
       { name:'Magical Secrets', type:'feature', desc:"You can choose spells from any class's spell list when you learn or swap Bard spells." },
-      { name:'Bardic Inspiration — d8', type:'feature', desc:"Your Bardic Inspiration die increases to a d8." }
+      { name:'Bardic Inspiration — d10', type:'feature', desc:"Your Bardic Inspiration die increases to a d10." }
     ],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     14: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Bard College." }],
-    15: [{ name:'Bardic Inspiration — d10', type:'feature', desc:"Your Bardic Inspiration die increases to a d10." }],
+    15: [{ name:'Bardic Inspiration — d12', type:'feature', desc:"Your Bardic Inspiration die increases to a d12." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     18: [
       { name:'Superior Inspiration', type:'feature', desc:"When you roll Initiative and have no Bardic Inspiration uses, you regain 2 uses." },
-      { name:'Bardic Inspiration — d12', type:'feature', desc:"Your Bardic Inspiration die increases to a d12." }
     ],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
     20: [{ name:'Words of Creation', type:'feature', desc:"Power Word Heal and Power Word Kill are always prepared for you and don't count against your prepared spells. You can cast each once without expending a spell slot, regaining those casts on a Long Rest." }]
@@ -1293,26 +1305,26 @@ const CLASS_DATA = {
   weaponProf: 'Simple weapons',
   features: {
     1: [
-      { name:'Divine Order', type:'feature', desc:"Choose Protector (proficiency with Martial weapons, Heavy armor) or Thaumaturge (one additional Cleric cantrip, Expertise in Arcana or Religion)." },
+      { name:'Divine Order', type:'feature', desc:"Choose Protector (proficiency with Martial weapons, training with Heavy armor) or Thaumaturge (one extra Cleric cantrip, and a bonus equal to your WIS modifier, minimum +1, on Intelligence (Arcana or Religion) checks)." },
       { name:'Spellcasting', type:'feature', desc:"You are a full spellcaster using Wisdom. You know 3 cantrips and prepare spells from the Cleric list — the number is set by your class table (4 at level 1), not by your WIS modifier. You may swap prepared spells on a Long Rest." }
     ],
-    2: [{ name:'Channel Divinity', type:'feature', desc:"You gain Channel Divinity (2/Long Rest). Turn Undead: action, each Undead within 30 ft makes a WIS save or is Turned for 1 minute. Your subclass grants additional Channel Divinity options." }],
+    2: [{ name:'Channel Divinity', type:'feature', desc:"Two uses; one returns on a Short Rest, all on a Long Rest. Divine Spark (Magic action, 30 ft): 1d8 + WIS modifier, either as healing or as Necrotic/Radiant damage (CON save for half); 2d8 at level 7, 3d8 at 13, 4d8 at 18. Turn Undead (Magic action): each Undead of your choice within 30 ft makes a WIS save or is Frightened and Incapacitated for 1 minute, fleeing you; it ends if the creature takes damage. Your subclass adds options." }],
     3: [{ name:'Cleric Subclass', type:'subclass', desc:"Choose a Divine Domain: Life, Light, Trickery, War, Knowledge, Nature, Tempest, or others. You gain the domain spells and first subclass feature." }],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    5: [{ name:'Smite Undead', type:'feature', desc:"When you use Turn Undead, any Undead that fails its save also takes Radiant damage equal to 2d8 + your WIS modifier." }],
+    5: [{ name:'Sear Undead', type:'feature', desc:"When you use Turn Undead, roll a number of d8s equal to your WIS modifier (minimum 1d8): each Undead that fails the save takes that much Radiant damage, without ending the Turn." }],
     6: [
       { name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Divine Domain." },
       { name:'Channel Divinity (3/Long Rest)', type:'feature', desc:"You can now use Channel Divinity 3 times per Long Rest." }
     ],
-    7: [{ name:'Blessed Strikes', type:'feature', desc:"Once per turn when you hit a creature with a weapon or deal damage with a Cleric cantrip, you deal an extra 1d8 Radiant damage." }],
+    7: [{ name:'Blessed Strikes', type:'feature', desc:"Choose one: Divine Strike (once per turn, a weapon hit deals an extra 1d8 Necrotic or Radiant damage) or Potent Spellcasting (add your WIS modifier to the damage of your Cleric cantrips)." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     10: [{ name:'Divine Intervention', type:'feature', desc:"As an action, call on your deity. You can cast any Cleric spell of 5th level or lower without expending a spell slot. After use, you must finish a Long Rest before using it again." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    14: [{ name:'Improved Blessed Strikes', type:'feature', desc:"Blessed Strikes now deals 2d8 extra Radiant damage instead of 1d8." }],
+    14: [{ name:'Improved Blessed Strikes', type:'feature', desc:"Divine Strike: the extra damage becomes 2d8. Potent Spellcasting: when a Cleric cantrip damages a creature, you or a creature within 60 ft gains Temporary HP equal to twice your WIS modifier." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    18: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Divine Domain." }],
+    17: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Divine Domain." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Greater Divine Intervention', type:'feature', desc:"Your Divine Intervention now works automatically — no roll required. In addition, you can cast any Cleric spell without preparing it. You can't use Divine Intervention again until 2d4 days have passed." }]
+    20: [{ name:'Greater Divine Intervention', type:'feature', desc:"When you use Divine Intervention, you can choose Wish. If you do, you can't use Divine Intervention again until you finish 2d4 Long Rests." }]
   }
 },
 
@@ -1329,31 +1341,31 @@ const CLASS_DATA = {
       /* Le sort manquait, et le jet n'est pas une Perception. */
       { name:'Druidic', type:'feature', langues:['Druidic'],
         desc:"You know Druidic, the secret language of Druids. Learning it also unlocked the magic of speaking with animals: you always have the Speak with Animals spell prepared. You can leave hidden messages in Druidic — anyone who knows it spots them automatically, others need a DC 15 Intelligence (Investigation) check to notice one and magic to read it." },
-      { name:'Primal Order', type:'feature', desc:"Choose Magician (one extra cantrip from any list, Nature spell always prepared per level) or Warden (proficiency with Martial weapons and Medium Armor)." },
+      { name:'Primal Order', type:'feature', desc:"Choose Magician (one extra Druid cantrip, and a bonus equal to your WIS modifier, minimum +1, on Intelligence (Arcana or Nature) checks) or Warden (proficiency with Martial weapons, training with Medium armor)." },
       { name:'Spellcasting', type:'feature', desc:"You are a full spellcaster using Wisdom. You know 2 cantrips and prepare spells from the Druid list — the number is set by your class table (4 at level 1). You may swap prepared spells on a Long Rest." },
-      { name:'Wild Shape', type:'feature', desc:"Bonus action: transform into a Beast you've seen, CR 1/4 or lower. Lasts 1 hour or until you drop to 0 HP. Regain uses (equal to WIS mod) on Long Rest, or 1 use on Short Rest." }
     ],
     2: [
-      { name:'Wild Companion', type:'feature', desc:"You can cast Find Familiar as a Ritual without spell slot or components. The familiar is Fey, not a spirit." }
+      { name:'Wild Shape', type:'feature', desc:"Bonus Action: take the form of a Beast you know, for hours equal to half your Druid level. Two uses (more at higher levels); one returns on a Short Rest, all on a Long Rest. Known forms: 4 Beasts of CR 1/4 or lower without a Fly Speed (6 of CR 1/2 at level 4, 8 of CR 1 with flyers allowed at level 8)." },
+      { name:'Wild Companion', type:'feature', desc:"Magic action: spend a spell slot or a Wild Shape use to cast Find Familiar without Material components. The familiar is Fey and vanishes when you finish a Long Rest." }
     ],
     3: [
       { name:'Druid Subclass', type:'subclass', desc:"Choose a Druid Circle: Land, Moon, Sea, Stars, or Wildfire. You gain subclass features that expand your Wild Shape and spellcasting." }
     ],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Also, Wild Shape now allows CR 1/2 Beasts." }],
-    5: [{ name:'Wild Resurgence', type:'feature', desc:"Once per Long Rest: spend a spell slot to regain 1 use of Wild Shape, or use Wild Shape to regain one 1st-level spell slot." }],
+    5: [{ name:'Wild Resurgence', type:'feature', desc:"Once per turn, with no Wild Shape uses left, spend a spell slot to regain one (no action). Once per Long Rest, spend a Wild Shape use to gain a level 1 spell slot." }],
     6: [
       { name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Druid Circle." },
-      { name:'Elemental Fury', type:'feature', desc:"Choose Primal Strike (your Wild Shape melee attacks count as Magical for overcoming resistances) or Potent Spellcasting (add your WIS modifier to the damage of Druid cantrips)." }
     ],
-    8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Wild Shape now allows CR 1 Beasts." }],
+    7: [{ name:'Elemental Fury', type:'feature', desc:"Choose Potent Spellcasting (add your WIS modifier to the damage of your Druid cantrips) or Primal Strike (once per turn, a weapon or Wild Shape attack hit deals an extra 1d8 Cold, Fire, Lightning or Thunder damage)." }],
+    8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     10: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Druid Circle." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    14: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Druid Circle. Wild Shape now allows CR 2 Beasts." }],
-    15: [{ name:'Improved Elemental Fury', type:'feature', desc:"The damage from your Elemental Fury choice improves: Primal Strike adds +1d6 Elemental damage; Potent Spellcasting adds WIS modifier twice to cantrip damage." }],
+    14: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Druid Circle." }],
+    15: [{ name:'Improved Elemental Fury', type:'feature', desc:"Potent Spellcasting: your Druid cantrips with a range of 10 ft or more gain 300 ft of range. Primal Strike: the extra damage becomes 2d8." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    18: [{ name:'Beast Spells', type:'feature', desc:"While in Wild Shape, you can cast Druid spells that don't require a free hand for material components. You can perform somatic components in Wild Shape form." }],
+    18: [{ name:'Beast Spells', type:'feature', desc:"You can cast spells while in Wild Shape, except those whose Material component has a cost or is consumed." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Archdruid', type:'feature', desc:"Your Wild Shape uses are unlimited. Choose Primal Beast (powerful Beast form with enhanced attacks) or Mighty Summoner (summoned creatures gain extra HP and attacks count as Magical)." }]
+    20: [{ name:'Archdruid', type:'feature', desc:"Evergreen Wild Shape: when you roll Initiative with no Wild Shape uses left, you regain one. Nature Magician: once per Long Rest, turn unspent Wild Shape uses into one spell slot (2 spell levels per use). Longevity: you age one year for every ten." }]
   }
 },
 
@@ -1377,13 +1389,16 @@ const CLASS_DATA = {
       { name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." },
       { name:'Weapon Mastery (4 weapons)', type:'feature', desc:"You can now use the Mastery property of 4 kinds of weapons." }
     ],
-    5: [{ name:'Extra Attack', type:'feature', desc:"You can attack twice instead of once whenever you take the Attack action on your turn." }],
+    5: [
+      { name:'Extra Attack', type:'feature', desc:"You can attack twice instead of once whenever you take the Attack action on your turn." },
+      { name:'Tactical Shift', type:'feature', desc:"When you use Second Wind as a Bonus Action, you can also move up to half your Speed without provoking Opportunity Attacks." }
+    ],
     6: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     7: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Fighter subclass." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     9: [
-      { name:'Indomitable', type:'feature', desc:"When you fail a saving throw, you can reroll it and must use the new result. 1/Long Rest (increases at higher levels)." },
-      { name:'Tactical Shift', type:'feature', desc:"Whenever you use Action Surge, you can also move up to your speed and take one Object Interaction without using an action." }
+      { name:'Indomitable', type:'feature', desc:"When you fail a saving throw, reroll it with a bonus equal to your Fighter level and use the new roll. Once per Long Rest (twice from level 13, three times from level 17)." },
+      { name:'Tactical Master', type:'feature', desc:"When you attack with a weapon whose mastery property you can use, you can swap that property for Push, Sap or Slow for that attack." }
     ],
     10: [
       { name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Fighter subclass." },
@@ -1391,7 +1406,10 @@ const CLASS_DATA = {
     ],
     11: [{ name:'Two Extra Attacks', type:'feature', desc:"You can attack three times whenever you take the Attack action on your turn." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    13: [{ name:'Studied Attacks', type:'feature', desc:"When you miss an attack roll, you gain advantage on your next attack roll against the same target before the end of your turn." }],
+    13: [
+      { name:'Studied Attacks', type:'feature', desc:"When you miss a creature with an attack roll, you have Advantage on your next attack roll against it before the end of your next turn." },
+      { name:'Indomitable (2/Long Rest)', type:'feature', desc:"You can now use Indomitable twice per Long Rest." }
+    ],
     14: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     15: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Fighter subclass." }],
     16: [
@@ -1400,7 +1418,7 @@ const CLASS_DATA = {
     ],
     17: [
       { name:'Action Surge (2/Short Rest)', type:'feature', desc:"You can now use Action Surge twice per Short Rest." },
-      { name:'Indomitable (2/Long Rest)', type:'feature', desc:"You can now use Indomitable twice per Long Rest." }
+      { name:'Indomitable (3/Long Rest)', type:'feature', desc:"You can now use Indomitable three times per Long Rest." }
     ],
     18: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Fighter subclass." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
@@ -1422,12 +1440,12 @@ const CLASS_DATA = {
       { name:'Unarmored Defense', type:'feature', desc:"While wearing no armor and not using a shield, your AC = 10 + DEX modifier + WIS modifier." }
     ],
     2: [
-      { name:"Monk's Focus", type:'feature', desc:"You have Focus Points = your Monk level. Spend them on: Flurry of Blows (2 pts, 2 extra Unarmed Strikes after Attack), Patient Defense (1 pt, Dodge as Bonus Action), Step of the Wind (1 pt, Disengage/Dash as Bonus Action; jump distance doubled)." },
+      { name:"Monk's Focus", type:'feature', desc:"Focus Points equal to your Monk level, all back on a Short or Long Rest. Flurry of Blows (1 point): two Unarmed Strikes as a Bonus Action. Patient Defense: Disengage as a Bonus Action, or for 1 point Disengage and Dodge. Step of the Wind: Dash as a Bonus Action, or for 1 point Disengage and Dash with your jump distance doubled." },
       { name:'Unarmored Movement', type:'feature', desc:"Your speed increases by 10 ft while not wearing armor. This bonus increases at higher levels." },
-      { name:'Uncanny Metabolism', type:'feature', desc:"When you roll Initiative and have no Focus Points, regain Focus Points equal to your Proficiency Bonus, and regain HP equal to one Martial Arts die roll." }
+      { name:'Uncanny Metabolism', type:'feature', desc:"When you roll Initiative, you can regain all spent Focus Points and heal Monk level + one roll of your Martial Arts die. Once per Long Rest." }
     ],
     3: [
-      { name:'Deflect Attacks', type:'feature', desc:"Reaction: when hit by an attack, reduce damage by 1d10 + DEX modifier + Monk level. If damage is reduced to 0, you can spend 1 Focus Point to redirect it: make a ranged attack (20/60 ft) using the absorbed energy, dealing the original damage type." },
+      { name:'Deflect Attacks', type:'feature', desc:"Reaction when an attack roll hits you with Bludgeoning, Piercing or Slashing damage: reduce the damage by 1d10 + DEX modifier + Monk level. If it drops to 0, spend 1 Focus Point to redirect it at a creature (5 ft for melee, 60 ft for ranged): DEX save or it takes two Martial Arts dice + DEX modifier." },
       { name:'Monk Subclass', type:'subclass', desc:"Choose a Monk subclass: Warrior of Mercy, of Shadow, of the Elements, or of the Open Hand. You gain the first subclass feature." }
     ],
     4: [
@@ -1435,30 +1453,32 @@ const CLASS_DATA = {
       { name:'Slow Fall', type:'feature', desc:"Reaction: reduce fall damage by 5 × your Monk level." }
     ],
     5: [
-      { name:'Extra Attack', type:'feature', desc:"You can attack twice instead of once when you take the Attack action. Martial Arts die increases to d8." },
+      { name:'Extra Attack', type:'feature', desc:"You can attack twice instead of once when you take the Attack action. Your Martial Arts die becomes a d8." },
       { name:'Stunning Strike', type:'feature', desc:"After hitting a creature with a Monk weapon or Unarmed Strike, spend 1 Focus Point to attempt to stun it. Target makes a CON save (DC = 8 + PB + WIS modifier) or is Stunned until the start of your next turn." }
     ],
     6: [
       { name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Monastic Tradition." },
-      { name:'Empowered Strikes', type:'feature', desc:"Your Unarmed Strikes now count as Magical for the purpose of overcoming resistance and immunity." }
+      { name:'Empowered Strikes', type:'feature', desc:"Your Unarmed Strikes can deal Force damage instead of their normal type." }
     ],
     7: [{ name:'Evasion', type:'feature', desc:"When you are subjected to an effect that allows a DEX save for half damage: success = no damage, failure = half damage. You must not be Incapacitated." }],
     8: [
       { name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." },
-      { name:'Self-Restoration', type:'feature', desc:"At the end of your turn, end one effect on yourself: Frightened, Poisoned, or Stunned (free). Spend 1 Focus Point to also end Paralyzed, Poisoned (stronger), or remove disease." }
     ],
-    9: [{ name:'Acrobatic Movement', type:'feature', desc:"While not Incapacitated, you can move across vertical surfaces and across liquids on your turn without falling. Martial Arts die increases to d10." }],
-    10: [{ name:'Heightened Focus', type:'feature', desc:"Flurry of Blows can now impose effects: Burning (ongoing fire damage), Pushing (move target 15 ft), or Toppling (knock Prone)." }],
-    11: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Monastic Tradition." }],
+    9: [{ name:'Acrobatic Movement', type:'feature', desc:"While you wear no armor and carry no Shield, you can move along vertical surfaces and across liquids on your turn without falling." }],
+    10: [
+      { name:'Heightened Focus', type:'feature', desc:"Flurry of Blows makes three Unarmed Strikes. Patient Defense with a Focus Point also grants Temporary HP equal to two rolls of your Martial Arts die. Step of the Wind with a Focus Point can carry a willing Large or smaller creature within 5 ft along with you." },
+      { name:'Self-Restoration', type:'feature', desc:"At the end of each of your turns, you can end Charmed, Frightened or Poisoned on yourself. Going without food and drink no longer gives you Exhaustion." }
+    ],
+    11: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Monastic Tradition. Your Martial Arts die becomes a d10." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    13: [{ name:'Deflect Energy', type:'feature', desc:"Deflect Attacks can now be used against all damage types, not just physical weapon attacks. Martial Arts die increases to d10." }],
-    14: [{ name:'Disciplined Survivor', type:'feature', desc:"You are proficient in all saving throws. Additionally, when you succeed on a saving throw, you have advantage on the next saving throw you make before the start of your next turn." }],
-    15: [{ name:'Perfect Focus', type:'feature', desc:"When you roll Initiative and have fewer than 4 Focus Points remaining, you regain points up to 4." }],
+    13: [{ name:'Deflect Energy', type:'feature', desc:"Deflect Attacks now works against attacks of any damage type." }],
+    14: [{ name:'Disciplined Survivor', type:'feature', desc:"Proficiency in all saving throws. When you fail a save, you can spend 1 Focus Point to reroll it, and must use the new roll." }],
+    15: [{ name:'Perfect Focus', type:'feature', desc:"When you roll Initiative without using Uncanny Metabolism, you regain Focus Points up to 4 if you have 3 or fewer." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     17: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Monastic Tradition. Martial Arts die increases to d12." }],
-    18: [{ name:'Superior Defense', type:'feature', desc:"When you spend a Focus Point, you gain resistance to all damage except Force until the start of your next turn." }],
+    18: [{ name:'Superior Defense', type:'feature', desc:"At the start of your turn, spend 3 Focus Points: for 1 minute (or until Incapacitated) you have Resistance to all damage except Force." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Body and Mind', type:'feature', desc:"Your DEX score increases by 4 and your WIS score increases by 4. Your maximum for those scores is also increased by 4." }]
+    20: [{ name:'Body and Mind', type:'feature', desc:"Your DEX and WIS scores increase by 4, to a maximum of 25." }]
   }
 },
 
@@ -1469,22 +1489,22 @@ const CLASS_DATA = {
   weaponProf: 'Simple and Martial weapons',
   features: {
     1: [
-      { name:'Lay on Hands', type:'feature', desc:"You have a pool of HP = 5 × your Paladin level. As a Bonus Action, restore HP to a creature you touch (any amount from your pool), or expend 5 HP to cure one disease or poison." },
+      { name:'Lay on Hands', type:'feature', desc:"A pool of healing equal to 5 × your Paladin level, refilled on a Long Rest. Bonus Action: touch a creature (yourself included) and restore HP from the pool, or spend 5 points to end the Poisoned condition on it." },
       { name:'Spellcasting', type:'feature', desc:"You are a half-caster using Charisma, from level 1. No cantrips. The number of prepared spells is set by your class table (2 at level 1). You may swap prepared spells on a Long Rest." },
       { name:'Weapon Mastery', type:'feature', desc:"Use the Mastery property of 2 weapons. You can swap choices on Long Rest." }
     ],
     2: [
       { name:'Fighting Style', type:'feature', desc:"Choose a fighting style: Defense, Dueling, Great Weapon Fighting, or Protection. Blessed Warrior grants two Cleric cantrips." },
-      { name:"Paladin's Smite", type:'feature', desc:"When you hit a creature with a melee or thrown weapon, you can expend a spell slot (no action required) to deal extra Radiant damage: 2d8 + 1d8 per slot level above 1st. Extra 1d8 vs Undead/Fiends. This is not a spell — no concentration. 1/turn." }
+      { name:"Paladin's Smite", type:'feature', desc:"You always have Divine Smite prepared. You can cast it once without a spell slot, and regain that use on a Long Rest." }
     ],
     3: [
-      { name:'Channel Divinity', type:'feature', desc:"Use Channel Divinity 2/Short Rest. Sacred Weapon: bonus action, weapon sheds bright light 20 ft and dim 20 ft more, add CHA modifier to attack rolls for 1 minute. Your subclass grants additional options." },
+      { name:'Channel Divinity', type:'feature', desc:"Two uses (three from level 11); one returns on a Short Rest, all on a Long Rest. Divine Sense (Bonus Action): for 10 minutes you sense the location and type of Celestials, Fiends and Undead within 60 ft, and consecrated or desecrated places. Your oath adds options." },
       { name:'Paladin Subclass', type:'subclass', desc:"Swear your sacred oath: Ancients, Devotion, Glory, or Vengeance. You gain Oath Spells (always prepared) and the first subclass feature." }
     ],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     5: [
       { name:'Extra Attack', type:'feature', desc:"You can attack twice instead of once whenever you take the Attack action." },
-      { name:'Faithful Steed', type:'feature', desc:"Find Steed is always prepared for you. You can cast it as a Ritual without expending a spell slot." }
+      { name:'Faithful Steed', type:'feature', desc:"Find Steed is always prepared. You can cast it once without a spell slot, and regain that use on a Long Rest." }
     ],
     6: [{ name:'Aura of Protection', type:'feature', desc:"While conscious, you and friendly creatures within 10 ft add your CHA modifier (minimum +1) to all saving throws." }],
     7: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your sacred Oath." }],
@@ -1498,7 +1518,7 @@ const CLASS_DATA = {
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     18: [{ name:'Aura Expansion', type:'feature', desc:"Your Aura of Protection and Aura of Courage now extend to 30 ft radius instead of 10 ft." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Holy Nimbus', type:'feature', desc:"As an action: aura 10 ft emits bright light 10 ft and dim 10 ft more. Enemies starting their turn in the aura take 10 Radiant damage. You have advantage on saving throws against spells cast by Fiends and Undead. 1/Long Rest." }]
+    20: [{ name:'Subclass Feature', type:'subclass', desc:"You gain the final feature of your sacred Oath." }]
   }
 },
 
@@ -1649,11 +1669,11 @@ const CLASS_DATA = {
   weaponProf: 'Simple weapons',
   features: {
     1: [
-      { name:'Innate Sorcery', type:'feature', desc:"Bonus action: unleash your inner power for 1 minute. Your spell save DC increases by 1 and you have advantage on Concentration saving throws. Uses = your Sorcerer level; regain all on Long Rest." },
+      { name:'Innate Sorcery', type:'feature', desc:"Bonus Action: for 1 minute, the save DC of your Sorcerer spells rises by 1 and you have Advantage on their attack rolls. Twice per Long Rest." },
       { name:'Spellcasting', type:'feature', desc:"You are a full spellcaster using Charisma. You know 4 cantrips and prepare 2 spells at level 1 (number set by your class table). Your prepared list is fixed: you may only swap a spell when you gain a level." }
     ],
     2: [
-      { name:'Font of Magic', type:'feature', desc:"You have Sorcery Points = your Sorcerer level. Flexible Casting: create spell slots from Sorcery Points (2 pts = 1st, 3 = 2nd, 4 = 3rd, 5 = 4th, 6 = 5th) or convert spell slots into Sorcery Points (slot level = points gained)." },
+      { name:'Font of Magic', type:'feature', desc:"Sorcery Points as shown on your class table, all back on a Long Rest. Turn a spell slot into Sorcery Points equal to its level (no action), or, as a Bonus Action, create a slot that lasts until your next Long Rest: level 1 for 2 points, 2 for 3, 3 for 5 (Sorcerer 5), 4 for 6 (Sorcerer 7), 5 for 7 (Sorcerer 9)." },
       { name:'Metamagic', type:'feature', desc:"Choose 2 Metamagic options: Careful (protect allies from spells), Distant (double range), Empowered (reroll damage dice), Extended (double duration), Heightened (disadvantage on save), Quickened (cast with Bonus Action), Seeking (reroll missed attacks), Subtle (no verbal/somatic components), Transmuted (change damage type), or Twinned (target two creatures)." }
     ],
     3: [{ name:'Sorcerous Origin', type:'subclass', desc:"Choose your Sorcerer subclass: Aberrant Sorcery, Clockwork Sorcery, Draconic Sorcery, Wild Magic Sorcery, or others. You gain spells and the first subclass feature." }],
@@ -1991,39 +2011,39 @@ const SUBCLASS_DATA = {
 'Cleric': {
   'Life Domain': {
     3:[
-      { name:'Disciple of Life', desc:'Healing spells of 1st level or higher restore extra HP = 2 + spell\'s level.' },
-      { name:'Domain Spells', desc:'Always prepared: Bless, Cure Wounds (1st); Aid, Lesser Restoration (3rd); Mass Healing Word, Revivify (5th); Death Ward, Guardian of Faith (7th); Mass Cure Wounds, Raise Dead (9th).' }
+      { name:'Disciple of Life', desc:'When a spell you cast with a slot restores HP, the target regains an extra 2 + the slot level.' },
+      { name:'Life Domain Spells', desc:'Always prepared — <strong>3</strong>: Aid, Bless, Cure Wounds, Lesser Restoration · <strong>5</strong>: Mass Healing Word, Revivify · <strong>7</strong>: Aura of Life, Death Ward · <strong>9</strong>: Greater Restoration, Mass Cure Wounds.' },
+      { name:'Preserve Life', desc:'Magic action, one use of Channel Divinity: share out HP equal to 5 × your Cleric level among Bloodied creatures within 30 ft (you included), up to half of each one\'s HP maximum.' }
     ],
-    6:[{ name:'Blessed Healer', desc:'When you heal another creature with a 1st+ spell, you also regain HP = 2 + spell\'s level.' }],
-    8:[{ name:'Supreme Healing', desc:'When you roll dice to restore HP with a spell, use the maximum possible result for each die.' }],
-    17:[{ name:'Divine Intervention (Life)', desc:'Your Divine Intervention calls a 9th-level Cleric spell automatically.' }],
+    6:[{ name:'Blessed Healer', desc:'Right after you cast a slot spell that heals someone other than you, you regain 2 + the slot level HP.' }],
+    17:[{ name:'Supreme Healing', desc:'Healing dice from your spells and Channel Divinity always count as their maximum.' }],
   },
   'Light Domain': {
     3:[
-      { name:'Warding Flare', desc:'Reaction: when a creature attacks you within 30 ft, impose disadvantage on the roll. Uses = WIS mod/Long Rest.' },
-      { name:'Domain Spells', desc:'Always prepared: Burning Hands, Faerie Fire (1st); Flaming Sphere, Scorching Ray (3rd); Daylight, Fireball (5th); Guardian of Faith, Wall of Fire (7th); Flame Strike, Scrying (9th).' }
+      { name:'Light Domain Spells', desc:'Always prepared — <strong>3</strong>: Burning Hands, Faerie Fire, Scorching Ray, See Invisibility · <strong>5</strong>: Daylight, Fireball · <strong>7</strong>: Arcane Eye, Wall of Fire · <strong>9</strong>: Flame Strike, Scrying.' },
+      { name:'Radiance of the Dawn', desc:'Magic action, one use of Channel Divinity: dispel magical Darkness in a 30-ft Emanation; chosen creatures there make a CON save or take 2d10 + Cleric level Radiant damage (half on a success).' },
+      { name:'Warding Flare', desc:'Reaction when a creature you see within 30 ft makes an attack roll: give it Disadvantage. Uses equal to your WIS modifier (minimum 1), back on a Long Rest.' }
     ],
-    6:[{ name:'Radiance of the Dawn', desc:'Channel Divinity: each Hostile creature within 30 ft makes CON save or takes 2d10+Cleric level Radiant (half on success). Dispels magical darkness in the area.' }],
-    8:[{ name:'Improved Warding Flare', desc:'Warding Flare now also deals Radiant damage = WIS mod to the attacker when it fires.' }],
-    17:[{ name:'Corona of Light', desc:'Action: sunlight aura 60 ft bright / 30 ft dim for 1 minute. Enemies in bright light have disadvantage on saves vs Fire and Radiant spells.' }],
+    6:[{ name:'Improved Warding Flare', desc:'Warding Flare uses also return on a Short Rest, and the attack\'s target gains 2d6 + WIS modifier Temporary HP.' }],
+    17:[{ name:'Corona of Light', desc:'Magic action: for 1 minute you shed Bright Light 60 ft and Dim Light 30 ft more; enemies in the Bright Light have Disadvantage on saves against your Radiance of the Dawn and Fire or Radiant spells. Uses equal to your WIS modifier per Long Rest.' }],
   },
   'Trickery Domain': {
     3:[
-      { name:'Blessing of the Trickster', desc:'Action: touch a willing creature. It gains advantage on DEX (Stealth) checks until your next Long Rest.' },
-      { name:'Domain Spells', desc:'Always prepared: Charm Person, Disguise Self (1st); Mirror Image, Pass Without Trace (3rd); Blink, Dispel Magic (5th); Dimension Door, Polymorph (7th); Dominate Person, Modify Memory (9th).' }
+      { name:'Blessing of the Trickster', desc:'Magic action: you or a willing creature within 30 ft has Advantage on DEX (Stealth) checks until your next Long Rest or until you use this again.' },
+      { name:'Trickery Domain Spells', desc:'Always prepared — <strong>3</strong>: Charm Person, Disguise Self, Invisibility, Pass without Trace · <strong>5</strong>: Hypnotic Pattern, Nondetection · <strong>7</strong>: Confusion, Dimension Door · <strong>9</strong>: Dominate Person, Modify Memory.' },
+      { name:'Invoke Duplicity', desc:'Bonus Action, one use of Channel Divinity: an intangible illusion of you appears within 30 ft for 1 minute. You can cast spells from its space, have Advantage on attacks against a creature within 5 ft of both of you, and move it 30 ft as a Bonus Action.' }
     ],
-    6:[{ name:'Invoke Duplicity', desc:'Channel Divinity: create an illusory duplicate within 30 ft for 1 minute (Concentration). Cast spells as if in its space; advantage on attacks if adjacent to target.' }],
-    8:[{ name:'Cloak of Shadows', desc:'Channel Divinity: become Invisible until end of next turn.' }],
-    17:[{ name:'Improved Duplicity', desc:'Create 4 duplicates with Invoke Duplicity. Each can be the origin of your spells.' }],
+    6:[{ name:"Trickster's Transposition", desc:'When you create or move your illusion with a Bonus Action, you can swap places with it.' }],
+    17:[{ name:'Improved Duplicity', desc:'You and your allies have Advantage on attacks against creatures within 5 ft of the illusion; when it ends, you or a creature within 5 ft of it regains HP equal to your Cleric level.' }],
   },
   'War Domain': {
     3:[
-      { name:'War Priest', desc:'When you take the Attack action, make one weapon attack as a Bonus Action. Uses = WIS mod/Long Rest.' },
-      { name:'Domain Spells', desc:'Always prepared: Divine Favor, Shield of Faith (1st); Magic Weapon, Spiritual Weapon (3rd); Crusader\'s Mantle, Spirit Guardians (5th); Fire Shield, Freedom of Movement (7th); Flame Strike, Hold Monster (9th).' }
+      { name:'Guided Strike', desc:'When you or a creature within 30 ft misses with an attack roll, spend one use of Channel Divinity to add +10 to that roll (your Reaction if it is someone else\'s roll).' },
+      { name:'War Domain Spells', desc:"Always prepared — <strong>3</strong>: Guiding Bolt, Magic Weapon, Shield of Faith, Spiritual Weapon · <strong>5</strong>: Crusader's Mantle, Spirit Guardians · <strong>7</strong>: Fire Shield, Freedom of Movement · <strong>9</strong>: Hold Monster, Steel Wind Strike." },
+      { name:'War Priest', desc:'Bonus Action: one attack with a weapon or an Unarmed Strike. Uses equal to your WIS modifier (minimum 1), back on a Short or Long Rest.' }
     ],
-    6:[{ name:'Guided Strike', desc:'Channel Divinity: when you or an ally within 30 ft misses an attack, add +10 to the roll after seeing it miss.' }],
-    8:[{ name:'War God\'s Blessing', desc:'Reaction: Channel Divinity to grant an ally within 30 ft +10 to an attack roll.' }],
-    17:[{ name:'Avatar of Battle', desc:'Resistance to Bludgeoning, Piercing, and Slashing damage from nonmagical attacks.' }],
+    6:[{ name:"War God's Blessing", desc:'Spend a use of Channel Divinity to cast Shield of Faith or Spiritual Weapon without a slot; cast this way, the spell needs no Concentration and lasts 1 minute.' }],
+    17:[{ name:'Avatar of Battle', desc:'Resistance to Bludgeoning, Piercing and Slashing damage.' }],
   },
   'Knowledge Domain': {
     3:[
@@ -2119,21 +2139,21 @@ const SUBCLASS_DATA = {
 'Druid': {
   'Circle of the Land': {
     3:[
-      { name:'Circle Spells', desc:'Choose a terrain (Arctic, Coast, Desert, Forest, Grassland, Mountain, Swamp, Underdark). You always have terrain-specific spells prepared.' },
-      { name:'Natural Recovery', desc:'Once per day after a Short Rest, recover spell slots totaling up to half your Druid level (rounded up). Cannot recover 6th+ slots.' }
+      { name:'Circle of the Land Spells', desc:'After each Long Rest, pick a land: Arid (3: Blur, Burning Hands, Fire Bolt · 5: Fireball · 7: Blight · 9: Wall of Stone), Polar (3: Fog Cloud, Hold Person, Ray of Frost · 5: Sleet Storm · 7: Ice Storm · 9: Cone of Cold), Temperate (3: Misty Step, Shocking Grasp, Sleep · 5: Lightning Bolt · 7: Freedom of Movement · 9: Tree Stride) or Tropical (3: Acid Splash, Ray of Sickness, Web · 5: Stinking Cloud · 7: Polymorph · 9: Insect Plague). You have that land\'s spells up to your Druid level prepared.' },
+      { name:"Land's Aid", desc:'Magic action, one Wild Shape use: flowers and thorns in a 10-ft Sphere within 60 ft. Chosen creatures make a CON save or take 2d6 Necrotic (half on a success), and one chosen creature there regains 2d6 HP. 3d6 at level 10, 4d6 at 14.' }
     ],
-    6:[{ name:'Land\'s Aid', desc:'Magic action: choose a point within 60 ft. One creature within 5 ft makes CON save or takes 2d6 Necrotic. One creature within 5 ft regains 2d6 HP.' }],
-    10:[{ name:'Natural Ward', desc:'Immunity to poison and disease. Resistance to your terrain\'s associated damage type.' }],
-    14:[{ name:'Nature\'s Sanctuary', desc:'Beasts and Plants must make WIS save to attack you, or they must choose a new target.' }],
+    6:[{ name:'Natural Recovery', desc:'Once per Long Rest, cast one level 1+ spell from your Circle Spells without a slot. After a Short Rest, recover spent slots totalling up to half your Druid level (rounded up), none of level 6+; once per Long Rest.' }],
+    10:[{ name:"Nature's Ward", desc:'Immune to the Poisoned condition, and Resistance tied to your current land: Arid Fire, Polar Cold, Temperate Lightning, Tropical Poison.' }],
+    14:[{ name:"Nature's Sanctuary", desc:'Magic action, one Wild Shape use: spectral trees fill a 15-ft Cube within 120 ft for 1 minute. You and your allies have Half Cover there and gain your Nature\'s Ward Resistance; move the Cube 60 ft as a Bonus Action.' }],
   },
   'Circle of the Moon': {
     3:[
-      { name:'Circle Forms', desc:'Wild Shape as a Bonus Action. Transform into Beasts with CR = Druid level ÷ 3 (min CR 1). Gain temp HP = 3× Beast\'s CR.' },
-      { name:'Combat Wild Shape', desc:'While in Wild Shape, Bonus Action: expend a spell slot to regain 1d8 HP per slot level.' }
+      { name:'Circle Forms', desc:'In Wild Shape: maximum CR equal to your Druid level ÷ 3 (rounded down); AC at least 13 + WIS modifier; Temporary HP equal to 3 × your Druid level.' },
+      { name:'Circle of the Moon Spells', desc:'Always prepared — <strong>3</strong>: Cure Wounds, Moonbeam, Starry Wisp · <strong>5</strong>: Conjure Animals · <strong>7</strong>: Fount of Moonlight · <strong>9</strong>: Mass Cure Wounds. You can cast them while in Wild Shape.' }
     ],
-    6:[{ name:'Elemental Wild Shape', desc:'Expend 2 Wild Shape uses to transform into an Air, Earth, Fire, or Water Elemental.' }],
-    10:[{ name:'Thousand Forms', desc:'Cast Alter Self at will without expending a spell slot.' }],
-    14:[{ name:'Beast Spells (Moon)', desc:'Cast Druid spells in Wild Shape form as long as the form has a mouth and equivalent hands.' }],
+    6:[{ name:'Improved Circle Forms', desc:'In Wild Shape, your attacks can deal Radiant damage instead of their normal type, and you add your WIS modifier to CON saving throws.' }],
+    10:[{ name:'Moonlight Step', desc:'Bonus Action: teleport up to 30 ft to a space you can see and gain Advantage on your next attack roll this turn. Uses equal to your WIS modifier (minimum 1) per Long Rest; spend a level 2+ slot to regain one.' }],
+    14:[{ name:'Lunar Form', desc:'Once per turn, a Wild Shape attack hit deals an extra 2d10 Radiant damage. Moonlight Step can also bring a willing creature within 10 ft of you.' }],
   },
   'Circle of the Sea': {
     3:[

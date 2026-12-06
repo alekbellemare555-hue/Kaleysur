@@ -10496,6 +10496,23 @@ function pendingFeatureChoices(c) {
 }
 
 /* Sorts mineurs connus a un niveau de classe donne. */
+/* Sorts mineurs donnes par un choix de capacite (PHB 2024) :
+   Thaumaturge et Magician, un de plus dans la liste de la classe ;
+   Blessed Warrior, Druidic Warrior et le don Arcane Warrior, deux dans la
+   liste du Clerc, du Druide ou du Magicien. choix : { 'Divine Order': [...] }.
+   Rend [{ cle, n, classe, titre }]. */
+function mineursDesChoix(className, choix) {
+  const a = (nom, opt) => (choix?.[nom] || []).includes(opt);
+  const out = [];
+  if (className === 'Cleric' && a('Divine Order', 'Thaumaturge')) out.push({ cle: 'mineurs', n: 1, classe: 'Cleric', titre: 'Thaumaturge' });
+  if (className === 'Druid' && a('Primal Order', 'Magician')) out.push({ cle: 'mineurs', n: 1, classe: 'Druid', titre: 'Magician' });
+  const style = o => a('Fighting Style', o) || a('Additional Fighting Style', o);
+  if (style('Blessed Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Cleric', titre: 'Blessed Warrior — Cleric cantrips' });
+  else if (style('Druidic Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Druid', titre: 'Druidic Warrior — Druid cantrips' });
+  else if (style('Arcane Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Wizard', titre: 'Arcane Warrior — Wizard cantrips' });
+  return out;
+}
+
 function cantripsAt(className, level) {
   if (typeof CANTRIPS_KNOWN === 'undefined') return 0;
   const t = CANTRIPS_KNOWN[className];
@@ -10803,6 +10820,13 @@ function applyLevelUp(c, plan, choices) {
         c.pvMax = (parseInt(c.pvMax) || 0) + pv;
         c.pvActuel = (parseInt(c.pvActuel) || 0) + pv;
         log.push(`+${pv} PV max (Tough)`);
+      }
+      /* Boon of Fortitude : +40 PV max d'un coup (PHB 2024). Le texte le
+         promettait, rien ne l'appliquait. Une seule fois par personnage. */
+      if (ch.feat === 'Boon of Fortitude' && !c.customFeatures.slice(0, -1).some(x => x.name === 'Boon of Fortitude')) {
+        c.pvMax = (parseInt(c.pvMax) || 0) + 40;
+        c.pvActuel = (parseInt(c.pvActuel) || 0) + 40;
+        log.push('+40 PV max (Boon of Fortitude)');
       }
       /* Resilient donne la maitrise des jets de sauvegarde de la caracteristique
          choisie, en plus du +1. C'est ecrit dans sa description, affichee au
@@ -15710,6 +15734,7 @@ ${car} characters of notes.
       box.querySelectorAll('[data-wfc]').forEach(sel => sel.addEventListener('change', () => {
         wizFc[sel.dataset.wfc] = choixApresMenu(wizFc[sel.dataset.wfc], sel, liste.find(f => f.name === sel.dataset.wfc)?.repetables);
         renderWizFeatureChoices();
+        renderWizSpells();
       }));
     }
 
@@ -15738,23 +15763,28 @@ ${car} characters of notes.
       const box = document.getElementById('wiz-class-spells');
       if (!box) return;
       const cls = selClass.value;
-      const nMin = cls ? cantripsAt(cls, 1) : 0;
+      /* Thaumaturge, Magician, Arcane Warrior : leurs sorts mineurs aussi. */
+      const extras = cls ? mineursDesChoix(cls, wizFc) : [];
+      const nMin = (cls ? cantripsAt(cls, 1) : 0) + extras.filter(x => x.cle === 'mineurs').reduce((t, x) => t + x.n, 0);
+      const bonus = extras.find(x => x.cle === 'bonusMineurs');
+      if (!bonus) wizSorts.bonusMineurs = [];
       const nSorts = cls ? quotaNouveauxSorts(cls, 0, 1) : 0;
-      if (!nMin && !nSorts) { box.innerHTML = ''; return; }
+      if (!nMin && !nSorts && !bonus) { box.innerHTML = ''; return; }
       if (!wizListeSorts) {
         box.innerHTML = '<div class="wiz-fc-note">Loading the spell list…</div>';
         chargerSorts2024().then(l => { wizListeSorts = l; renderWizSpells(); }).catch(() => { box.innerHTML = ''; });
         return;
       }
       const vide = { spells: [] };
-      const bloc = (cle, n, mineurs, titre) => {
+      const bloc = (cle, n, mineurs, titre, classe = cls) => {
         if (!n) return '';
-        const o = sortsProposables(vide, cls, '', 1, wizListeSorts, mineurs);
+        const o = sortsProposables(vide, classe, '', 1, wizListeSorts, mineurs);
         wizSorts[cle] = (wizSorts[cle] || []).filter(x => o.options.includes(x)).slice(0, n);
         return `<div class="wiz-fc"><div class="field-label">${titre} — choose ${n}</div>`
           + `<div class="cf-fc-selects">${menusChoixHtml(titre, { pick: n, options: o.options, desc: o.desc, libelle: o.libelle }, wizSorts[cle], `data-wsp="${cle}"`)}</div></div>`;
       };
-      box.innerHTML = bloc('mineurs', nMin, true, 'Cantrips') + bloc('sorts', nSorts, false, cls === 'Wizard' ? 'Spellbook' : 'Spells');
+      box.innerHTML = bloc('mineurs', nMin, true, 'Cantrips') + bloc('sorts', nSorts, false, cls === 'Wizard' ? 'Spellbook' : 'Spells')
+        + (bonus ? bloc('bonusMineurs', bonus.n, true, bonus.titre, bonus.classe) : '');
       box.querySelectorAll('[data-wsp]').forEach(sel => sel.addEventListener('change', () => {
         wizSorts[sel.dataset.wsp] = choixApresMenu(wizSorts[sel.dataset.wsp], sel);
         renderWizSpells();
@@ -16209,6 +16239,7 @@ ${car} characters of notes.
         const ajouter = (n, extra) => { const it = trouve(n); if (it && !deja.has(normNomSort(n))) { c.spells.push(ficheSort(it, extra)); deja.add(normNomSort(n)); } };
         const livre = selClass.value && SPELL_PREP_STYLE[selClass.value]?.book;
         wizSorts.mineurs.forEach(n => ajouter(n, { prepared: true }));
+        (wizSorts.bonusMineurs || []).forEach(n => ajouter(n, { prepared: true }));
         wizSorts.sorts.forEach(n => ajouter(n, { prepared: !livre }));
         Object.values(wizDons).forEach(d => {
           if (d.don === 'Skilled') d.comp.forEach(k => { if (!(parseInt(c[k]) >= 1)) c[k] = 1; });
@@ -16367,9 +16398,15 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     if (!plan?.ok) { bloc.style.display = 'none'; return; }
     const subPlan = chosenSub || getClasses(C()).find(cl => cl.classe === plan.className)?.sousClasse || '';
     const tl = tiersLanceur(plan.className, subPlan);
-    const nMin = tl ? Math.max(0, tl.mineurs(plan.toLevel) - tl.mineurs(plan.fromLevel)) : (plan.cantripsGained || 0);
+    /* Les choix faits dans cette montee (ordre divin, style de combat) qui
+       donnent des sorts mineurs : un de la classe, ou deux d'une autre liste. */
+    const extras = mineursDesChoix(plan.className, fcPick);
+    const nMin = (tl ? Math.max(0, tl.mineurs(plan.toLevel) - tl.mineurs(plan.fromLevel)) : (plan.cantripsGained || 0))
+      + extras.filter(x => x.cle === 'mineurs').reduce((t, x) => t + x.n, 0);
+    const bonus = extras.find(x => x.cle === 'bonusMineurs');
+    if (!bonus) sortPick.bonusMineurs = [];
     const nSorts = quotaNouveauxSorts(plan.className, plan.fromLevel, plan.toLevel, subPlan);
-    if (!nMin && !nSorts) { bloc.style.display = 'none'; box.innerHTML = ''; return; }
+    if (!nMin && !nSorts && !bonus) { bloc.style.display = 'none'; box.innerHTML = ''; return; }
     bloc.style.display = '';
     if (!listeSorts) {
       box.innerHTML = '<div class="lvlup-hp-detail">Loading the spell list…</div>';
@@ -16378,15 +16415,16 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       return;
     }
     const sub = chosenSub || getClasses(C()).find(cl => cl.classe === plan.className)?.sousClasse || '';
-    const bloc1 = (cle, n, mineurs, titre) => {
+    const bloc1 = (cle, n, mineurs, titre, classe = plan.className) => {
       if (!n) return '';
-      const o = sortsProposables(C(), plan.className, sub, plan.toLevel, listeSorts, mineurs);
+      const o = sortsProposables(C(), classe, classe === plan.className ? sub : '', classe === plan.className ? plan.toLevel : 1, listeSorts, mineurs);
       sortPick[cle] = (sortPick[cle] || []).filter(x => o.options.includes(x)).slice(0, n);
       return `<div class="lvlup-fc"><div class="lvlup-block-title">${titre}<span class="lvlup-req">choose ${n}</span></div>`
         + `<div class="cf-fc-selects">${menusChoixHtml(titre, { pick: n, options: o.options, desc: o.desc, libelle: o.libelle }, sortPick[cle], `data-lvsp="${cle}"`)}</div></div>`;
     };
     box.innerHTML = bloc1('mineurs', nMin, true, 'Cantrips')
-      + bloc1('sorts', nSorts, false, plan.className === 'Wizard' ? 'Spellbook' : 'Spells');
+      + bloc1('sorts', nSorts, false, plan.className === 'Wizard' ? 'Spellbook' : 'Spells')
+      + (bonus ? bloc1('bonusMineurs', bonus.n, true, bonus.titre, bonus.classe) : '');
     box.querySelectorAll('[data-lvsp]').forEach(sel => sel.addEventListener('change', () => {
       sortPick[sel.dataset.lvsp] = choixApresMenu(sortPick[sel.dataset.lvsp], sel);
       renderLvlSpells();
@@ -16419,6 +16457,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     box.querySelectorAll('[data-fc]').forEach(sel => sel.addEventListener('change', () => {
       fcPick[sel.dataset.fc] = choixApresMenu(fcPick[sel.dataset.fc], sel, (plan.featureChoices || []).find(f => f.name === sel.dataset.fc)?.repetables);
       renderFeatureChoices();
+      renderLvlSpells();   // un ordre ou un style peut donner des sorts mineurs
     }));
   }
 
@@ -16733,7 +16772,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     if (!res.ok) { showToast(res.error, 'warn'); return; }
     overlay.classList.remove('open');
     /* Sorts choisis dans la modale. */
-    const choisis = [...(sortPick.mineurs || []), ...(sortPick.sorts || [])];
+    const choisis = [...(sortPick.mineurs || []), ...(sortPick.sorts || []), ...(sortPick.bonusMineurs || [])];
     if (choisis.length && listeSorts) {
       const cc = C(); cc.spells = cc.spells || [];
       const deja = new Set(cc.spells.map(sp => normNomSort(sp.name)));
