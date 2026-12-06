@@ -5496,6 +5496,10 @@ function synchroniserArcanes(c) {
   if (!c || typeof _sorts2024Cache === 'undefined' || !_sorts2024Cache) return [];
   const ajoutes = [];
   c.spells = c.spells || [];
+  /* Un arcane qui n'est plus choisi (choix change, niveau baisse) quitte la
+     liste : il restait a cote du nouveau, toujours pret. */
+  const choisis = new Set([6, 7, 8, 9].flatMap(n => getFeatureChoice(c, `Mystic Arcanum — ${n}th Level`, 'Warlock')).map(normNomSort));
+  c.spells = c.spells.filter(sp => !/^Mystic Arcanum —/.test(sp.desc || '') || choisis.has(normNomSort(sp.name)));
   [6, 7, 8, 9].forEach(n => {
     getFeatureChoice(c, `Mystic Arcanum — ${n}th Level`, 'Warlock').forEach(nom => {
       if (c.spells.some(sp => normNomSort(sp.name) === normNomSort(nom))) return;
@@ -5516,7 +5520,8 @@ function bindFeatureChoiceSelects(root) {
     const g = sel.closest('.cf-level-group');
     if (g?.dataset.cle) _cfNiveauxBascules.set(g.dataset.cle, false);   // reste ouvert
     setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel));
-    if (synchroniserArcanes(C()).length) renderSpells();
+    const nbSorts = (C().spells || []).length;
+    if (synchroniserArcanes(C()).length || (C().spells || []).length !== nbSorts) renderSpells();
     renderClassFeatures();
     triggerSave();
   }));
@@ -6542,6 +6547,7 @@ function migrateToMulticlass(c) {
   if (migrerDegatsObjets(c)) migre = true;
   if (migrerEmplacements(c)) migre = true;
   if (migrerRessources2024(c)) migre = true;
+  if (completerRessources(c)) migre = true;
   if (migre) triggerSave();
 }
 
@@ -6602,6 +6608,32 @@ function migrerRessources2024(c) {
     });
   });
   return true;
+}
+
+/* Ressources a rattraper a chaque chargement et au changement de sous-classe :
+   - celles que la classe donne maintenant et qui manquent (des de superiorite
+     d'un Battle Master deja cree ou choisi dans l'onglet Identite), pour les
+     classes dont la fiche suit deja les ressources ;
+   - la ressource « Spell Slots » de l'Occultiste, qui doublait la grille de
+     sorts. Rend true si la fiche a change. */
+function completerRessources(c) {
+  if (!c || !Array.isArray(c.resources) || typeof CLASS_RESOURCES === 'undefined') return false;
+  let change = false;
+  const classes = classesReelles(c);
+  if (classes.some(cl => cl.classe === 'Warlock') && c.resources.some(r => r.name === 'Spell Slots')) {
+    c.resources = c.resources.filter(r => r.name !== 'Spell Slots');
+    change = true;
+  }
+  classes.forEach(cl => {
+    const frais = CLASS_RESOURCES[cl.classe]?.(parseInt(cl.niveau) || 1, c) || [];
+    if (!frais.some(f => c.resources.some(r => r.name === f.name))) return; // classe non suivie
+    frais.forEach(f => {
+      if (c.resources.some(r => r.name === f.name)) return;
+      c.resources.push({ ...f });
+      change = true;
+    });
+  });
+  return change;
 }
 
 /* Repos court sur les ressources : 'short' revient en entier, 'short1'
@@ -6944,7 +6976,8 @@ function renderMulticlasses() {
     subSel.addEventListener('change', () => {
       classes[idx].sousClasse = subSel.value; classes[idx].customSousClasse = '';
       syncClassesToLegacy(c);
-      if (syncRessourceLameEbene(c)) renderResources();
+      const lame = syncRessourceLameEbene(c);
+      if (completerRessources(c) || lame) renderResources();
       renderMulticlasses(); renderClassFeatures(); updateCharSummary(); triggerSave();
     });
     niveauInp.addEventListener('input', () => {
@@ -9197,14 +9230,31 @@ function poserDesVieUtilises(c, reserve) {
 /* Repos court : seuls les emplacements de pacte reviennent. Ils partagent le
    compteur de leur niveau avec ceux des autres classes : on retire au plus
    leur nombre, au lieu de remettre le niveau a zero. */
+/* Magie de pacte du personnage : { niveau, nb, multi } ou null. multi : une
+   autre classe donne aussi des emplacements, qui partagent la meme grille. */
+function infoPacte(c) {
+  const classes = getClasses(c || {});
+  const wl = classes.filter(cl => cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
+  if (!wl || typeof emplacementsClasse !== 'function') return null;
+  const pacte = emplacementsClasse('Warlock', '', wl) || [];
+  const i = pacte.findIndex(n => n > 0);
+  if (i < 0) return null;
+  const autres = typeof emplacementsPersonnage === 'function' ? (emplacementsPersonnage(classes.filter(cl => cl.classe !== 'Warlock')) || []) : [];
+  return { niveau: i + 1, nb: pacte[i], multi: autres.some(n => n > 0) };
+}
+/* Repos court : les emplacements de pacte reviennent. En multiclasse ils
+   partagent la grille des autres classes : on ne rend que ceux que la fiche a
+   vus partir (c.pacteUtilises, tenu par ⚡). Sans ce compte, un Magicien 5 /
+   Occultiste 3 recuperait ses emplacements de Magicien au repos court. Une
+   fiche qui n'a encore rien compte garde l'ancien comportement. */
 function rendreEmplacementsPacte(c) {
-  const wl = getClasses(c).filter(cl => cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
-  if (!wl) return false;
-  const pacte = (typeof emplacementsClasse === 'function' && emplacementsClasse('Warlock', '', wl)) || [];
+  const p = infoPacte(c);
+  if (!p) return false;
   c.emplacementsUtilises = c.emplacementsUtilises || {};
-  pacte.forEach((n, i) => {
-    if (n > 0) c.emplacementsUtilises[i + 1] = Math.max(0, (parseInt(c.emplacementsUtilises[i + 1]) || 0) - n);
-  });
+  let n = p.nb;
+  if (p.multi && c.pacteUtilises !== undefined) n = Math.min(n, parseInt(c.pacteUtilises) || 0);
+  if (p.multi) c.pacteUtilises = 0; else delete c.pacteUtilises;
+  c.emplacementsUtilises[p.niveau] = Math.max(0, (parseInt(c.emplacementsUtilises[p.niveau]) || 0) - n);
   return true;
 }
 
@@ -9305,6 +9355,7 @@ function doLongRest() {
   (c.resources || []).forEach(r => { r.used = 0; });
   // Reset sorts utilisés
   c.emplacementsUtilises = {1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0};
+  if (infoPacte(c)?.multi) c.pacteUtilises = 0; else delete c.pacteUtilises;
   /* Des de vie : TOUS reviennent. « Vous recuperez tous les points de vie
      perdus et tous les des de vie depenses » (glossaire 2024, Repos long). La
      moitie etait la regle de 2014. */
@@ -9315,9 +9366,11 @@ function doLongRest() {
   // PV max
   c.pvActuel = c.pvMax || 0;
   c.pvTemp = 0;
-  // Conditions off + fin de la concentration active
+  // Fin de la concentration active, et de l'inconscience des 0 PV (PV rendus).
+  // Les autres conditions (Petrified, Charmed, malediction…) ne prennent pas fin
+  // avec le repos : elles restent au joueur et au MJ. Le repos les effacait toutes.
   // (on ne touche PAS à s.conc : c'est la propriété "sort de concentration" des sorts)
-  c.conditions = [];
+  c.conditions = (c.conditions || []).filter(x => x !== 'Concentrating' && x !== 'Unconscious');
   c.concentration = '';
   // Death saves remis à zéro
   c.mortSucces = 0; c.mortEchecs = 0;
@@ -11197,6 +11250,14 @@ function equippedArmorMismatch(c, inv) {
    dans l'inventaire. Le lien est desormais un drapeau sur l'objet lui-meme. */
 
 const ATTUNE_MAX = 3;
+/* Limite d'harmonisation du personnage : 3, ou celle de l'Artificier 2024
+   (Magic Item Adept 4 au niveau 10, Advanced Artifice 5 au 14, Magic Item
+   Master 6 au 18). */
+function maxHarmonisation(c) {
+  const art = (typeof getClasses === 'function' ? getClasses(c || {}) : []).find(x => x.classe === 'Artificer');
+  const n = parseInt(art?.niveau) || 0;
+  return n >= 18 ? 6 : n >= 14 ? 5 : n >= 10 ? 4 : ATTUNE_MAX;
+}
 
 /* Un objet peut-il faire l'objet d'un lien ? */
 function isAttunable(item) {
@@ -11236,8 +11297,9 @@ function toggleAttune(idx) {
   const it = (inv.items || [])[idx];
   if (!it || !isAttunable(it)) return null;
   if (it.attuned) { it.attuned = false; return `Attunement broken with ${it.name || 'the item'}`; }
-  if (attunedItems(inv).length >= ATTUNE_MAX) {
-    return `Already attuned to ${ATTUNE_MAX} items — break one first`;
+  const limite = maxHarmonisation(C());
+  if (attunedItems(inv).length >= limite) {
+    return `Already attuned to ${limite} items — break one first`;
   }
   it.attuned = true;
   return `Attuned to ${it.name || 'the item'}`;
@@ -11262,8 +11324,9 @@ function renderAttunement() {
   const dispo = (inv.items || []).filter(isAttunable).length;
   const lbl = document.getElementById('attunement-count');
   if (lbl) {
-    lbl.textContent = `${lies.length} / ${ATTUNE_MAX}`;
-    lbl.className = 'attune-count' + (lies.length >= ATTUNE_MAX ? ' full' : '');
+    const limite = maxHarmonisation(C());
+    lbl.textContent = `${lies.length} / ${limite}`;
+    lbl.className = 'attune-count' + (lies.length >= limite ? ' full' : '');
   }
   box.innerHTML = lies.length
     ? lies.map(it => `<div class="attune-item">⟡ ${esc(it.name || 'Unnamed')}</div>`).join('')
@@ -11544,10 +11607,15 @@ function convertCurrency() {
   let total = (parseInt(cur.pp)||0)*1000 + (parseInt(cur.gp)||0)*100
             + (parseInt(cur.ep)||0)*50  + (parseInt(cur.sp)||0)*10
             + (parseInt(cur.cp)||0);
-  cur.pp = Math.floor(total / 1000); total %= 1000;
-  cur.gp = Math.floor(total / 100);  total %= 100;
-  cur.ep = Math.floor(total / 50);   total %= 50;
-  cur.sp = Math.floor(total / 10);   total %= 10;
+  /* Vers l'or : po, pa, pc. Le platine deja la reste du platine ; l'electrum,
+     que personne n'utilise, est fondu dans l'or. Tout passait en platine
+     (150 po → 15 pp) et de l'electrum apparaissait. */
+  const pp = parseInt(cur.pp) || 0;
+  total -= pp * 1000;
+  cur.pp = pp;
+  cur.gp = Math.floor(total / 100); total %= 100;
+  cur.ep = 0;
+  cur.sp = Math.floor(total / 10);  total %= 10;
   cur.cp = total;
   fillCurrency();
   triggerSave();
@@ -11587,6 +11655,23 @@ function castSpell(i) {
   if (!s) return;
   const lvl = parseInt(s.level) || 0;
   if (lvl < 1) return; // cantrips : rien à consommer
+  /* Arcane mystique : une fois par repos long, sans emplacement. Il cherchait
+     un emplacement de niveau 6+, que l'Occultiste n'a pas. */
+  if (/^Mystic Arcanum/.test(s.desc || '')) {
+    const res = (c.resources || []).find(r => r.name === 'Mystic Arcanum');
+    if (res && (parseInt(res.used) || 0) >= (parseInt(res.max) || 0)) { showToast('✗ Mystic Arcanum already used — it returns on a Long Rest'); return; }
+    if (s.conc) {
+      if (c.concentration && c.concentration !== s.name && !confirm(`Already concentrating on "${c.concentration}".\nReplace it with "${s.name || 'this spell'}"?`)) return;
+      c.concentration = s.name || 'Spell';
+      c.conditions = c.conditions || [];
+      if (!c.conditions.includes('Concentrating')) c.conditions.push('Concentrating');
+      renderConditions();
+    }
+    if (res) res.used = (parseInt(res.used) || 0) + 1;
+    renderResources(); updateConcBanner(); triggerSave();
+    showToast(`${s.name || 'Spell'} — Mystic Arcanum used${res ? ` (${Math.max(0, res.max - res.used)}/${res.max} left)` : ''}`, 'sparkle');
+    return;
+  }
   c.emplacementsSort = c.emplacementsSort || {};
   c.emplacementsUtilises = c.emplacementsUtilises || {};
   // Premier niveau >= lvl avec un emplacement disponible
@@ -11597,7 +11682,10 @@ function castSpell(i) {
     if (max - used > 0) { castLvl = L; break; }
   }
   if (!castLvl) { showToast(`✗ No slot available (lvl ${lvl}+)`); return; }
-  if (castLvl > lvl && !confirm(`No level ${lvl} slot available.\nUtiliser un emplacement de niveau ${castLvl} ?`)) return;
+  /* Occultiste : tout sort se lance au niveau du pacte, sans question. */
+  const pacte = infoPacte(c);
+  const surPacte = !!pacte && castLvl === pacte.niveau;
+  if (castLvl > lvl && !(surPacte && !pacte.multi) && !confirm(`No level ${lvl} slot left.\nUse a level ${castLvl} slot?`)) return;
   // Concentration : proposer de remplacer si un autre sort est actif
   if (s.conc) {
     if (c.concentration && c.concentration !== s.name &&
@@ -11609,6 +11697,12 @@ function castSpell(i) {
     renderConditions();
   }
   c.emplacementsUtilises[castLvl] = (parseInt(c.emplacementsUtilises[castLvl]) || 0) + 1;
+  /* Multiclasse : un sort de la liste d'Occultiste part sur le pacte (d'abord),
+     un autre sur les emplacements de l'autre classe. Le repos court ne rend
+     que les premiers. */
+  if (surPacte && pacte.multi && /Classes:[^\n]*Warlock/.test(s.desc || '')) {
+    c.pacteUtilises = Math.min(pacte.nb, (parseInt(c.pacteUtilises) || 0) + 1);
+  }
   const max = parseInt(c.emplacementsSort[castLvl]) || 0;
   renderSpellSlots(); updateConcBanner(); triggerSave();
   showToast(`${s.name || 'Spell'} — level ${castLvl} slot used (${Math.max(0, max - c.emplacementsUtilises[castLvl])}/${max} left)`, 'sparkle');
@@ -14526,8 +14620,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     const btn = e.target.closest('[data-del-item]');
     if (!btn) return;
-    INV().items.splice(parseInt(btn.dataset.delItem), 1);
-    if (synchroniserObjets(C(), INV())) renderAll(); else renderInventory();
+    const idxSuppr = parseInt(btn.dataset.delItem);
+    /* Un objet equipe est d'abord retire : sinon le bouclier gardait son +2
+       a la CA et l'arme sa ligne d'attaque. */
+    const equipe = !!INV().items[idxSuppr]?.equipped;
+    if (equipe) toggleEquip(idxSuppr);
+    INV().items.splice(idxSuppr, 1);
+    if (synchroniserObjets(C(), INV()) || equipe) renderAll(); else renderInventory();
+    if (equipe) calcAndSetAC();
     triggerSave();
   });
   document.querySelectorAll('[data-currency]').forEach(inp => {

@@ -3799,6 +3799,7 @@ function reposLongCommun(c) {
   c.nbDeVieUtilises = 0;
   c.desVieUtilises = {};
   if ((parseInt(c.exhaustion) || 0) > 0) c.exhaustion = (parseInt(c.exhaustion) || 0) - 1;
+  if (c.pacteUtilises !== undefined) c.pacteUtilises = 0;
   c.concentration = '';
   if (Array.isArray(c.conditions)) c.conditions = c.conditions.filter(x => x !== 'Concentrating');
 }
@@ -3847,7 +3848,12 @@ function restCombatant(key, type) {
       const wl = (c.classes || [{ classe: c.classe, niveau: c.niveau }]).filter(cl => cl && cl.classe === 'Warlock').reduce((n, cl) => n + (parseInt(cl.niveau) || 0), 0);
       const [nb, niv] = PACTE_OCCULTISTE[Math.max(1, Math.min(20, wl)) - 1];
       c.emplacementsUtilises = c.emplacementsUtilises || {};
-      c.emplacementsUtilises[niv] = Math.max(0, (parseInt(c.emplacementsUtilises[niv]) || 0) - nb);
+      /* Multiclasse : la fiche compte les emplacements de pacte vraiment
+         depenses (c.pacteUtilises) ; seuls ceux-la reviennent, pas ceux de
+         l autre classe qui partagent le meme niveau. */
+      const rendus = c.pacteUtilises !== undefined ? Math.min(nb, parseInt(c.pacteUtilises) || 0) : nb;
+      if (c.pacteUtilises !== undefined) c.pacteUtilises = 0;
+      c.emplacementsUtilises[niv] = Math.max(0, (parseInt(c.emplacementsUtilises[niv]) || 0) - rendus);
       notes.push('emplacements de pacte');
     }
     notes.push(n + ' ressource(s) courte(s)');

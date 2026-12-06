@@ -1765,20 +1765,19 @@ const CLASS_DATA = {
     // L'Artificier prend ses capacités de spécialiste aux niveaux 3, 5, 9 et 15 —
     // c'est ce que fait SUBCLASS_DATA. La ligne « Subclass Feature » était au 6.
     5: [
-      { name:'Arcane Armament', type:'feature', desc:"You can now attune to up to 4 magic items at once (instead of the normal 3)." },
       { name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Artificer Specialist." }
     ],
     6: [{ name:'Tool Expertise', type:'feature', desc:"Your Proficiency Bonus is doubled for any ability check you make that uses your proficiency with a tool." }],
     7: [{ name:'Flash of Genius', type:'feature', desc:"Reaction: when you or a creature you can see within 30 ft makes an ability check or saving throw, add your INT modifier to the roll. Uses = INT modifier/Long Rest." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     9: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Artificer Specialist." }],
-    10: [{ name:'Magic Item Adept', type:'feature', desc:"You can attune to up to 5 magic items. If you craft a Common or Uncommon magic item, it takes 1/4 the normal time and costs 1/2 the gold." }],
+    10: [{ name:'Magic Item Adept', type:'feature', desc:"You can attune to up to 4 magic items at once." }],
     11: [{ name:'Spell-Storing Item', type:'feature', desc:"After a Long Rest, cast a 1st or 2nd level Artificer spell (1-action casting time) into an item you hold. A creature holding the item can use an action to cast the spell using your spell save DC. The item holds the spell until you use this feature again." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    14: [{ name:'Magic Item Savant', type:'feature', desc:"Attune to up to 6 magic items. You can ignore class, race, spell, and level requirements for attuning to or using magic items." }],
+    14: [{ name:'Advanced Artifice', type:'feature', desc:"Magic Item Savant: you can attune to up to 5 magic items at once. Refreshed Genius: finishing a Short Rest gives back one spent use of Flash of Genius." }],
     15: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Artificer Specialist." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    18: [{ name:'Magic Item Master', type:'feature', desc:"You can now attune to up to 7 magic items at once." }],
+    18: [{ name:'Magic Item Master', type:'feature', desc:"You can attune to up to 6 magic items at once." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
     20: [{ name:'Soul of Artifice', type:'feature', desc:"You gain a +1 bonus to all saving throws for each magic item you are currently attuned to. If reduced to 0 HP, use your Reaction to end one Artificer Infusion and drop to 1 HP instead." }]
   }
@@ -3488,7 +3487,9 @@ const CLASS_RESOURCES = {
     return r;
   },
   Warlock: lvl => {
-    const r = [{ name:'Spell Slots', used:0, max:lvl>=17?4:lvl>=11?3:lvl>=2?2:1, reset:'short' }];
+    /* Les emplacements de pacte sont dans la grille de sorts : une ressource
+       « Spell Slots » en plus faisait deux compteurs qui divergeaient. */
+    const r = [];
     if (lvl >= 2)  r.push({ name:'Magical Cunning', used:0, max:1, reset:'long' });
     if (lvl >= 11) r.push({ name:'Mystic Arcanum', used:0, max:lvl>=17?4:lvl>=15?3:lvl>=13?2:1, reset:'long' });
     return r;
