@@ -4171,7 +4171,7 @@ function ok(cond, label) {
        'les cinq ecouteurs de saisie marquent le champ touche');
 
     /* Le temps reel redessine le tiroir ouvert sur ce joueur, sauf saisie en cours. */
-    const rt = D.slice(D.indexOf("event: 'UPDATE'"), D.indexOf("event: 'UPDATE'") + 2600);
+    const rt = D.slice(D.indexOf("table: 'players'"), D.indexOf("table: 'players'") + 4200);
     /* La condition exacte, suivie du redessin : chercher la seule sous-chaine
        laissait passer un « false && » glisse devant (controle negatif). */
     ok(/if \(row\.username === _drawerPlayer\s*\n\s*&& document\.getElementById\('player-drawer'\)[\s\S]{0,500}if \(!enCours\) renderDrawerBody\(\);/.test(rt),
@@ -4197,6 +4197,15 @@ function ok(cond, label) {
        connexion : on ne l ecrit pas. */
     ok(/telephone\.matches && nav\.offsetHeight > 0/.test(js), 'une barre cachee (0 px) n impose pas sa hauteur');
     ok(/removeProperty\('--dm-nav-h'\)/.test(js), 'hors telephone, la valeur du CSS revient');
+    /* Bilan 2 : ecran du MJ qui suit les joueurs, saisies gardees, non-lus. */
+    ok(/event: '\*',/.test(D) && /if \(sigAvant !== signature\(row\.data\)\) \{\s+renderSidebar\(\);\s+renderChatRoomTabs\(\);/.test(D), 'MJ : nouveau personnage, renommage, montee et inscription redessinent la barre');
+    ok(/if \(--_envoisEnCours\[username\] <= 0\) delete _envoisEnCours\[username\];/.test(D), 'MJ : envois simultanes comptes');
+    ok(/if \(saisie && document\.getElementById\('panel-' \+ k\)\?\.contains\(ae\)\) _rendusDiffs\.panneaux\.add\(k\);/.test(D), 'MJ : le rafraichissement de secours garde la saisie');
+    ok(/const barreCachee = window\.innerWidth <= 900/.test(D) && /menu\.classList\.toggle\('a-non-lus', total > 0\)/.test(D), 'MJ : non-lus comptes et visibles barre fermee');
+    ok(/_pendingSaves\[u\] = true;\s+clearTimeout\(saveTimers\[u\]\);\s+saveTimers\[u\] = setTimeout\(\(\) => _commitPlayerSave\(u\), 4000\);/.test(D), 'MJ : un echec du tiroir est reessaye');
+    ok(/const dc = 8 \+ pb \+ statMod \+ dmModsDe\(c, 'sort_dc'\);/.test(D), 'MJ : DD de sorts du tiroir avec les modificateurs');
+    ok(/persosVisibles\(p\)\.some\(\(\[, sl\]\) => \(sl\?\.name \|\| ''\)\.toLowerCase\(\)\.includes\(q\)\)/.test(D), 'MJ : recherche par nom de personnage');
+    ok(/Vitesse \(ft\)/.test(D) && !/Or legacy/.test(D), 'MJ : tiroir en pieds, sans or fantome');
     /* Bilan 2 : focus limite au grand ecran, chat au-dessus de la bulle. */
     ok(/@media\(min-width:901px\)\{\s+body\.focus-mode #dm-sidebar\{display:none;\}/.test(D) && /document\.body\.classList\.remove\('focus-mode'\);/.test(D), 'MJ : Focus limite au grand ecran, retire a la rotation');
     const Jc = staged('joueurs.html');
