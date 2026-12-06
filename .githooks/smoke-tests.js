@@ -5640,6 +5640,88 @@ function ok(cond, label) {
     });
   }
 
+  /* Bilan 2 : conflit avec une base en retard (mode Polling) — les degats du
+     joueur ne sont plus annules au second essai. */
+  {
+    const code = bout(Dm, 'const _baseMJ = {};', '/* ══════════════════════════════════════════\n   Session / Auth');
+    let serveur = { _rev: 7, characters: { a: { character: { pvActuel: 22, conditions: [] } } } };
+    let lectures = 0;
+    const sbGetPlayer = async () => {
+      lectures++;
+      const copie = JSON.parse(JSON.stringify(serveur));
+      if (lectures === 1) { serveur.characters.a.character.pvActuel = 20; serveur._rev = 8; }
+      return { data: copie };
+    };
+    const sbFetch = async (url, opts) => {
+      const cond = /_rev=eq\.(\d+)/.exec(url);
+      const ecrit = JSON.parse(opts.body).data;
+      if (cond && parseInt(cond[1]) !== serveur._rev) return { ok: true, json: async () => [] };
+      serveur = ecrit;
+      return { ok: true, json: async () => [{ username: 'bo' }] };
+    };
+    const joueursMJ = [{ username: 'bo', data: { _rev: 6, characters: { a: { character: { pvActuel: 30, conditions: [] } } } } }];
+    const { sauverJoueurMJ, poserBase } = new Function('allPlayers', 'sbGetPlayer', 'sbFetch', code + ' return { sauverJoueurMJ, poserBase };')(joueursMJ, sbGetPlayer, sbFetch);
+    poserBase('bo', joueursMJ[0].data);                                   // base en retard : revision 6
+    joueursMJ[0].data.characters.a.character.conditions = ['Prone'];      // le MJ coche Prone
+    const avant = globalThis.__testMJ;
+    globalThis.__testMJ = Promise.resolve(avant).then(() => sauverJoueurMJ('bo')).then(() => {
+      eq([serveur.characters.a.character.pvActuel, serveur.characters.a.character.conditions], [20, ['Prone']], 'MJ : conflit, base en retard — les PV du joueur restent, Prone s ajoute');
+    });
+  }
+
+  /* Bilan 2 : fiche ouverte hors ligne, personnage affiche, editeur admin. */
+  {
+    const fas = extract(Jx, 'function fusionAvecServeur(serveur)');
+    const moteur = bout(Jx, 'function _estObjet(v)', 'function poserBaseJoueur(');
+    const mk = (base, pd) => {
+      const etat = { snap: 0, banniere: 0, pd };
+      const f = new Function('baseJoueur', 'etat', 'saveConflictSnapshot', 'showConflictBanner', 'setTimeout',
+        moteur + 'let playerData = etat.pd; const currentUser = "aria";' + fas + ' return fusionAvecServeur;')(
+        () => base, etat, () => { etat.snap++; return true; }, () => { etat.banniere++; }, fn => fn());
+      return [f, etat];
+    };
+    const srv = { _rev: 9, activeCharId: 'b', characters: { a: { character: { pvActuel: 30 } }, b: { character: {} } } };
+    let [f, etat] = mk(null, { _rev: 3, activeCharId: 'a', characters: { a: { character: { pvActuel: 22, notes: 'hors ligne' } }, b: { character: {} } } });
+    const r1 = f(srv);
+    eq([etat.snap, etat.banniere, r1.characters.a.character.pvActuel], [1, 1, 30], 'sans base : la version locale est mise de cote avant d etre remplacee');
+    eq(r1.activeCharId, 'a', 'le personnage affiche reste celui de cet appareil');
+    const base = { _rev: 3, activeCharId: 'a', characters: { a: { character: { pvActuel: 30 } }, b: { character: {} } } };
+    [f, etat] = mk(base, { _rev: 3, activeCharId: 'a', characters: { a: { character: { pvActuel: 22 } }, b: { character: {} } } });
+    const r2 = f({ ...srv, characters: { a: { character: { pvActuel: 30, conditions: ['Prone'] } }, b: { character: {} } } });
+    eq([etat.snap, r2.characters.a.character.pvActuel, r2.characters.a.character.conditions, r2.activeCharId], [0, 22, ['Prone'], 'a'], 'avec base : fusion, rien de mis de cote, personnage garde');
+    ok(/if \(!lireAttente\(savedUser\)\) poserBaseJoueur\(data, true\);/.test(Jx), 'ouverture hors ligne : la copie locale sert de base');
+    ok((Jx.match(/remplacerDonnees\(fusionAvecServeur\(/g) || []).length === 2 && !/remplacerDonnees\(base \? fusionDonnees/.test(Jx), 'temps reel et rattrapage passent par fusionAvecServeur');
+    ok(/if \(cb\.checked === cb\.defaultChecked\) return;/.test(Jx) && !/c\.conditions = \[\];\s+document\.querySelectorAll\('\.ae-condition'\)/.test(Jx), 'admin : seules les cases touchees changent les conditions');
+    ok(/'Grappled','Incapacitated','Invisible','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious','Concentrating'\]/.test(Jx) && !/'Slowed'/.test(Jx), 'admin : conditions 2024, sans Slowed');
+  }
+
+  /* Bilan 2 : service worker et calendrier. */
+  {
+    const sw = staged('service-worker.js');
+    ok(/cache\.add\(new Request\(url, \{ cache: 'reload' \}\)\)/.test(sw) && !/Promise\.allSettled/.test(sw), 'SW : pre-cache sans le cache HTTP, JS/CSS obligatoires');
+    const cal = staged('calendrier.html');
+    const fc = new Function(extract(cal, 'function fusionCal(base, local, serveur)') + ' return fusionCal;')();
+    const b = { currentDay: 5, events: { '12': { note: 'a' } } };
+    eq(fc(b, { currentDay: 5, events: { '12': { note: 'a' }, '15': { note: 'MJ' } } }, { currentDay: 5, events: { '12': { note: 'a' }, '20': { note: 'joueur' } } }).events,
+       { '12': { note: 'a' }, '20': { note: 'joueur' }, '15': { note: 'MJ' } }, 'calendrier : les notes des deux cotes restent');
+    eq(fc(b, { currentDay: 5, events: {} }, { currentDay: 6, events: { '12': { note: 'a' } } }), { currentDay: 6, events: {} }, 'calendrier : une suppression locale part, le jour du serveur reste');
+    ok(/window\.addEventListener\('online', \(\) => \{ if \(calEnAttente\(\)\) saveToServer\(\); \}\);/.test(cal) && /return !!base &&/.test(cal), 'calendrier : renvoi au retour du reseau, pas de resurrection sans base');
+  }
+
+  /* Bilan 2 : listes changees des deux cotes. */
+  {
+    const { fusionTableaux } = new Function(bout(Jx, 'function _estObjet(v)', 'function poserBaseJoueur(') + ' return { fusionTableaux };')();
+    eq(fusionTableaux([], ['Prone'], ['Poisoned']), ['Prone', 'Poisoned'], 'listes : Prone du joueur et Poisoned du MJ gardes');
+    const pot2 = { name: 'Potion', qty: 2 }, pot1 = { name: 'Potion', qty: 1 }, butin = { name: 'Gemme', qty: 1 }, epee = { name: 'Epee', qty: 1 };
+    eq(fusionTableaux([epee, pot2], [epee, pot1], [epee, pot2, butin]), [epee, pot1, butin], 'inventaire : potion bue par le joueur, butin du MJ ajoute');
+    eq(fusionTableaux([epee, pot2], [epee, pot2, butin], [pot2]), [pot2, butin], 'inventaire : objet retire par le MJ retire, ajout du joueur garde');
+    eq(fusionTableaux([], ['Prone'], ['Prone']), ['Prone'], 'listes : un meme ajout des deux cotes une seule fois');
+    const fj = fusionDonnees({ _rev: 1, c: { conditions: [] } }, { _rev: 1, c: { conditions: ['Prone'] } }, { _rev: 2, c: { conditions: ['Poisoned'] } });
+    eq(fj.c.conditions, ['Prone', 'Poisoned'], 'fusion joueur : les deux conditions restent');
+    const fm = new Function(bout(Dm, 'const _baseMJ = {};', 'function poserBase(') + ' return fusionMJ;')();
+    eq(fm({ inv: [epee] }, { inv: [epee, butin] }, { inv: [epee, pot1] }).inv, [epee, butin, pot1], 'fusion MJ : butin du MJ et achat du joueur gardes');
+  }
+
   /* Branchements. */
   ok(/schedulePlayerSave\(username\) \{[\s\S]{0,200}_commitPlayerSave\(username\)/.test(Dm), 'MJ : les panneaux passent par la fusion');
   ok(!/await sbUpdateData\(/.test(Dm), 'MJ : plus d ecriture sans condition de revision');

@@ -4650,8 +4650,53 @@ function appliquerChemins(cible, chemins) {
   });
   return cible;
 }
+/* Listes changees des deux cotes (le joueur coche Prone, le MJ pose Poisoned ;
+   le joueur boit une potion, le MJ distribue un butin) : fusion element par
+   element au lieu de recopier la liste locale en bloc, qui effacait l'ajout de
+   l'autre. Les elements se comparent par leur contenu :
+   - ce que l'autre cote a retire de la base est retire ;
+   - ce que l'autre cote a ajoute est ajoute (une fois, s'il a ete ajoute des
+     deux cotes) ;
+   - le reste suit la liste locale et son ordre.
+   Un meme element modifie des deux cotes apparait en deux versions : rien ne
+   se perd, le joueur fait le tri. */
+function fusionTableaux(base, mine, serveur) {
+  const cle = x => JSON.stringify(x);
+  const compte = arr => { const c = new Map(); (arr || []).forEach(x => c.set(cle(x), (c.get(cle(x)) || 0) + 1)); return c; };
+  const cb = compte(base), cs = compte(serveur), cm = compte(mine);
+  const retires = new Map();
+  cb.forEach((n, k) => { const d = n - (cs.get(k) || 0); if (d > 0) retires.set(k, d); });
+  const out = [];
+  (mine || []).forEach(x => {
+    const k = cle(x), r = retires.get(k) || 0;
+    if (r > 0) { retires.set(k, r - 1); return; }
+    out.push(JSON.parse(k));
+  });
+  const ajoutsFaits = new Map();
+  (serveur || []).forEach(x => {
+    const k = cle(x);
+    const ajoutServeur = (cs.get(k) || 0) - (cb.get(k) || 0);
+    const ajoutLocal = Math.max(0, (cm.get(k) || 0) - (cb.get(k) || 0));
+    const deja = ajoutsFaits.get(k) || 0;
+    if (ajoutServeur - ajoutLocal - deja > 0) { out.push(JSON.parse(k)); ajoutsFaits.set(k, deja + 1); }
+  });
+  return out;
+}
+function _valeurA(o, chemin) {
+  for (const k of chemin) { if (o == null) return undefined; o = o[k]; }
+  return o;
+}
+/* Les chemins locaux a rejouer, avec les listes changees des deux cotes fusionnees. */
+function cheminsAFusionner(base, mine, serveur) {
+  return cheminsModifies(base || {}, mine || {}).map(ch => {
+    const b = _valeurA(base, ch.chemin), s = _valeurA(serveur, ch.chemin);
+    if (!ch.suppr && Array.isArray(ch.valeur) && Array.isArray(b) && Array.isArray(s) && JSON.stringify(b) !== JSON.stringify(s))
+      return { ...ch, valeur: fusionTableaux(b, ch.valeur, s) };
+    return ch;
+  });
+}
 function fusionDonnees(base, mine, serveur) {
-  return appliquerChemins(JSON.parse(JSON.stringify(serveur || {})), cheminsModifies(base || {}, mine || {}));
+  return appliquerChemins(JSON.parse(JSON.stringify(serveur || {})), cheminsAFusionner(base, mine, serveur));
 }
 /* Ne recule jamais : une reponse lente ne remplace pas une version plus recente. */
 function poserBaseJoueur(json, force) {
@@ -5112,6 +5157,12 @@ function demarrerSession(savedUser) {
       try {
         const { data } = JSON.parse(cached);
         currentUser = savedUser; playerData = data;
+        /* Sans base, le retour du reseau remplacait toute la fiche par celle
+           du cloud : ce qui avait ete fait hors ligne disparaissait. La copie
+           chargee sert de base — sauf si elle portait deja des changements
+           jamais envoyes (attente) : on ne sait alors pas ce qui a bouge, et
+           fusionAvecServeur mettra la version locale de cote avant tout. */
+        if (!lireAttente(savedUser)) poserBaseJoueur(data, true);
         openDashboard();
         updateConnIndicator('offline');
       } catch(e) { clearSession(); }
@@ -5124,14 +5175,37 @@ document.addEventListener('visibilitychange', () => {
 });
 /* Relit la fiche : le temps reel ne rejoue pas ce qui s'est passe pendant
    une veille ou une coupure. */
+/* Version du serveur + changements locaux depuis la base. Sans base (fiche
+   ouverte hors ligne avec des changements en attente), la version locale est
+   mise de cote (copie de conflit + banniere) avant d'etre remplacee : plus
+   rien ne disparait sans un mot.
+   Le personnage affiche reste celui de CET appareil : activeCharId venu d'un
+   autre appareil faisait basculer la fiche en pleine saisie, et le texte des
+   notes de A s'ecrivait dans la page de B. */
+function fusionAvecServeur(serveur) {
+  const base = baseJoueur();
+  let out;
+  if (base) out = fusionDonnees(base, playerData, serveur);
+  else {
+    const sansRev = o => { const x = { ...(o || {}) }; delete x._rev; return JSON.stringify(x); };
+    if (playerData && sansRev(playerData) !== sansRev(serveur) && currentUser) {
+      saveConflictSnapshot(currentUser, JSON.stringify(playerData));
+      setTimeout(() => showConflictBanner(currentUser), 0);
+    }
+    out = JSON.parse(JSON.stringify(serveur));
+  }
+  const ici = playerData?.activeCharId;
+  if (ici && out.characters?.[ici]) out.activeCharId = ici;
+  return out;
+}
+
 async function rattraperFicheDistante() {
   try {
     const row = await sbGetPlayer(currentUser);
     if (!row?.data || !playerData) return;
     const rev = parseInt(row.data._rev) || 0;
     if (rev <= _baseJoueurRev) return;
-    const base = baseJoueur();
-    remplacerDonnees(base ? fusionDonnees(base, playerData, row.data) : row.data);
+    remplacerDonnees(fusionAvecServeur(row.data));
     poserBaseJoueur(row.data);
     _undoStack.length = 0; _hpUndo = null; _updateUndoBtn();
     const tag = document.activeElement?.tagName;
@@ -12225,7 +12299,7 @@ function renderAdminModalTab() {
       <div class="sheet-section">
         <div class="sheet-section-title">Active Conditions</div>
         <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.25rem;">
-          ${['Blinded','Charmed','Frightened','Poisoned','Stunned','Restrained','Incapacitated','Invisible','Paralyzed','Petrified','Prone','Slowed','Deafened'].map(cond => `
+          ${['Blinded','Charmed','Deafened','Frightened','Grappled','Incapacitated','Invisible','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious','Concentrating'].map(cond => `
             <label style="display:flex;align-items:center;gap:0.35rem;font-size:0.82rem;color:#bbb;cursor:pointer;background:var(--j-input,#140f08);border:1px solid var(--j-border-col,#4a3510);border-radius:6px;padding:0.3rem 0.6rem;">
               <input type="checkbox" class="ae-condition" data-cond="${cond}" ${(c.conditions||[]).includes(cond)?'checked':''} style="accent-color:var(--danger);">
               ${cond}
@@ -12482,11 +12556,18 @@ function collecterOngletAdmin() {
     const langEl = document.getElementById('ae-langues');
     if (langEl) c.langues = langEl.value;
 
-    // Conditions
-    c.conditions = [];
+    // Conditions : seules les cases touchees changent la liste. La reconstruire
+    // a partir des cases effacait ce qui n'y figurait pas (Concentrating,
+    // Grappled…) et, par la fusion, ecrasait une condition posee par le joueur
+    // depuis l'ouverture du panneau.
+    let conds = Array.isArray(c.conditions) ? c.conditions.slice() : [];
     document.querySelectorAll('.ae-condition').forEach(cb => {
-      if (cb.checked) c.conditions.push(cb.dataset.cond);
+      if (cb.checked === cb.defaultChecked) return;
+      const k = cb.dataset.cond;
+      if (cb.checked) { if (!conds.includes(k)) conds.push(k); }
+      else conds = conds.filter(x => x !== k);
     });
+    c.conditions = conds;
 
     // Ressources — uniquement les valeurs actuelles
     document.querySelectorAll('.ae-resource-cur').forEach(inp => {
@@ -18158,8 +18239,7 @@ function startRealtime(username, _retry = 0) {
         /* Changement du MJ ou d'un autre appareil. Avant, il etait jete s'il
            tombait pendant une sauvegarde ou une saisie, et rien ne le
            rattrapait. Maintenant on garde les changements locaux par-dessus. */
-        const base = baseJoueur();
-        remplacerDonnees(base ? fusionDonnees(base, playerData, newData) : newData);
+        remplacerDonnees(fusionAvecServeur(newData));
         poserBaseJoueur(newData);
         /* Les photos d'annulation datent d'avant ce changement : les rejouer
            effacerait les degats ou conditions poses par le MJ. */
