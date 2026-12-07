@@ -2503,6 +2503,20 @@ function ok(cond, label) {
     ok(/if \(ch\.feat === 'Boon of Fortitude' && /.test(J) && /c\.pvMax = \(parseInt\(c\.pvMax\) \|\| 0\) \+ 40;/.test(J), 'Boon of Fortitude : +40 PV max');
   }
 
+  /* ── Point 4 : dons de style de combat a un ASI ── */
+  {
+    const R4 = staged('js/rules-2024.js');
+    const { ficheDon: fd, donsStyleDisponibles: dsd } = new Function('FEATURE_CHOICES', 'GENERAL_FEATS', 'ORIGIN_FEATS',
+      extract(R4, 'function ficheDon(nom)') + extract(R4, 'function donsStyleDisponibles(classes, dejaPris)') + ' return { ficheDon, donsStyleDisponibles };')(
+      FEATURE_CHOICES, {}, {});
+    ok(fd('Defense') && fd('Defense').style && /\+1 AC/.test(fd('Defense').desc), 'don de style : reconnu (montee acceptee)');
+    eq(fd('Blessed Warrior'), null, 'Blessed Warrior : option de classe, pas un don');
+    ok(dsd([{ classe: 'Fighter', niveau: 4 }], ['Defense']).includes('Archery') && !dsd([{ classe: 'Fighter', niveau: 4 }], ['Defense']).includes('Defense'), 'Guerrier 4 : styles proposes, sauf celui deja pris');
+    eq([dsd([{ classe: 'Wizard', niveau: 8 }], []).length, dsd([{ classe: 'Paladin', niveau: 1 }], []).length, dsd([{ classe: 'Ranger', niveau: 2 }], []).length > 0], [0, 0, true], 'sans la capacite Fighting Style : rien ; Rodeur 2 : oui');
+    ok(/\|\| \(c\?\.customFeatures \|\| \[\]\)\.some\(f => f\.name === style && \/\^Feat\\b\/\.test\(f\.source \|\| ''\)\)/.test(J), 'un style pris en don compte pour ses effets');
+    ok(/<optgroup label="Fighting Style feats">/.test(J), 'montee et plan : groupe « Fighting Style feats »');
+  }
+
   /* ── Point 3 : un DD de sort par classe lanceuse ── */
   {
     const R3 = staged('js/rules-2024.js');

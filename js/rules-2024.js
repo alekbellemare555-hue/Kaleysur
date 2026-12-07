@@ -463,7 +463,26 @@ function ficheDon(nom) {
   if (GENERAL_FEATS[nom]) return { ...GENERAL_FEATS[nom], origine: false };
   if (typeof ORIGIN_FEATS !== 'undefined' && ORIGIN_FEATS[nom] !== undefined)
     return { asi: false, abil: '', prereq: '', desc: ORIGIN_FEATS[nom], origine: true };
+  /* Dons de style de combat (PHB 2024) : prerequis « Fighting Style feature ». */
+  const fs = typeof FEATURE_CHOICES !== 'undefined' && FEATURE_CHOICES['Fighting Style'];
+  if (fs && fs.options.includes(nom))
+    return { asi: false, abil: '', prereq: 'Fighting Style feature', desc: fs.desc[nom] || '', origine: false, style: true };
   return null;
+}
+
+/** Dons de style de combat proposables a un ASI : seulement si le personnage
+    a la capacite Fighting Style (Guerrier 1+, Paladin ou Rodeur 2+), et sans
+    ceux qu'il a deja (style choisi ou don pris). classes : [{ classe, niveau }]. */
+function donsStyleDisponibles(classes, dejaPris) {
+  const fs = typeof FEATURE_CHOICES !== 'undefined' && FEATURE_CHOICES['Fighting Style'];
+  if (!fs) return [];
+  const a = (classes || []).some(cl => {
+    const n = parseInt(cl.niveau) || 0;
+    return (cl.classe === 'Fighter' && n >= 1) || ((cl.classe === 'Paladin' || cl.classe === 'Ranger') && n >= 2);
+  });
+  if (!a) return [];
+  const pris = new Set(dejaPris || []);
+  return fs.options.filter(o => !pris.has(o));
 }
 
 /** Dons proposables a ce niveau de personnage.

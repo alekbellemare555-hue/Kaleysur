@@ -7975,7 +7975,14 @@ function attaqueADistance(atk) {
 /** Style de combat choisi (Fighting Style ou Additional Fighting Style), toutes classes. */
 function aLeStyle(c, style) {
   return getClasses(c).some(cl => ['Fighting Style', 'Additional Fighting Style']
-    .some(f => (getFeatureChoice(c, f, cl.classe) || []).includes(style)));
+    .some(f => (getFeatureChoice(c, f, cl.classe) || []).includes(style)))
+    /* Pris comme don a un ASI. */
+    || (c?.customFeatures || []).some(f => f.name === style && /^Feat\b/.test(f.source || ''));
+}
+/* Styles deja la : choisis par la capacite, ou pris en don. */
+function stylesDejaPris(c) {
+  const fs = (typeof FEATURE_CHOICES !== 'undefined' && FEATURE_CHOICES['Fighting Style']?.options) || [];
+  return fs.filter(st => aLeStyle(c, st));
 }
 
 function calcAtkBonus(atk) {
@@ -9840,8 +9847,11 @@ function renderLvlupTab() {
     if (d.isAsi) {
       const opt = fn => `<option value="${esc(fn)}"${titreUA(fn)}>${esc(fn)}</option>`;
       /* Les dons d'origine sont valides a un ASI, comme dans la montee. */
+      const stylesPlan = typeof donsStyleDisponibles === 'function'
+        ? donsStyleDisponibles(Object.entries(d.clsCnt || {}).map(([classe, niveau]) => ({ classe, niveau })), stylesDejaPris(C())) : [];
       const featOpts = `<optgroup label="General feats">${donsDisponibles(d.totalLv).map(opt).join('')}</optgroup>`
-        + `<optgroup label="Origin feats">${Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {}).map(opt).join('')}</optgroup>`;
+        + `<optgroup label="Origin feats">${Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {}).map(opt).join('')}</optgroup>`
+        + (stylesPlan.length ? `<optgroup label="Fighting Style feats">${stylesPlan.map(opt).join('')}</optgroup>` : '');
       bodyHtml += `<div class="lvlrow-section">
         <div class="lvlrow-sec-title">⬆ ASI / Feat Decision</div>
         <div class="lvlrow-feat-pick">
@@ -16792,9 +16802,15 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
          qualify », et ils n'ont pas de prerequis. */
       const generaux = donsDisponibles(plan.totalAfter).filter(f => f !== 'Ability Score Improvement');
       const origines = Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {});
+      /* Dons de style de combat : pour qui a la capacite Fighting Style, apres
+         cette montee comprise (Paladin ou Rodeur qui passe niveau 2…). */
+      const classesApres = getClasses(C()).filter(cl => cl.classe).map(cl => cl.classe === plan.className ? { ...cl, niveau: plan.toLevel } : cl);
+      if (!classesApres.some(cl => cl.classe === plan.className)) classesApres.push({ classe: plan.className, niveau: plan.toLevel });
+      const styles = typeof donsStyleDisponibles === 'function' ? donsStyleDisponibles(classesApres, stylesDejaPris(C())) : [];
       $('lvlup-feat').innerHTML = '<option value="">— Choose a feat —</option>'
         + `<optgroup label="General feats">${generaux.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`
-        + `<optgroup label="Origin feats">${origines.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`;
+        + `<optgroup label="Origin feats">${origines.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`
+        + (styles.length ? `<optgroup label="Fighting Style feats">${styles.map(f => `<option>${esc(f)}</option>`).join('')}</optgroup>` : '');
       $('lvlup-feat-desc').innerHTML = '';
       $('lvlup-feat-abil').innerHTML = '';
       $('lvlup-feat-abil-wrap').style.display = 'none';
