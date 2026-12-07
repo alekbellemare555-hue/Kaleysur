@@ -2503,6 +2503,22 @@ function ok(cond, label) {
     ok(/if \(ch\.feat === 'Boon of Fortitude' && /.test(J) && /c\.pvMax = \(parseInt\(c\.pvMax\) \|\| 0\) \+ 40;/.test(J), 'Boon of Fortitude : +40 PV max');
   }
 
+  /* ── Point 3 : un DD de sort par classe lanceuse ── */
+  {
+    const R3 = staged('js/rules-2024.js');
+    const DC = new Function(R3.slice(R3.indexOf('const DND_CLASSES'), R3.indexOf('};', R3.indexOf('const DND_CLASSES')) + 2) + ' return DND_CLASSES;')();
+    const perso = { sag: 16, int: 12, cha: 10, classes: [{ classe: 'Cleric', niveau: 3 }, { classe: 'Wizard', niveau: 2 }] };
+    const ld = new Function('C', 'pb', 'mod', 'getTotalLevel', 'getClasses', 'DND_CLASSES', 'tiersLanceur', 'getMod',
+      extract(J, 'function abilScore(key)') + extract(J, 'function lanceursDuPerso(c)') + ' return lanceursDuPerso;')(
+      () => perso, pb, mod, getTotalLevel, getClasses, DC, tiersLanceur, () => 0);
+    eq(ld(perso).map(x => [x.classes.join('/'), x.abil, x.dd, x.atk]), [['Cleric', 'SAG', 14, 6], ['Wizard', 'INT', 12, 4]], 'Clerc 3 / Magicien 2 : DD 14 en SAG, DD 12 en INT');
+    perso.classes = [{ classe: 'Sorcerer', niveau: 3 }, { classe: 'Warlock', niveau: 2 }];
+    eq(ld(perso).map(x => x.classes.join('/')), ['Sorcerer/Warlock'], 'meme caracteristique : un seul DD');
+    perso.classes = [{ classe: 'Fighter', sousClasse: 'Eldritch Knight', niveau: 3 }, { classe: 'Cleric', niveau: 1 }];
+    eq(ld(perso).map(x => x.abil), ['INT', 'SAG'], 'Eldritch Knight : INT');
+    ok(/parClasse\.hidden = l\.length < 2;/.test(J), 'fiche : le detail par classe ne s affiche qu en multiclasse a plusieurs caracteristiques');
+  }
+
   /* ── Bilan 2 : genes de la fiche joueur ── */
   {
     const ac = J.slice(J.indexOf('const ALL_CONDITIONS = ['), J.indexOf('const ALL_CONDITIONS = [') + 300);

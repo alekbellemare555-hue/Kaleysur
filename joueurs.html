@@ -2996,6 +2996,8 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
   font-family: 'Cinzel', serif; font-size: 1rem; text-align: center; cursor: pointer;
 }
 .wiz-abil-sel:focus { outline: none; }
+.spell-par-classe { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0.2rem; font-size: 0.78rem; color: var(--text-dim, #a89a7a); }
+.spell-par-classe strong { color: var(--gold, #c9a227); font-weight: 600; }
 .wiz-abil-inp { -moz-appearance: textfield; border-bottom: 1px dashed var(--gold-dark, #8a6e1a); }
 .lvlrow-hp-inp { width: 4.2rem; background: var(--j-input, #0a0703); border: 1px solid var(--gold-dark, #8a6e1a); border-radius: 4px; color: var(--gold, #c9a227); font-size: 0.78rem; padding: 0.15rem 0.3rem; text-align: center; }
 .wiz-abil-mode { background: var(--j-input, #0a0703); border: 1px solid var(--j-border-col, #3a2810); color: var(--gold, #c9a227); border-radius: 4px; font-size: 0.78rem; padding: 0.2rem 0.3rem; max-width: 100%; }
@@ -3683,6 +3685,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
               <div class="field-input field-input-sm" id="sort-atk" style="padding:0.4rem;text-align:center;">—</div>
             </div>
           </div>
+          <div class="spell-par-classe" id="sort-par-classe" hidden></div>
           <div class="spell-slots-auto-row"><button type="button" class="btn btn-sm" id="btn-sorts-auto" title="Add the spells your class, subclass and species give you (2024 rules). Spells already on the sheet are kept.">✦ Spells from class &amp; species</button><button type="button" class="btn btn-sm" id="btn-slots-auto" title="Set the slot totals from your class levels (2024 rules), keeping slots already spent">↻ Slots from class levels</button></div>
           <div id="spell-slots-grid"></div>
           <div style="margin-top:0.75rem;">
@@ -7844,8 +7847,41 @@ function renderSpellSlots() {
   }
   grid.appendChild(wrap);
 }
+/* Les classes lanceuses du personnage, chacune avec SA caracteristique :
+   un Clerc 3 / Magicien 2 lance ses sorts de Clerc en SAG et ceux de
+   Magicien en INT. Eldritch Knight et Arcane Trickster lancent en INT.
+   Rend [{ classes: ['Cleric'], abil: 'SAG', dd, atk }], une entree par
+   caracteristique. */
+function lanceursDuPerso(c) {
+  const attrMap = { FOR:'for', DEX:'dex', CON:'con', INT:'int', SAG:'sag', CHA:'cha' };
+  const bonus = pb(getTotalLevel(c));
+  const dcMod = typeof getMod === 'function' ? getMod('sort_dc') : 0;
+  const atkMod = typeof getMod === 'function' ? getMod('sort_atk') : 0;
+  const parAbil = new Map();
+  getClasses(c).forEach(cl => {
+    let abil = (typeof DND_CLASSES !== 'undefined' && DND_CLASSES[cl.classe]?.sort) || '';
+    if (!abil && typeof tiersLanceur === 'function' && tiersLanceur(cl.classe, cl.sousClasse)) abil = 'INT';
+    if (!abil || !attrMap[abil]) return;
+    if (!parAbil.has(abil)) {
+      const m = mod(abilScore(attrMap[abil]));
+      parAbil.set(abil, { classes: [], abil, dd: 8 + bonus + m + dcMod, atk: bonus + m + atkMod });
+    }
+    parAbil.get(abil).classes.push(cl.classe);
+  });
+  return [...parAbil.values()];
+}
+
 function updateSpellCalcs() {
   const c = C();
+  /* Multiclasse avec deux caracteristiques de sort : un DD par classe. */
+  const parClasse = document.getElementById('sort-par-classe');
+  if (parClasse) {
+    const l = getTotalLevel(c) ? lanceursDuPerso(c) : [];
+    const LIB = { FOR:'STR', DEX:'DEX', CON:'CON', INT:'INT', SAG:'WIS', CHA:'CHA' };
+    parClasse.hidden = l.length < 2;
+    parClasse.innerHTML = l.length < 2 ? '' : l.map(x =>
+      `<span class="spc-item"><strong>${esc(x.classes.map(nomUA).join(' / '))}</strong> (${LIB[x.abil]}) — DC ${x.dd} · ${x.atk >= 0 ? '+' : ''}${x.atk}</span>`).join('');
+  }
   const prepEl = document.getElementById('spell-prep-counter');
   if (!c.caractSort || !getTotalLevel(c)) {
     document.getElementById('sort-dd').textContent = '—';
