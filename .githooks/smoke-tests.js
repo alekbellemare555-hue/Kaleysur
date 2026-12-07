@@ -127,9 +127,10 @@ function ok(cond, label) {
     extract(J, 'function armesMaitrisables(className)'),
     extract(J, 'function nbMaitrises(className, niveau)'),
     extract(J, 'function nbManoeuvres(niveau)'),
-    extract(J, 'function featureOptions(featureName, className, niveau)'),
+    extract(J, 'function featureOptions(featureName, className, niveau, persoChoix)'),
     extract(J, 'function synchroniserArcanes(c)'),
     extract(J, 'function synchroniserCompetencesChoisies(c)'),
+    extract(J, 'function synchroniserInvocations(c)'),
     extract(J, 'function choixApresMenu(pris, sel, repetables)'),
     extract(J, 'function classeOffreCapacite(className, featureName)'),
     extract(J, 'function languesDeClasse(className, niveau)'),
@@ -2502,6 +2503,43 @@ function ok(cond, label) {
     ok(/if \(ch\.feat === 'Boon of Fortitude' && /.test(J) && /c\.pvMax = \(parseInt\(c\.pvMax\) \|\| 0\) \+ 40;/.test(J), 'Boon of Fortitude : +40 PV max');
   }
 
+  /* ── Point 5 : l onglet plan prevoit les sorts de tous les lanceurs ── */
+  {
+    ok(/const hasKnown = KNOWN_SPL_CLS\.includes\(cls\) \|\| !!gainsSorts;/.test(J), 'plan : Spell Picks des qu un niveau apporte des sorts');
+    ok(/const gainSorts = quotaNouveauxSorts\(cls, classLv - 1, classLv, sousCl\);/.test(J) && /gainPrep \? `\+\$\{gainPrep\} prepared` : ''/.test(J), 'plan : grimoire, sorts mineurs et sorts prepares comptes');
+    eq([quotaNouveauxSorts('Wizard', 4, 5), quotaNouveauxSorts('Cleric', 4, 5), quotaNouveauxSorts('Paladin', 4, 5)], [2, 0, 1], 'gains : Magicien 2 au grimoire, Clerc (liste complete) 0, Paladin 1');
+  }
+
+  /* ── Point 4 : dons de style de combat a un ASI ── */
+  {
+    const R4 = staged('js/rules-2024.js');
+    const { ficheDon: fd, donsStyleDisponibles: dsd } = new Function('FEATURE_CHOICES', 'GENERAL_FEATS', 'ORIGIN_FEATS',
+      extract(R4, 'function ficheDon(nom)') + extract(R4, 'function donsStyleDisponibles(classes, dejaPris)') + ' return { ficheDon, donsStyleDisponibles };')(
+      FEATURE_CHOICES, {}, {});
+    ok(fd('Defense') && fd('Defense').style && /\+1 AC/.test(fd('Defense').desc), 'don de style : reconnu (montee acceptee)');
+    eq(fd('Blessed Warrior'), null, 'Blessed Warrior : option de classe, pas un don');
+    ok(dsd([{ classe: 'Fighter', niveau: 4 }], ['Defense']).includes('Archery') && !dsd([{ classe: 'Fighter', niveau: 4 }], ['Defense']).includes('Defense'), 'Guerrier 4 : styles proposes, sauf celui deja pris');
+    eq([dsd([{ classe: 'Wizard', niveau: 8 }], []).length, dsd([{ classe: 'Paladin', niveau: 1 }], []).length, dsd([{ classe: 'Ranger', niveau: 2 }], []).length > 0], [0, 0, true], 'sans la capacite Fighting Style : rien ; Rodeur 2 : oui');
+    ok(/\|\| \(c\?\.customFeatures \|\| \[\]\)\.some\(f => f\.name === style && \/\^Feat\\b\/\.test\(f\.source \|\| ''\)\)/.test(J), 'un style pris en don compte pour ses effets');
+    ok(/<optgroup label="Fighting Style feats">/.test(J), 'montee et plan : groupe « Fighting Style feats »');
+  }
+
+  /* ── Point 3 : un DD de sort par classe lanceuse ── */
+  {
+    const R3 = staged('js/rules-2024.js');
+    const DC = new Function(R3.slice(R3.indexOf('const DND_CLASSES'), R3.indexOf('};', R3.indexOf('const DND_CLASSES')) + 2) + ' return DND_CLASSES;')();
+    const perso = { sag: 16, int: 12, cha: 10, classes: [{ classe: 'Cleric', niveau: 3 }, { classe: 'Wizard', niveau: 2 }] };
+    const ld = new Function('C', 'pb', 'mod', 'getTotalLevel', 'getClasses', 'DND_CLASSES', 'tiersLanceur', 'getMod',
+      extract(J, 'function abilScore(key)') + extract(J, 'function lanceursDuPerso(c)') + ' return lanceursDuPerso;')(
+      () => perso, pb, mod, getTotalLevel, getClasses, DC, tiersLanceur, () => 0);
+    eq(ld(perso).map(x => [x.classes.join('/'), x.abil, x.dd, x.atk]), [['Cleric', 'SAG', 14, 6], ['Wizard', 'INT', 12, 4]], 'Clerc 3 / Magicien 2 : DD 14 en SAG, DD 12 en INT');
+    perso.classes = [{ classe: 'Sorcerer', niveau: 3 }, { classe: 'Warlock', niveau: 2 }];
+    eq(ld(perso).map(x => x.classes.join('/')), ['Sorcerer/Warlock'], 'meme caracteristique : un seul DD');
+    perso.classes = [{ classe: 'Fighter', sousClasse: 'Eldritch Knight', niveau: 3 }, { classe: 'Cleric', niveau: 1 }];
+    eq(ld(perso).map(x => x.abil), ['INT', 'SAG'], 'Eldritch Knight : INT');
+    ok(/parClasse\.hidden = l\.length < 2;/.test(J), 'fiche : le detail par classe ne s affiche qu en multiclasse a plusieurs caracteristiques');
+  }
+
   /* ── Bilan 2 : genes de la fiche joueur ── */
   {
     const ac = J.slice(J.indexOf('const ALL_CONDITIONS = ['), J.indexOf('const ALL_CONDITIONS = [') + 300);
@@ -2612,6 +2650,30 @@ function ok(cond, label) {
       eq(synchroniserArcanes(c), [a6.options[0]], 'arcane choisi : ajoute a la liste de sorts');
       eq([c.spells[0].always, /^Mystic Arcanum/.test(c.spells[0].desc)], [true, true], 'arcane : toujours pret, note dans la description');
       eq(synchroniserArcanes(c), [], 'arcane : pas de doublon');
+
+      /* Invocations qui donnent un sort ou un don. */
+      globalThis.INVOCATION_SORTS = new Function(staged('js/rules-2024.js').slice(staged('js/rules-2024.js').indexOf('const INVOCATION_SORTS'), staged('js/rules-2024.js').indexOf('};', staged('js/rules-2024.js').indexOf('const INVOCATION_SORTS')) + 2) + ' return INVOCATION_SORTS;')();
+      try {
+        const w = { classes: [{ classe: 'Warlock', niveau: 5 }], spells: [], customFeatures: [] };
+        setFeatureChoice(w, 'Eldritch Invocations', 'Warlock', ['Pact of the Chain', 'Armor of Shadows', 'Lessons of the First Ones']);
+        synchroniserInvocations(w);
+        eq(w.spells.map(sp => sp.name).sort(), ['Find Familiar', 'Mage Armor'], 'invocations : Find Familiar et Mage Armor ajoutes');
+        ok(w.spells.every(sp => sp.always && /^Eldritch Invocation \(/.test(sp.desc)), 'invocations : sorts toujours prets, notes');
+        const lo = featureOptions('Lessons of the First Ones', 'Warlock', 5, w);
+        ok(lo && lo.pick === 1 && lo.options.includes('Alert'), 'Lessons of the First Ones : un don d origine a choisir');
+        setFeatureChoice(w, 'Lessons of the First Ones', 'Warlock', ['Alert']);
+        synchroniserInvocations(w);
+        eq(w.customFeatures.map(f => f.name), ['Alert'], 'Lessons : le don rejoint les capacites');
+        setFeatureChoice(w, 'Eldritch Invocations', 'Warlock', ['Pact of the Tome', 'Armor of Shadows']);
+        synchroniserInvocations(w);
+        eq([w.spells.map(sp => sp.name), w.customFeatures.length], [['Mage Armor'], 0], 'invocation retiree : son sort et son don partent');
+        const bc = featureOptions('Book of Shadows — Cantrips', 'Warlock', 5, w), br = featureOptions('Book of Shadows — Rituals', 'Warlock', 5, w);
+        ok(bc && bc.pick === 3 && bc.options.includes('Guidance') && br && br.pick === 2 && br.options.includes('Detect Magic') && !br.options.includes('Magic Missile'), 'Pact of the Tome : 3 sorts mineurs et 2 rituels de niveau 1, toutes listes');
+        setFeatureChoice(w, 'Book of Shadows — Rituals', 'Warlock', ['Detect Magic', 'Alarm']);
+        synchroniserInvocations(w);
+        ok(['Alarm', 'Detect Magic'].every(n => w.spells.some(sp => sp.name === n && /^Book of Shadows/.test(sp.desc))), 'Livre des ombres : rituels ajoutes');
+        eq(pendingFeatureChoices(w).map(p => p.name).filter(n => /Book of Shadows/.test(n)), ['Book of Shadows — Cantrips'], 'Livre des ombres : les sorts mineurs restent a choisir');
+      } finally { delete globalThis.INVOCATION_SORTS; }
       setFeatureChoice(c, 'Mystic Arcanum — 6th Level', 'Warlock', [a6.options[1]]);
       synchroniserArcanes(c);
       eq(c.spells.map(sp => sp.name), [a6.options[1]], 'arcane change : l ancien sort quitte la liste');

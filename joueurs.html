@@ -2996,6 +2996,9 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
   font-family: 'Cinzel', serif; font-size: 1rem; text-align: center; cursor: pointer;
 }
 .wiz-abil-sel:focus { outline: none; }
+.lvlrow-spl-gain { font-size: 0.72rem; color: var(--text-dim, #a89a7a); font-weight: normal; margin-left: 0.4rem; letter-spacing: 0; text-transform: none; }
+.spell-par-classe { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0.2rem; font-size: 0.78rem; color: var(--text-dim, #a89a7a); }
+.spell-par-classe strong { color: var(--gold, #c9a227); font-weight: 600; }
 .wiz-abil-inp { -moz-appearance: textfield; border-bottom: 1px dashed var(--gold-dark, #8a6e1a); }
 .lvlrow-hp-inp { width: 4.2rem; background: var(--j-input, #0a0703); border: 1px solid var(--gold-dark, #8a6e1a); border-radius: 4px; color: var(--gold, #c9a227); font-size: 0.78rem; padding: 0.15rem 0.3rem; text-align: center; }
 .wiz-abil-mode { background: var(--j-input, #0a0703); border: 1px solid var(--j-border-col, #3a2810); color: var(--gold, #c9a227); border-radius: 4px; font-size: 0.78rem; padding: 0.2rem 0.3rem; max-width: 100%; }
@@ -3683,6 +3686,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
               <div class="field-input field-input-sm" id="sort-atk" style="padding:0.4rem;text-align:center;">—</div>
             </div>
           </div>
+          <div class="spell-par-classe" id="sort-par-classe" hidden></div>
           <div class="spell-slots-auto-row"><button type="button" class="btn btn-sm" id="btn-sorts-auto" title="Add the spells your class, subclass and species give you (2024 rules). Spells already on the sheet are kept.">✦ Spells from class &amp; species</button><button type="button" class="btn btn-sm" id="btn-slots-auto" title="Set the slot totals from your class levels (2024 rules), keeping slots already spent">↻ Slots from class levels</button></div>
           <div id="spell-slots-grid"></div>
           <div style="margin-top:0.75rem;">
@@ -5594,9 +5598,20 @@ function featureChoiceSelects(featureName, className, niveau) {
   if (!opt) return '';
   const pris = getFeatureChoice(C(), featureName, className);
   const manque = opt.pick - pris.length;
+  let derives = '';
+  if (featureName === 'Eldritch Invocations' && className === 'Warlock') {
+    derives = ['Lessons of the First Ones', 'Book of Shadows — Cantrips', 'Book of Shadows — Rituals'].map(n => {
+      const o = featureOptions(n, className, niveau);
+      if (!o) return '';
+      const p = getFeatureChoice(C(), n, className);
+      return `<div class="cf-fc-head"><span class="cf-feature-name">${esc(n)}</span>${o.pick - p.length > 0 ? ` <span class="cf-fc-todo">Choose ${o.pick - p.length}</span>` : ''}</div>`
+        + menusChoixHtml(n, o, p, `data-cfsel="${esc(n)}" data-cfcls="${esc(className)}"`);
+    }).join('');
+  }
   return `<div class="cf-fc cf-fc-selects">`
     + (manque > 0 ? `<div class="cf-fc-head"><span class="cf-fc-todo">Choose ${manque > 1 ? manque : 'one'}</span></div>` : '')
     + menusChoixHtml(featureName, opt, pris, `data-cfsel="${esc(featureName)}" data-cfcls="${esc(className)}"`)
+    + derives
     + `</div>`;
 }
 /* Capacite a choix entierement choisie : son texte generique (« Choose a
@@ -5643,14 +5658,53 @@ function synchroniserCompetencesChoisies(c) {
   return ajoutees;
 }
 
+/* Ce que donnent les invocations : leurs sorts (toujours prets, sans
+   emplacement), le Livre des ombres, et les dons de Lessons of the First Ones.
+   Un choix retire emporte ce qu'il avait ajoute. Rend les sorts ajoutes. */
+function synchroniserInvocations(c) {
+  const SOURCE_LECONS = 'Eldritch Invocation — Lessons of the First Ones';
+  if (!c) return [];
+  const inv = getFeatureChoice(c, 'Eldritch Invocations', 'Warlock');
+  const ajoutes = [];
+  if (typeof _sorts2024Cache !== 'undefined' && _sorts2024Cache && typeof INVOCATION_SORTS !== 'undefined') {
+    const voulus = new Map();
+    inv.forEach(i => {
+      const n = INVOCATION_SORTS[i];
+      if (n) voulus.set(normNomSort(n), { nom: n, note: `Eldritch Invocation (${i}) — cast without a spell slot.` });
+    });
+    if (inv.includes('Pact of the Tome'))
+      [...getFeatureChoice(c, 'Book of Shadows — Cantrips', 'Warlock'), ...getFeatureChoice(c, 'Book of Shadows — Rituals', 'Warlock')]
+        .forEach(n => voulus.set(normNomSort(n), { nom: n, note: 'Book of Shadows — prepared while you carry the book; counts as a Warlock spell.' }));
+    c.spells = (c.spells || []).filter(sp => !/^(Eldritch Invocation \(|Book of Shadows —)/.test(sp.desc || '') || voulus.has(normNomSort(sp.name)));
+    voulus.forEach(({ nom, note }, k) => {
+      if (c.spells.some(sp => normNomSort(sp.name) === k)) return;
+      const it = _sorts2024Cache.find(sp => sp.name === nom);
+      if (!it) return;
+      const ligne = ficheSort(it, { prepared: true, always: true });
+      ligne.desc = note + '\n\n' + ligne.desc;
+      c.spells.push(ligne);
+      ajoutes.push(nom);
+    });
+  }
+  const dons = inv.includes('Lessons of the First Ones') ? getFeatureChoice(c, 'Lessons of the First Ones', 'Warlock') : [];
+  c.customFeatures = (c.customFeatures || []).filter(f => f.source !== SOURCE_LECONS || dons.includes(f.name));
+  dons.forEach(d => {
+    if (c.customFeatures.some(f => f.source === SOURCE_LECONS && f.name === d)) return;
+    c.customFeatures.push({ name: d, source: SOURCE_LECONS, desc: (typeof ORIGIN_FEATS !== 'undefined' && ORIGIN_FEATS[d]) || '', _open: false });
+  });
+  return ajoutes;
+}
+
 function bindFeatureChoiceSelects(root) {
   root.querySelectorAll('[data-cfsel]').forEach(sel => sel.addEventListener('change', () => {
     const nom = sel.dataset.cfsel, cls = sel.dataset.cfcls;
     const g = sel.closest('.cf-level-group');
     if (g?.dataset.cle) _cfNiveauxBascules.set(g.dataset.cle, false);   // reste ouvert
     setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel, featureOptions(nom, cls)?.repetables));
-    const nbSorts = (C().spells || []).length;
+    const nbSorts = (C().spells || []).length, nbCap = (C().customFeatures || []).length;
+    synchroniserInvocations(C());
     if (synchroniserArcanes(C()).length || (C().spells || []).length !== nbSorts) renderSpells();
+    if ((C().customFeatures || []).length !== nbCap && typeof renderCustomFeatures === 'function') renderCustomFeatures();
     if (synchroniserCompetencesChoisies(C()).length) { renderSkills(); renderPassiveSkills(); }
     renderClassFeatures();
     triggerSave();
@@ -7794,8 +7848,41 @@ function renderSpellSlots() {
   }
   grid.appendChild(wrap);
 }
+/* Les classes lanceuses du personnage, chacune avec SA caracteristique :
+   un Clerc 3 / Magicien 2 lance ses sorts de Clerc en SAG et ceux de
+   Magicien en INT. Eldritch Knight et Arcane Trickster lancent en INT.
+   Rend [{ classes: ['Cleric'], abil: 'SAG', dd, atk }], une entree par
+   caracteristique. */
+function lanceursDuPerso(c) {
+  const attrMap = { FOR:'for', DEX:'dex', CON:'con', INT:'int', SAG:'sag', CHA:'cha' };
+  const bonus = pb(getTotalLevel(c));
+  const dcMod = typeof getMod === 'function' ? getMod('sort_dc') : 0;
+  const atkMod = typeof getMod === 'function' ? getMod('sort_atk') : 0;
+  const parAbil = new Map();
+  getClasses(c).forEach(cl => {
+    let abil = (typeof DND_CLASSES !== 'undefined' && DND_CLASSES[cl.classe]?.sort) || '';
+    if (!abil && typeof tiersLanceur === 'function' && tiersLanceur(cl.classe, cl.sousClasse)) abil = 'INT';
+    if (!abil || !attrMap[abil]) return;
+    if (!parAbil.has(abil)) {
+      const m = mod(abilScore(attrMap[abil]));
+      parAbil.set(abil, { classes: [], abil, dd: 8 + bonus + m + dcMod, atk: bonus + m + atkMod });
+    }
+    parAbil.get(abil).classes.push(cl.classe);
+  });
+  return [...parAbil.values()];
+}
+
 function updateSpellCalcs() {
   const c = C();
+  /* Multiclasse avec deux caracteristiques de sort : un DD par classe. */
+  const parClasse = document.getElementById('sort-par-classe');
+  if (parClasse) {
+    const l = getTotalLevel(c) ? lanceursDuPerso(c) : [];
+    const LIB = { FOR:'STR', DEX:'DEX', CON:'CON', INT:'INT', SAG:'WIS', CHA:'CHA' };
+    parClasse.hidden = l.length < 2;
+    parClasse.innerHTML = l.length < 2 ? '' : l.map(x =>
+      `<span class="spc-item"><strong>${esc(x.classes.map(nomUA).join(' / '))}</strong> (${LIB[x.abil]}) — DC ${x.dd} · ${x.atk >= 0 ? '+' : ''}${x.atk}</span>`).join('');
+  }
   const prepEl = document.getElementById('spell-prep-counter');
   if (!c.caractSort || !getTotalLevel(c)) {
     document.getElementById('sort-dd').textContent = '—';
@@ -7889,7 +7976,14 @@ function attaqueADistance(atk) {
 /** Style de combat choisi (Fighting Style ou Additional Fighting Style), toutes classes. */
 function aLeStyle(c, style) {
   return getClasses(c).some(cl => ['Fighting Style', 'Additional Fighting Style']
-    .some(f => (getFeatureChoice(c, f, cl.classe) || []).includes(style)));
+    .some(f => (getFeatureChoice(c, f, cl.classe) || []).includes(style)))
+    /* Pris comme don a un ASI. */
+    || (c?.customFeatures || []).some(f => f.name === style && /^Feat\b/.test(f.source || ''));
+}
+/* Styles deja la : choisis par la capacite, ou pris en don. */
+function stylesDejaPris(c) {
+  const fs = (typeof FEATURE_CHOICES !== 'undefined' && FEATURE_CHOICES['Fighting Style']?.options) || [];
+  return fs.filter(st => aLeStyle(c, st));
 }
 
 function calcAtkBonus(atk) {
@@ -9654,7 +9748,22 @@ function renderLvlupTab() {
     const avgHp = (i === 0 ? hitDieNum + conMod : Math.floor(hitDieNum/2)+1+conMod) + bonusPv;
     const features = CLASS_DATA[cls]?.features?.[classLv] || [];
     const isAsi    = features.some(f => f.type==='asi'||f.type==='epic');
-    const hasKnown = KNOWN_SPL_CLS.includes(cls);
+    /* Ce que ce niveau apporte en sorts, pour tous les lanceurs : seuls les
+       lanceurs « connus » de 2014 (Barde, Rodeur, Ensorceleur, Occultiste)
+       avaient un champ pour les prevoir — le Magicien, qui ajoute 2 sorts a
+       son grimoire par niveau, n'en avait pas. */
+    const tlPlan   = typeof tiersLanceur === 'function' ? tiersLanceur(cls, sousCl) : null;
+    const gainMin  = tlPlan ? Math.max(0, tlPlan.mineurs(classLv) - tlPlan.mineurs(classLv - 1))
+                            : Math.max(0, cantripsAt(cls, classLv) - cantripsAt(cls, classLv - 1));
+    const gainSorts = quotaNouveauxSorts(cls, classLv - 1, classLv, sousCl);
+    const tPrep    = (typeof PREPARED_SPELLS !== 'undefined' && PREPARED_SPELLS[cls]) || null;
+    const gainPrep = CLASSES_LISTE_COMPLETE.includes(cls) && tPrep ? Math.max(0, (tPrep[classLv - 1] || 0) - (classLv > 1 ? (tPrep[classLv - 2] || 0) : 0)) : 0;
+    const gainsSorts = [
+      gainMin ? `+${gainMin} cantrip${gainMin > 1 ? 's' : ''}` : '',
+      gainSorts ? `+${gainSorts} ${cls === 'Wizard' ? 'spellbook spell' : 'spell'}${gainSorts > 1 ? 's' : ''}` : '',
+      gainPrep ? `+${gainPrep} prepared` : '',
+    ].filter(Boolean).join(' · ');
+    const hasKnown = KNOWN_SPL_CLS.includes(cls) || !!gainsSorts;
     const slots     = slotsForCounts(clsCnt);
     // Previous level counts
     const clsCntPrev = {};
@@ -9662,7 +9771,7 @@ function renderLvlupTab() {
     const prevSlots = i > 0 ? slotsForCounts(clsCntPrev) : null;
     const isMultiHere = Object.keys(clsCnt).length > 1;
     return { cls, classLv, totalLv, pb: pbLigne, hitDie, hitDieNum, conMod, avgHp, bonusPv,
-             features, isAsi, hasKnown, slots, prevSlots, isMultiHere, clsCnt };
+             features, isAsi, hasKnown, gainsSorts, slots, prevSlots, isMultiHere, clsCnt };
   });
 
   /* ── Summary bar ── */
@@ -9754,8 +9863,11 @@ function renderLvlupTab() {
     if (d.isAsi) {
       const opt = fn => `<option value="${esc(fn)}"${titreUA(fn)}>${esc(fn)}</option>`;
       /* Les dons d'origine sont valides a un ASI, comme dans la montee. */
+      const stylesPlan = typeof donsStyleDisponibles === 'function'
+        ? donsStyleDisponibles(Object.entries(d.clsCnt || {}).map(([classe, niveau]) => ({ classe, niveau })), stylesDejaPris(C())) : [];
       const featOpts = `<optgroup label="General feats">${donsDisponibles(d.totalLv).map(opt).join('')}</optgroup>`
-        + `<optgroup label="Origin feats">${Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {}).map(opt).join('')}</optgroup>`;
+        + `<optgroup label="Origin feats">${Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {}).map(opt).join('')}</optgroup>`
+        + (stylesPlan.length ? `<optgroup label="Fighting Style feats">${stylesPlan.map(opt).join('')}</optgroup>` : '');
       bodyHtml += `<div class="lvlrow-section">
         <div class="lvlrow-sec-title">⬆ ASI / Feat Decision</div>
         <div class="lvlrow-feat-pick">
@@ -9788,7 +9900,7 @@ function renderLvlupTab() {
     // Body: Spell picks (known-spell classes)
     if (d.hasKnown) {
       bodyHtml += `<div class="lvlrow-section">
-        <div class="lvlrow-sec-title">${ic('book')} Spell Picks</div>
+        <div class="lvlrow-sec-title">${ic('book')} Spell Picks${d.gainsSorts ? ` <span class="lvlrow-spl-gain">${esc(d.gainsSorts)}</span>` : ''}</div>
         <textarea class="lvlrow-textarea" data-spl="${i}" placeholder="Spells to learn, cantrips to swap…">${esc(row.spells||'')}</textarea>
       </div>`;
     }
@@ -10257,7 +10369,7 @@ function nbManoeuvres(niveau) {
 /* Sorts 2024 deja charges (Arcanes mystiques) ; null tant que le fichier n'est pas la. */
 let _sorts2024Cache = null;
 
-function featureOptions(featureName, className, niveau) {
+function featureOptions(featureName, className, niveau, persoChoix) {
   if (typeof FEATURE_CHOICES === 'undefined') return null;
   /* Arcanes mystiques : un sort d'Occultiste du niveau de l'arcane. */
   const arc = /^Mystic Arcanum — (\d)th Level$/.exec(featureName || '');
@@ -10275,6 +10387,29 @@ function featureOptions(featureName, className, niveau) {
   }
   let def = FEATURE_CHOICES[featureName];
   if (!def) return null;
+  if (def.donsOrigine || def.grimoire) {
+    if (className !== 'Warlock') return null;
+    const perso = persoChoix || (typeof C === 'function' && typeof playerData !== 'undefined' && playerData ? C() : null);
+    const inv = getFeatureChoice(perso, 'Eldritch Invocations', 'Warlock');
+    if (def.donsOrigine) {
+      const n = inv.filter(x => x === 'Lessons of the First Ones').length;
+      if (!n || typeof ORIGIN_FEATS === 'undefined') return null;
+      const desc = {};
+      Object.keys(ORIGIN_FEATS).forEach(k => { desc[k] = ORIGIN_FEATS[k]; });
+      return { pick: n, options: Object.keys(ORIGIN_FEATS), desc };
+    }
+    if (!inv.includes('Pact of the Tome')) return null;
+    if (typeof _sorts2024Cache === 'undefined' || !_sorts2024Cache) {
+      if (typeof chargerSorts2024 === 'function') chargerSorts2024().then(() => { if (typeof renderClassFeatures === 'function' && playerData) renderClassFeatures(); }).catch(() => {});
+      return null;
+    }
+    const mineurs = def.grimoire === 'mineurs';
+    const sorts = _sorts2024Cache.filter(sp => !sp.ua && (mineurs ? sp.level === 0 : sp.level === 1 && / or R$/.test(sp.castingTime || '')))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const desc = {};
+    sorts.forEach(sp => { desc[sp.name] = (sp.classes || []).join(', ') + ' — ' + String(sp.desc || '').slice(0, 160); });
+    return { pick: mineurs ? 3 : 2, options: sorts.map(sp => sp.name), desc };
+  }
   if (def.invocations) {
     if (className !== 'Warlock' || typeof INVOCATIONS === 'undefined') return null;
     const niv = Math.max(1, Math.min(20, parseInt(niveau) || 20));
@@ -10484,7 +10619,7 @@ function getFeatureChoice(c, featureName, className) {
 /* Enregistre une selection en refusant ce qui n'est pas propose et en
    respectant le nombre autorise. Renvoie la liste retenue. */
 function setFeatureChoice(c, featureName, className, selection) {
-  const opt = featureOptions(featureName, className);
+  const opt = featureOptions(featureName, className, undefined, c);
   if (!opt || !c) return [];
   const valides = (selection || []).filter(x => opt.options.includes(x)).slice(0, opt.pick);
   c.featureChoices = c.featureChoices || {};
@@ -10530,6 +10665,12 @@ function pendingFeatureChoices(c) {
         if (fait < f.pick) out.push({ name: f.name, classe: cl.classe, niveau: n, pick: f.pick, fait });
       });
     }
+    if (cl.classe === 'Warlock')
+      ['Lessons of the First Ones', 'Book of Shadows — Cantrips', 'Book of Shadows — Rituals'].forEach(nom => {
+        const o = featureOptions(nom, 'Warlock', lvl, c);
+        const fait = getFeatureChoice(c, nom, 'Warlock').length;
+        if (o && fait < o.pick) out.push({ name: nom, classe: 'Warlock', niveau: lvl, pick: o.pick, fait });
+      });
   });
   return out;
 }
@@ -10834,6 +10975,7 @@ function applyLevelUp(c, plan, choices) {
     if (retenus.length) log.push(f.name + " : " + retenus.join(", "));
   });
   synchroniserArcanes(c);
+  synchroniserInvocations(c);
   synchroniserCompetencesChoisies(c);
 
   // ── Expertise ── uniquement sur des competences deja maitrisees
@@ -16676,9 +16818,15 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
          qualify », et ils n'ont pas de prerequis. */
       const generaux = donsDisponibles(plan.totalAfter).filter(f => f !== 'Ability Score Improvement');
       const origines = Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {});
+      /* Dons de style de combat : pour qui a la capacite Fighting Style, apres
+         cette montee comprise (Paladin ou Rodeur qui passe niveau 2…). */
+      const classesApres = getClasses(C()).filter(cl => cl.classe).map(cl => cl.classe === plan.className ? { ...cl, niveau: plan.toLevel } : cl);
+      if (!classesApres.some(cl => cl.classe === plan.className)) classesApres.push({ classe: plan.className, niveau: plan.toLevel });
+      const styles = typeof donsStyleDisponibles === 'function' ? donsStyleDisponibles(classesApres, stylesDejaPris(C())) : [];
       $('lvlup-feat').innerHTML = '<option value="">— Choose a feat —</option>'
         + `<optgroup label="General feats">${generaux.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`
-        + `<optgroup label="Origin feats">${origines.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`;
+        + `<optgroup label="Origin feats">${origines.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`
+        + (styles.length ? `<optgroup label="Fighting Style feats">${styles.map(f => `<option>${esc(f)}</option>`).join('')}</optgroup>` : '');
       $('lvlup-feat-desc').innerHTML = '';
       $('lvlup-feat-abil').innerHTML = '';
       $('lvlup-feat-abil-wrap').style.display = 'none';
