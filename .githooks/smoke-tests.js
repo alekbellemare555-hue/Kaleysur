@@ -127,9 +127,10 @@ function ok(cond, label) {
     extract(J, 'function armesMaitrisables(className)'),
     extract(J, 'function nbMaitrises(className, niveau)'),
     extract(J, 'function nbManoeuvres(niveau)'),
-    extract(J, 'function featureOptions(featureName, className, niveau)'),
+    extract(J, 'function featureOptions(featureName, className, niveau, persoChoix)'),
     extract(J, 'function synchroniserArcanes(c)'),
     extract(J, 'function synchroniserCompetencesChoisies(c)'),
+    extract(J, 'function synchroniserInvocations(c)'),
     extract(J, 'function choixApresMenu(pris, sel, repetables)'),
     extract(J, 'function classeOffreCapacite(className, featureName)'),
     extract(J, 'function languesDeClasse(className, niveau)'),
@@ -2612,6 +2613,30 @@ function ok(cond, label) {
       eq(synchroniserArcanes(c), [a6.options[0]], 'arcane choisi : ajoute a la liste de sorts');
       eq([c.spells[0].always, /^Mystic Arcanum/.test(c.spells[0].desc)], [true, true], 'arcane : toujours pret, note dans la description');
       eq(synchroniserArcanes(c), [], 'arcane : pas de doublon');
+
+      /* Invocations qui donnent un sort ou un don. */
+      globalThis.INVOCATION_SORTS = new Function(staged('js/rules-2024.js').slice(staged('js/rules-2024.js').indexOf('const INVOCATION_SORTS'), staged('js/rules-2024.js').indexOf('};', staged('js/rules-2024.js').indexOf('const INVOCATION_SORTS')) + 2) + ' return INVOCATION_SORTS;')();
+      try {
+        const w = { classes: [{ classe: 'Warlock', niveau: 5 }], spells: [], customFeatures: [] };
+        setFeatureChoice(w, 'Eldritch Invocations', 'Warlock', ['Pact of the Chain', 'Armor of Shadows', 'Lessons of the First Ones']);
+        synchroniserInvocations(w);
+        eq(w.spells.map(sp => sp.name).sort(), ['Find Familiar', 'Mage Armor'], 'invocations : Find Familiar et Mage Armor ajoutes');
+        ok(w.spells.every(sp => sp.always && /^Eldritch Invocation \(/.test(sp.desc)), 'invocations : sorts toujours prets, notes');
+        const lo = featureOptions('Lessons of the First Ones', 'Warlock', 5, w);
+        ok(lo && lo.pick === 1 && lo.options.includes('Alert'), 'Lessons of the First Ones : un don d origine a choisir');
+        setFeatureChoice(w, 'Lessons of the First Ones', 'Warlock', ['Alert']);
+        synchroniserInvocations(w);
+        eq(w.customFeatures.map(f => f.name), ['Alert'], 'Lessons : le don rejoint les capacites');
+        setFeatureChoice(w, 'Eldritch Invocations', 'Warlock', ['Pact of the Tome', 'Armor of Shadows']);
+        synchroniserInvocations(w);
+        eq([w.spells.map(sp => sp.name), w.customFeatures.length], [['Mage Armor'], 0], 'invocation retiree : son sort et son don partent');
+        const bc = featureOptions('Book of Shadows — Cantrips', 'Warlock', 5, w), br = featureOptions('Book of Shadows — Rituals', 'Warlock', 5, w);
+        ok(bc && bc.pick === 3 && bc.options.includes('Guidance') && br && br.pick === 2 && br.options.includes('Detect Magic') && !br.options.includes('Magic Missile'), 'Pact of the Tome : 3 sorts mineurs et 2 rituels de niveau 1, toutes listes');
+        setFeatureChoice(w, 'Book of Shadows — Rituals', 'Warlock', ['Detect Magic', 'Alarm']);
+        synchroniserInvocations(w);
+        ok(['Alarm', 'Detect Magic'].every(n => w.spells.some(sp => sp.name === n && /^Book of Shadows/.test(sp.desc))), 'Livre des ombres : rituels ajoutes');
+        eq(pendingFeatureChoices(w).map(p => p.name).filter(n => /Book of Shadows/.test(n)), ['Book of Shadows — Cantrips'], 'Livre des ombres : les sorts mineurs restent a choisir');
+      } finally { delete globalThis.INVOCATION_SORTS; }
       setFeatureChoice(c, 'Mystic Arcanum — 6th Level', 'Warlock', [a6.options[1]]);
       synchroniserArcanes(c);
       eq(c.spells.map(sp => sp.name), [a6.options[1]], 'arcane change : l ancien sort quitte la liste');

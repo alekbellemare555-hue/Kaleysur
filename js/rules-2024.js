@@ -618,6 +618,15 @@ const INVOCATIONS = {
   "Witch Sight": { niveau: 15, source: "Player's Handbook (2024)",
     desc: "Truesight out to 30 ft." },
 };
+/* Le sort que chaque invocation fait lancer sans emplacement (a volonte, une
+   fois par repos long, ou via le familier). Ajoute a la liste de sorts. */
+const INVOCATION_SORTS = {
+  'Armor of Shadows': 'Mage Armor', 'Ascendant Step': 'Levitate', 'Fiendish Vigor': 'False Life',
+  'Gift of the Depths': 'Water Breathing', 'Mask of Many Faces': 'Disguise Self',
+  'Master of Myriad Forms': 'Alter Self', 'Misty Visions': 'Silent Image', 'One with Shadows': 'Invisibility',
+  'Otherworldly Leap': 'Jump', 'Visions of Distant Realms': 'Arcane Eye', 'Whispers of the Grave': 'Speak with Dead',
+  'Pact of the Chain': 'Find Familiar', 'Pact of the Legion': 'Find Familiar', 'Legion Summoning': 'Planar Binding',
+};
 /* Nombre d'invocations connues par niveau d'Occultiste (table 2024). */
 const INVOCATIONS_PAR_NIVEAU = [1,3,3,3,5,5,6,6,7,7,7,8,8,8,9,9,9,10,10,10];
 
@@ -680,6 +689,12 @@ const FEATURE_CHOICES = {
   /* Calcules par featureOptions selon la classe et le niveau. */
   'Eldritch Invocations': { invocations: true },
   'Maneuvers': { manoeuvres: true },
+  /* Choix qui decoulent d'une invocation : un don d'origine par Lessons of
+     the First Ones, et le Livre des ombres de Pact of the Tome (3 sorts
+     mineurs et 2 rituels de niveau 1, de n'importe quelle liste). */
+  'Lessons of the First Ones': { donsOrigine: true },
+  'Book of Shadows — Cantrips': { grimoire: 'mineurs' },
+  'Book of Shadows — Rituals': { grimoire: 'rituels' },
   /* Battle Master : une competence de la liste du Guerrier de niveau 1. */
   'Student of War': { competence: 'Fighter' },
   /* Les armes viennent de ARMES_MAITRISE selon la classe, le nombre selon le

@@ -5594,9 +5594,20 @@ function featureChoiceSelects(featureName, className, niveau) {
   if (!opt) return '';
   const pris = getFeatureChoice(C(), featureName, className);
   const manque = opt.pick - pris.length;
+  let derives = '';
+  if (featureName === 'Eldritch Invocations' && className === 'Warlock') {
+    derives = ['Lessons of the First Ones', 'Book of Shadows — Cantrips', 'Book of Shadows — Rituals'].map(n => {
+      const o = featureOptions(n, className, niveau);
+      if (!o) return '';
+      const p = getFeatureChoice(C(), n, className);
+      return `<div class="cf-fc-head"><span class="cf-feature-name">${esc(n)}</span>${o.pick - p.length > 0 ? ` <span class="cf-fc-todo">Choose ${o.pick - p.length}</span>` : ''}</div>`
+        + menusChoixHtml(n, o, p, `data-cfsel="${esc(n)}" data-cfcls="${esc(className)}"`);
+    }).join('');
+  }
   return `<div class="cf-fc cf-fc-selects">`
     + (manque > 0 ? `<div class="cf-fc-head"><span class="cf-fc-todo">Choose ${manque > 1 ? manque : 'one'}</span></div>` : '')
     + menusChoixHtml(featureName, opt, pris, `data-cfsel="${esc(featureName)}" data-cfcls="${esc(className)}"`)
+    + derives
     + `</div>`;
 }
 /* Capacite a choix entierement choisie : son texte generique (« Choose a
@@ -5643,14 +5654,53 @@ function synchroniserCompetencesChoisies(c) {
   return ajoutees;
 }
 
+/* Ce que donnent les invocations : leurs sorts (toujours prets, sans
+   emplacement), le Livre des ombres, et les dons de Lessons of the First Ones.
+   Un choix retire emporte ce qu'il avait ajoute. Rend les sorts ajoutes. */
+function synchroniserInvocations(c) {
+  const SOURCE_LECONS = 'Eldritch Invocation — Lessons of the First Ones';
+  if (!c) return [];
+  const inv = getFeatureChoice(c, 'Eldritch Invocations', 'Warlock');
+  const ajoutes = [];
+  if (typeof _sorts2024Cache !== 'undefined' && _sorts2024Cache && typeof INVOCATION_SORTS !== 'undefined') {
+    const voulus = new Map();
+    inv.forEach(i => {
+      const n = INVOCATION_SORTS[i];
+      if (n) voulus.set(normNomSort(n), { nom: n, note: `Eldritch Invocation (${i}) — cast without a spell slot.` });
+    });
+    if (inv.includes('Pact of the Tome'))
+      [...getFeatureChoice(c, 'Book of Shadows — Cantrips', 'Warlock'), ...getFeatureChoice(c, 'Book of Shadows — Rituals', 'Warlock')]
+        .forEach(n => voulus.set(normNomSort(n), { nom: n, note: 'Book of Shadows — prepared while you carry the book; counts as a Warlock spell.' }));
+    c.spells = (c.spells || []).filter(sp => !/^(Eldritch Invocation \(|Book of Shadows —)/.test(sp.desc || '') || voulus.has(normNomSort(sp.name)));
+    voulus.forEach(({ nom, note }, k) => {
+      if (c.spells.some(sp => normNomSort(sp.name) === k)) return;
+      const it = _sorts2024Cache.find(sp => sp.name === nom);
+      if (!it) return;
+      const ligne = ficheSort(it, { prepared: true, always: true });
+      ligne.desc = note + '\n\n' + ligne.desc;
+      c.spells.push(ligne);
+      ajoutes.push(nom);
+    });
+  }
+  const dons = inv.includes('Lessons of the First Ones') ? getFeatureChoice(c, 'Lessons of the First Ones', 'Warlock') : [];
+  c.customFeatures = (c.customFeatures || []).filter(f => f.source !== SOURCE_LECONS || dons.includes(f.name));
+  dons.forEach(d => {
+    if (c.customFeatures.some(f => f.source === SOURCE_LECONS && f.name === d)) return;
+    c.customFeatures.push({ name: d, source: SOURCE_LECONS, desc: (typeof ORIGIN_FEATS !== 'undefined' && ORIGIN_FEATS[d]) || '', _open: false });
+  });
+  return ajoutes;
+}
+
 function bindFeatureChoiceSelects(root) {
   root.querySelectorAll('[data-cfsel]').forEach(sel => sel.addEventListener('change', () => {
     const nom = sel.dataset.cfsel, cls = sel.dataset.cfcls;
     const g = sel.closest('.cf-level-group');
     if (g?.dataset.cle) _cfNiveauxBascules.set(g.dataset.cle, false);   // reste ouvert
     setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel, featureOptions(nom, cls)?.repetables));
-    const nbSorts = (C().spells || []).length;
+    const nbSorts = (C().spells || []).length, nbCap = (C().customFeatures || []).length;
+    synchroniserInvocations(C());
     if (synchroniserArcanes(C()).length || (C().spells || []).length !== nbSorts) renderSpells();
+    if ((C().customFeatures || []).length !== nbCap && typeof renderCustomFeatures === 'function') renderCustomFeatures();
     if (synchroniserCompetencesChoisies(C()).length) { renderSkills(); renderPassiveSkills(); }
     renderClassFeatures();
     triggerSave();
@@ -10257,7 +10307,7 @@ function nbManoeuvres(niveau) {
 /* Sorts 2024 deja charges (Arcanes mystiques) ; null tant que le fichier n'est pas la. */
 let _sorts2024Cache = null;
 
-function featureOptions(featureName, className, niveau) {
+function featureOptions(featureName, className, niveau, persoChoix) {
   if (typeof FEATURE_CHOICES === 'undefined') return null;
   /* Arcanes mystiques : un sort d'Occultiste du niveau de l'arcane. */
   const arc = /^Mystic Arcanum — (\d)th Level$/.exec(featureName || '');
@@ -10275,6 +10325,29 @@ function featureOptions(featureName, className, niveau) {
   }
   let def = FEATURE_CHOICES[featureName];
   if (!def) return null;
+  if (def.donsOrigine || def.grimoire) {
+    if (className !== 'Warlock') return null;
+    const perso = persoChoix || (typeof C === 'function' && typeof playerData !== 'undefined' && playerData ? C() : null);
+    const inv = getFeatureChoice(perso, 'Eldritch Invocations', 'Warlock');
+    if (def.donsOrigine) {
+      const n = inv.filter(x => x === 'Lessons of the First Ones').length;
+      if (!n || typeof ORIGIN_FEATS === 'undefined') return null;
+      const desc = {};
+      Object.keys(ORIGIN_FEATS).forEach(k => { desc[k] = ORIGIN_FEATS[k]; });
+      return { pick: n, options: Object.keys(ORIGIN_FEATS), desc };
+    }
+    if (!inv.includes('Pact of the Tome')) return null;
+    if (typeof _sorts2024Cache === 'undefined' || !_sorts2024Cache) {
+      if (typeof chargerSorts2024 === 'function') chargerSorts2024().then(() => { if (typeof renderClassFeatures === 'function' && playerData) renderClassFeatures(); }).catch(() => {});
+      return null;
+    }
+    const mineurs = def.grimoire === 'mineurs';
+    const sorts = _sorts2024Cache.filter(sp => !sp.ua && (mineurs ? sp.level === 0 : sp.level === 1 && / or R$/.test(sp.castingTime || '')))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const desc = {};
+    sorts.forEach(sp => { desc[sp.name] = (sp.classes || []).join(', ') + ' — ' + String(sp.desc || '').slice(0, 160); });
+    return { pick: mineurs ? 3 : 2, options: sorts.map(sp => sp.name), desc };
+  }
   if (def.invocations) {
     if (className !== 'Warlock' || typeof INVOCATIONS === 'undefined') return null;
     const niv = Math.max(1, Math.min(20, parseInt(niveau) || 20));
@@ -10484,7 +10557,7 @@ function getFeatureChoice(c, featureName, className) {
 /* Enregistre une selection en refusant ce qui n'est pas propose et en
    respectant le nombre autorise. Renvoie la liste retenue. */
 function setFeatureChoice(c, featureName, className, selection) {
-  const opt = featureOptions(featureName, className);
+  const opt = featureOptions(featureName, className, undefined, c);
   if (!opt || !c) return [];
   const valides = (selection || []).filter(x => opt.options.includes(x)).slice(0, opt.pick);
   c.featureChoices = c.featureChoices || {};
@@ -10530,6 +10603,12 @@ function pendingFeatureChoices(c) {
         if (fait < f.pick) out.push({ name: f.name, classe: cl.classe, niveau: n, pick: f.pick, fait });
       });
     }
+    if (cl.classe === 'Warlock')
+      ['Lessons of the First Ones', 'Book of Shadows — Cantrips', 'Book of Shadows — Rituals'].forEach(nom => {
+        const o = featureOptions(nom, 'Warlock', lvl, c);
+        const fait = getFeatureChoice(c, nom, 'Warlock').length;
+        if (o && fait < o.pick) out.push({ name: nom, classe: 'Warlock', niveau: lvl, pick: o.pick, fait });
+      });
   });
   return out;
 }
@@ -10834,6 +10913,7 @@ function applyLevelUp(c, plan, choices) {
     if (retenus.length) log.push(f.name + " : " + retenus.join(", "));
   });
   synchroniserArcanes(c);
+  synchroniserInvocations(c);
   synchroniserCompetencesChoisies(c);
 
   // ── Expertise ── uniquement sur des competences deja maitrisees
