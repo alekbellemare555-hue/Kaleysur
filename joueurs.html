@@ -2996,6 +2996,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
   font-family: 'Cinzel', serif; font-size: 1rem; text-align: center; cursor: pointer;
 }
 .wiz-abil-sel:focus { outline: none; }
+.lvlrow-spl-gain { font-size: 0.72rem; color: var(--text-dim, #a89a7a); font-weight: normal; margin-left: 0.4rem; letter-spacing: 0; text-transform: none; }
 .spell-par-classe { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.4rem 0 0.2rem; font-size: 0.78rem; color: var(--text-dim, #a89a7a); }
 .spell-par-classe strong { color: var(--gold, #c9a227); font-weight: 600; }
 .wiz-abil-inp { -moz-appearance: textfield; border-bottom: 1px dashed var(--gold-dark, #8a6e1a); }
@@ -9747,7 +9748,22 @@ function renderLvlupTab() {
     const avgHp = (i === 0 ? hitDieNum + conMod : Math.floor(hitDieNum/2)+1+conMod) + bonusPv;
     const features = CLASS_DATA[cls]?.features?.[classLv] || [];
     const isAsi    = features.some(f => f.type==='asi'||f.type==='epic');
-    const hasKnown = KNOWN_SPL_CLS.includes(cls);
+    /* Ce que ce niveau apporte en sorts, pour tous les lanceurs : seuls les
+       lanceurs « connus » de 2014 (Barde, Rodeur, Ensorceleur, Occultiste)
+       avaient un champ pour les prevoir — le Magicien, qui ajoute 2 sorts a
+       son grimoire par niveau, n'en avait pas. */
+    const tlPlan   = typeof tiersLanceur === 'function' ? tiersLanceur(cls, sousCl) : null;
+    const gainMin  = tlPlan ? Math.max(0, tlPlan.mineurs(classLv) - tlPlan.mineurs(classLv - 1))
+                            : Math.max(0, cantripsAt(cls, classLv) - cantripsAt(cls, classLv - 1));
+    const gainSorts = quotaNouveauxSorts(cls, classLv - 1, classLv, sousCl);
+    const tPrep    = (typeof PREPARED_SPELLS !== 'undefined' && PREPARED_SPELLS[cls]) || null;
+    const gainPrep = CLASSES_LISTE_COMPLETE.includes(cls) && tPrep ? Math.max(0, (tPrep[classLv - 1] || 0) - (classLv > 1 ? (tPrep[classLv - 2] || 0) : 0)) : 0;
+    const gainsSorts = [
+      gainMin ? `+${gainMin} cantrip${gainMin > 1 ? 's' : ''}` : '',
+      gainSorts ? `+${gainSorts} ${cls === 'Wizard' ? 'spellbook spell' : 'spell'}${gainSorts > 1 ? 's' : ''}` : '',
+      gainPrep ? `+${gainPrep} prepared` : '',
+    ].filter(Boolean).join(' · ');
+    const hasKnown = KNOWN_SPL_CLS.includes(cls) || !!gainsSorts;
     const slots     = slotsForCounts(clsCnt);
     // Previous level counts
     const clsCntPrev = {};
@@ -9755,7 +9771,7 @@ function renderLvlupTab() {
     const prevSlots = i > 0 ? slotsForCounts(clsCntPrev) : null;
     const isMultiHere = Object.keys(clsCnt).length > 1;
     return { cls, classLv, totalLv, pb: pbLigne, hitDie, hitDieNum, conMod, avgHp, bonusPv,
-             features, isAsi, hasKnown, slots, prevSlots, isMultiHere, clsCnt };
+             features, isAsi, hasKnown, gainsSorts, slots, prevSlots, isMultiHere, clsCnt };
   });
 
   /* ── Summary bar ── */
@@ -9884,7 +9900,7 @@ function renderLvlupTab() {
     // Body: Spell picks (known-spell classes)
     if (d.hasKnown) {
       bodyHtml += `<div class="lvlrow-section">
-        <div class="lvlrow-sec-title">${ic('book')} Spell Picks</div>
+        <div class="lvlrow-sec-title">${ic('book')} Spell Picks${d.gainsSorts ? ` <span class="lvlrow-spl-gain">${esc(d.gainsSorts)}</span>` : ''}</div>
         <textarea class="lvlrow-textarea" data-spl="${i}" placeholder="Spells to learn, cantrips to swap…">${esc(row.spells||'')}</textarea>
       </div>`;
     }

@@ -2503,6 +2503,13 @@ function ok(cond, label) {
     ok(/if \(ch\.feat === 'Boon of Fortitude' && /.test(J) && /c\.pvMax = \(parseInt\(c\.pvMax\) \|\| 0\) \+ 40;/.test(J), 'Boon of Fortitude : +40 PV max');
   }
 
+  /* ── Point 5 : l onglet plan prevoit les sorts de tous les lanceurs ── */
+  {
+    ok(/const hasKnown = KNOWN_SPL_CLS\.includes\(cls\) \|\| !!gainsSorts;/.test(J), 'plan : Spell Picks des qu un niveau apporte des sorts');
+    ok(/const gainSorts = quotaNouveauxSorts\(cls, classLv - 1, classLv, sousCl\);/.test(J) && /gainPrep \? `\+\$\{gainPrep\} prepared` : ''/.test(J), 'plan : grimoire, sorts mineurs et sorts prepares comptes');
+    eq([quotaNouveauxSorts('Wizard', 4, 5), quotaNouveauxSorts('Cleric', 4, 5), quotaNouveauxSorts('Paladin', 4, 5)], [2, 0, 1], 'gains : Magicien 2 au grimoire, Clerc (liste complete) 0, Paladin 1');
+  }
+
   /* ── Point 4 : dons de style de combat a un ASI ── */
   {
     const R4 = staged('js/rules-2024.js');
