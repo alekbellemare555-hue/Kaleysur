@@ -380,7 +380,8 @@
         const castTime = item.castingTime || '';
         const range    = item.range || '';
         const conc     = item.concentration ? ' · Conc.' : '';
-        const ritual   = item.ritual ? ' · Ritual' : '';
+        // Rituel : le fichier l'ecrit « … or R » dans castingTime, pas dans le drapeau.
+        const ritual   = (item.ritual || / or R$/.test(item.castingTime || '')) ? ' · Ritual' : '';
         const classes  = _lanceurs(item);
         const mat      = item.material ? ` (${item.material})` : '';
         // Description entiere : deux lignes a l'affichage, le clic la deplie

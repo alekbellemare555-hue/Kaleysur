@@ -694,8 +694,13 @@ input,select{font-family:inherit;color-scheme:dark;}
 .chip-delay-btn:hover{color:var(--gold);}
 
 /* ── Mode focus (sidebar DM masquée) ── */
-body.focus-mode #dm-sidebar{display:none;}
-body.focus-mode #dm-main{width:100%;}
+/* Grand ecran seulement : sous 900 px la barre devient un tiroir (☰). Sans
+   cette limite, Focus active puis tablette tournee en portrait, ☰ n'ouvrait
+   plus qu'un voile noir, la barre restant en display:none. */
+@media(min-width:901px){
+  body.focus-mode #dm-sidebar{display:none;}
+  body.focus-mode #dm-main{width:100%;}
+}
 
 /* ── Sidebar wiki cachée (toggle ⚜) ── */
 body.wiki-sidebar-hidden{--sidebar-w:0px;}
@@ -1260,7 +1265,8 @@ body.compact .panel-char-sub{display:none;}
 .btn-danger:hover{background:linear-gradient(135deg,#d04040 0%,#a03030 100%);}
 
 /* ══ Responsive / Tablette ══ */
-#btn-sidebar-toggle{display:flex;align-items:center;justify-content:center;font-size:1.05rem;padding:0 0.6rem;}
+#btn-sidebar-toggle{display:flex;align-items:center;justify-content:center;font-size:1.05rem;padding:0 0.6rem;position:relative;}
+#btn-sidebar-toggle.a-non-lus::after{content:attr(data-nonlus);position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--danger,#c03030);color:#fff;font-size:0.62rem;line-height:16px;text-align:center;}
 @media(max-width:900px){#btn-sidebar-toggle{font-size:1.2rem;min-width:44px;min-height:44px;padding:0 0.65rem;}}
 #sidebar-backdrop{
   display:none;position:fixed;inset:0;z-index:349;
@@ -1381,9 +1387,13 @@ body.sidebar-open #sidebar-backdrop{display:block;}
    (Groupe, Butin, Fiches, ↺, Deco.). Apres le bloc ≤768px, qui sinon
    reimposerait son remplissage. --dm-nav-h suit la hauteur reelle de la barre,
    mesuree par suivreHauteurNav ; 104px n'est que la valeur du premier rendu. */
-@media(max-width:600px){
+/* Jusqu'a 900 px, pas seulement 600 : entre 601 et ~820 px (telephone en
+   paysage, iPad mini en portrait), Fiches, ↺ et Deco. sortaient encore a droite. */
+@media(max-width:900px){
   :root{--dm-nav-h:104px;}
   #dm-nav{height:auto;min-height:54px;flex-wrap:wrap;align-content:center;row-gap:0.3rem;padding:0.3rem 0.5rem;}
+}
+@media(max-width:600px){
   .brand{display:none;}
 }
 </style>
@@ -2072,7 +2082,7 @@ const _envoisEnCours = {};
 async function sauverJoueurMJ(username) {
   const p = allPlayers.find(x => x.username === username);
   if (!p) throw new Error('Joueur introuvable');
-  _envoisEnCours[username] = true;
+  _envoisEnCours[username] = (_envoisEnCours[username] || 0) + 1;
   try {
     for (let essai = 0; essai < 4; essai++) {
       const base = baseDe(username);
@@ -2103,7 +2113,10 @@ async function sauverJoueurMJ(username) {
     }
     throw new Error('Fiche modifiée en même temps ailleurs — réessaie');
   } finally {
-    delete _envoisEnCours[username];
+    /* Un compteur : deux envois qui se chevauchent (panneau puis tiroir) ne
+       levent plus le drapeau au premier fini, ce qui laissait l'echo du premier
+       effacer la modification du second. */
+    if (--_envoisEnCours[username] <= 0) delete _envoisEnCours[username];
   }
 }
 
@@ -2207,7 +2220,8 @@ function startRealtime(_retry = 0) {
     const client = getSbClient();
     client.channel('dm-players-sync')
       .on('postgres_changes', {
-        event: 'UPDATE',
+        /* INSERT aussi : un joueur qui s'inscrit en pleine seance apparait. */
+        event: '*',
         schema: 'public',
         table: 'players'
       }, payload => {
@@ -2215,6 +2229,11 @@ function startRealtime(_retry = 0) {
         if (!row?.username || !row?.data) return;
         // Mettre à jour allPlayers en mémoire
         const idx = allPlayers.findIndex(p => p.username === row.username);
+        /* Ce que la barre laterale affiche d'un joueur : ses personnages, leur
+           nom, leurs classes et niveaux. S'il change, on la redessine. */
+        const signature = d => JSON.stringify(Object.entries(d?.characters || {}).map(([id, sl]) =>
+          [id, sl?.name, (sl?.character?.classes || []).map(cl => [cl.classe, cl.niveau, cl.sousClasse]), sl?.character?.niveau]));
+        const sigAvant = idx !== -1 ? signature(allPlayers[idx].data) : null;
         const enAttente = _pendingSaves[row.username] || _envoisEnCours[row.username];
         const base = baseDe(row.username);
         if (idx !== -1) allPlayers[idx].data = enAttente && base ? fusionMJ(base, allPlayers[idx].data, row.data) : row.data;
@@ -2224,7 +2243,12 @@ function startRealtime(_retry = 0) {
         // navigateur du MJ — la liste et le filtre doivent suivre.
         if (row.username === moi()) { chargerCampagnes(); renderSelecteurCampagne(); renderSidebar(); return; }
         // Mise à jour ciblée (barre HP sidebar + panels du joueur) plutôt que tout reconstruire
-        updateSidebarPlayerHp(row.username);
+        if (sigAvant !== signature(row.data)) {
+          renderSidebar();
+          renderChatRoomTabs();
+          if (row.username === _drawerPlayer && document.getElementById('player-drawer')?.classList.contains('open')
+              && typeof renderDrawerTabs === 'function') renderDrawerTabs();
+        } else updateSidebarPlayerHp(row.username);
         const ae = document.activeElement;
         Object.keys(openPanels).filter(k => k.startsWith('p::' + row.username + '::')).forEach(k => {
           if (ae && document.getElementById('panel-' + k)?.contains(ae) && ae.matches('input, textarea, select')) _rendusDiffs.panneaux.add(k);
@@ -2568,8 +2592,16 @@ async function refreshAllPlayers() {
   chargerCampagnes();
   renderSelecteurCampagne();
   renderSidebar();
-  refreshOpenPanels();
-  renderInitChips();
+  /* Le MJ tape dans un panneau ou une puce : on le redessine apres, au
+     focusout, au lieu de lui arracher sa saisie (polling, retour du reseau). */
+  const ae = document.activeElement;
+  const saisie = !!(ae && ae.matches && ae.matches('input, textarea, select'));
+  Object.keys(openPanels).forEach(k => {
+    if (saisie && document.getElementById('panel-' + k)?.contains(ae)) _rendusDiffs.panneaux.add(k);
+    else updatePanel(k);
+  });
+  if (saisie && ae.closest('#init-chips')) _rendusDiffs.chips = true;
+  else renderInitChips();
   renderChatRoomTabs();
   document.getElementById('poll-indicator').textContent =
     '✓ ' + new Date().toLocaleTimeString('fr',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -2605,7 +2637,9 @@ document.getElementById('player-search').addEventListener('input', () => {
 function renderSidebar() {
   const q = document.getElementById('player-search').value.trim().toLowerCase();
   const list = document.getElementById('player-list');
-  const filtered = joueursVisibles().filter(p => p.username.includes(q));
+  /* Aussi par nom de personnage : « Thorin » ne trouvait rien, le compte s'appelant « alek ». */
+  const filtered = joueursVisibles().filter(p => !q || p.username.toLowerCase().includes(q)
+    || persosVisibles(p).some(([, sl]) => (sl?.name || '').toLowerCase().includes(q)));
 
   if (!filtered.length) {
     list.innerHTML = '<div class="loading">'
@@ -4776,7 +4810,7 @@ async function appliquerButin() {
 (function suivreHauteurNav() {
   const nav = document.getElementById('dm-nav');
   if (!nav || !window.ResizeObserver || !window.matchMedia) return;
-  const telephone = window.matchMedia('(max-width:600px)');
+  const telephone = window.matchMedia('(max-width:900px)');
   const suivre = () => {
     /* 0 px : la barre est cachee avec l'ecran du MJ, avant la connexion. La
        mesurer a ce moment ecrivait --dm-nav-h: 0px ; on garde alors la valeur du
@@ -4825,6 +4859,12 @@ document.addEventListener('keydown', e => {
 document.getElementById('btn-focus').addEventListener('click', () => {
   document.body.classList.toggle('focus-mode');
   document.getElementById('btn-focus').classList.toggle('active', document.body.classList.contains('focus-mode'));
+});
+/* Passage sous 900 px (rotation) : Focus n'a plus de sens, son bouton est cache. */
+window.matchMedia?.('(max-width:900px)').addEventListener?.('change', e => {
+  if (!e.matches) return;
+  document.body.classList.remove('focus-mode');
+  document.getElementById('btn-focus')?.classList.remove('active');
 });
 
 /* ══════════════════════════════════════════
@@ -4892,7 +4932,11 @@ let _chatRooms   = ['general']; // toutes les rooms connues
 /* Le chat n'est visible que sur son onglet : hors de lui, un message compte
    comme non lu, et le compte s'affiche sur l'onglet. */
 function chatHorsVue() {
-  return !document.querySelector('.dm-side-panel[data-side="chat"]')?.classList.contains('active');
+  /* Barre fermee (tiroir sous 900 px, barre reduite, Focus) : le chat n'est
+     pas sous les yeux, meme si son onglet etait le dernier ouvert. */
+  const b = document.body.classList;
+  const barreCachee = window.innerWidth <= 900 ? !b.contains('sidebar-open') : (b.contains('dm-sidebar-collapsed') || b.contains('focus-mode'));
+  return barreCachee || !document.querySelector('.dm-side-panel[data-side="chat"]')?.classList.contains('active');
 }
 /* Non-lus par salon : un message d'un autre salon que celui ouvert compte
    pour ce salon (pastille sur son bouton), et le total s'affiche sur l'onglet
@@ -4908,6 +4952,9 @@ function majBadgeChat() {
   badge.classList.toggle('visible', total > 0);
   const onglet = document.querySelector('.dm-side-tab[data-side="chat"]');
   if (onglet) onglet.setAttribute('aria-label', total ? `Chat, ${total} non lu${total > 1 ? 's' : ''}` : 'Chat');
+  /* Le total aussi sur ☰ : barre fermee, la pastille de l'onglet ne se voit pas. */
+  const menu = document.getElementById('btn-sidebar-toggle');
+  if (menu) { menu.dataset.nonlus = total > 0 ? String(total) : ''; menu.classList.toggle('a-non-lus', total > 0); }
 }
 function compterNonLu(salon) {
   /* Un salon sans onglet chez le MJ (prive entre deux joueurs, joueur masque
@@ -5365,8 +5412,8 @@ function renderDrawerBody() {
       const statKey = (c.caractSort || c.sortStat || c.spellcastingAbility || 'int').toLowerCase();
       const statScore = parseInt(c[statKey]) || 10;
       const statMod = Math.floor((statScore - 10) / 2);
-      const dc = 8 + pb + statMod;
-      const atkBonus = pb + statMod;
+      const dc = 8 + pb + statMod + dmModsDe(c, 'sort_dc');
+      const atkBonus = pb + statMod + dmModsDe(c, 'sort_atk');
       const grouped = {};
       spells.forEach(s => {
         const lvl = s.level ?? s.niveau ?? 0;
@@ -5439,8 +5486,7 @@ function renderDrawerBody() {
       <div class="ds-section-title">${ic('shield')} Combat</div>
       <div class="ds-grid ds-grid-3">
         <div class="ds-field"><label class="ds-label">Classe d'armure</label><input class="ds-input center" type="number" data-field="ca" value="${esc(fv('ca',fv('ac','10')))}"></div>
-        <div class="ds-field"><label class="ds-label">Vitesse (m)</label><input class="ds-input center" data-field="vitesse" value="${esc(fv('vitesse','30'))}"></div>
-        <div class="ds-field"><label class="ds-label">Or legacy</label><input class="ds-input center" type="number" data-field="gold" value="${esc(fv('gold','0'))}"></div>
+        <div class="ds-field"><label class="ds-label">Vitesse (ft)</label><input class="ds-input center" data-field="vitesse" value="${esc(fv('vitesse','30'))}"></div>
       </div>
     </div>
     ${(() => {
@@ -5706,8 +5752,17 @@ async function commitDrawerSave() {
       setTimeout(() => { dot.className = 'save-dot'; txt.textContent = '—'; }, 2500);
     }
   } catch(e) {
+    /* La valeur est deja dans la fiche du MJ : on la confie a la file des
+       panneaux (3 essais, toasts) et le tiroir redevient vivant. Avant, rien
+       n'etait reessaye ni signale, et le tiroir restait fige sur ce joueur. */
+    const u = _drawerPlayer;
+    ecrits.forEach(el => delete el.dataset.modifie);
+    _pendingSaves[u] = true;
+    clearTimeout(saveTimers[u]);
+    saveTimers[u] = setTimeout(() => _commitPlayerSave(u), 4000);
+    dmToast(`Sauvegarde de ${u} échouée — nouvel essai…`, true, 'warn');
     dot.className = 'save-dot';
-    txt.textContent = 'Erreur de sauvegarde';
+    txt.textContent = 'Erreur — nouvel essai…';
   }
 }
 </script>

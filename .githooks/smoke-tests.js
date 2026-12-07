@@ -1422,7 +1422,8 @@ function ok(cond, label) {
     /* Le demarrage passe par la decision. */
     ok(/if \(savedUser\) demarrerSession\(savedUser\);/.test(J), 'la restauration passe par demarrerSession');
     const ds = J.slice(J.indexOf('function demarrerSession(savedUser)'), J.indexOf('function demarrerSession(savedUser)') + 1800);
-    ok(/choisirAuDemarrage\(local, row\.data, lireAttente\(savedUser\)\)/.test(ds), 'demarrerSession consulte la copie locale');
+    ok(/const attenteLue = lireAttente\(savedUser\);\s+const choix = choisirAuDemarrage\(local, row\.data, attenteLue\);/.test(ds), 'demarrerSession consulte la copie locale');
+    ok(/if \(choix === 'conflit' && baseAttente\) \{[\s\S]{0,300}playerData = fusionDonnees\(baseAttente, local, row\.data\);/.test(ds), 'reouverture apres une partie hors ligne : fusion avec la base gardee');
     ok(/if \(choix === 'conflit'\) showConflictBanner\(savedUser\);/.test(ds), 'conflit : la banniere s affiche');
   }
 
@@ -2499,6 +2500,17 @@ function ok(cond, label) {
     eq(md('Cleric', { 'Divine Order': ['Protector'] }), [], 'Protector : rien');
     ok(/\.\.\.\(sortPick\.bonusMineurs \|\| \[\]\)\]/.test(J) && /\(wizSorts\.bonusMineurs \|\| \[\]\)\.forEach/.test(J), 'montee et createur : ces sorts mineurs sont ecrits');
     ok(/if \(ch\.feat === 'Boon of Fortitude' && /.test(J) && /c\.pvMax = \(parseInt\(c\.pvMax\) \|\| 0\) \+ 40;/.test(J), 'Boon of Fortitude : +40 PV max');
+  }
+
+  /* ── Bilan 2 : genes de la fiche joueur ── */
+  {
+    const ac = J.slice(J.indexOf('const ALL_CONDITIONS = ['), J.indexOf('const ALL_CONDITIONS = [') + 300);
+    ok(/'Paralyzed','Petrified'/.test(ac) && /Paralyzed:\s+'Incapacitated/.test(J) && /Petrified:\s+'Turned to stone/.test(J), 'conditions : Paralyzed et Petrified sur la fiche');
+    ok(/data-ae-cl="\$\{i\}" data-ae-k="niveau"/.test(J) && /c\.classes = classes; syncClassesToLegacy\(c\);/.test(J) && !/id="ae-niveau"/.test(J), 'admin : classes, sous-classes et niveaux dans c.classes');
+    ok(/for \(let essai = 0; essai < 4 && baseEnvoi; essai\+\+\)/.test(J), 'sauvegarde : jusqu a 4 essais apres un conflit');
+    ok(/baseJson: JSON\.stringify\(base\)/.test(J), 'attente : la base du cloud est gardee pour la reouverture');
+    ok(/<button class="mbn-btn" data-tab="aide">/.test(J) && /id="mbn-admin-btn"/.test(J) && /id="btn-logout-settings"/.test(J), 'telephone : Reference, Admin et Log out accessibles');
+    ok(!/Loadment|Une mise à jour est|'Vous'|Terminer'|Organiser'|Impossible de joindre le serveur|return 'Hier'/.test(J), 'fiche : plus de libelles francais ni de chaines cassees');
   }
 
   /* ── Bilan 2 : harmonisation, repos long, monnaie, objet equipe supprime ── */
@@ -4171,7 +4183,7 @@ function ok(cond, label) {
        'les cinq ecouteurs de saisie marquent le champ touche');
 
     /* Le temps reel redessine le tiroir ouvert sur ce joueur, sauf saisie en cours. */
-    const rt = D.slice(D.indexOf("event: 'UPDATE'"), D.indexOf("event: 'UPDATE'") + 2600);
+    const rt = D.slice(D.indexOf("table: 'players'"), D.indexOf("table: 'players'") + 4200);
     /* La condition exacte, suivie du redessin : chercher la seule sous-chaine
        laissait passer un « false && » glisse devant (controle negatif). */
     ok(/if \(row\.username === _drawerPlayer\s*\n\s*&& document\.getElementById\('player-drawer'\)[\s\S]{0,500}if \(!enCours\) renderDrawerBody\(\);/.test(rt),
@@ -4184,19 +4196,32 @@ function ok(cond, label) {
     /* Sur une seule ligne, la moitie des boutons etaient hors de l ecran a
        400 px (Groupe, Butin, Fiches, ↺, Deco.). Mesure dans la page avant et
        apres, a 320, 360, 400 et 1024 px. */
-    const i = D.indexOf('@media(max-width:600px){\n  :root{--dm-nav-h:104px;}');
-    ok(i !== -1, 'telephone : un bloc ≤600px reserve deux lignes a la barre');
+    const i = D.indexOf('@media(max-width:900px){\n  :root{--dm-nav-h:104px;}');
+    ok(i !== -1, 'telephone : un bloc ≤900px reserve deux lignes a la barre');
     const m = D.slice(i, i + 400);
     ok(/#dm-nav\{height:auto;[^}]*flex-wrap:wrap/.test(m), 'telephone : la barre passe a la ligne');
     /* Apres le bloc ≤768px, qui reimposerait sinon son remplissage. */
     ok(i > D.indexOf('Petite tablette / phablet'), 'le bloc telephone vient apres le bloc ≤768px');
     const js = D.slice(D.indexOf('(function suivreHauteurNav()'), D.indexOf('(function suivreHauteurNav()') + 1400);
-    ok(/matchMedia\('\(max-width:600px\)'\)/.test(js), '--dm-nav-h ne suit la barre que sur telephone');
+    ok(/matchMedia\('\(max-width:900px\)'\)/.test(js), '--dm-nav-h ne suit la barre que sur telephone');
     /* Sur ordinateur la barre est dimensionnee par --nav-h : la faire suivre sa
        propre hauteur bouclerait. Et a 0 px la barre est cachee avant la
        connexion : on ne l ecrit pas. */
     ok(/telephone\.matches && nav\.offsetHeight > 0/.test(js), 'une barre cachee (0 px) n impose pas sa hauteur');
     ok(/removeProperty\('--dm-nav-h'\)/.test(js), 'hors telephone, la valeur du CSS revient');
+    /* Bilan 2 : ecran du MJ qui suit les joueurs, saisies gardees, non-lus. */
+    ok(/event: '\*',/.test(D) && /if \(sigAvant !== signature\(row\.data\)\) \{\s+renderSidebar\(\);\s+renderChatRoomTabs\(\);/.test(D), 'MJ : nouveau personnage, renommage, montee et inscription redessinent la barre');
+    ok(/if \(--_envoisEnCours\[username\] <= 0\) delete _envoisEnCours\[username\];/.test(D), 'MJ : envois simultanes comptes');
+    ok(/if \(saisie && document\.getElementById\('panel-' \+ k\)\?\.contains\(ae\)\) _rendusDiffs\.panneaux\.add\(k\);/.test(D), 'MJ : le rafraichissement de secours garde la saisie');
+    ok(/const barreCachee = window\.innerWidth <= 900/.test(D) && /menu\.classList\.toggle\('a-non-lus', total > 0\)/.test(D), 'MJ : non-lus comptes et visibles barre fermee');
+    ok(/_pendingSaves\[u\] = true;\s+clearTimeout\(saveTimers\[u\]\);\s+saveTimers\[u\] = setTimeout\(\(\) => _commitPlayerSave\(u\), 4000\);/.test(D), 'MJ : un echec du tiroir est reessaye');
+    ok(/const dc = 8 \+ pb \+ statMod \+ dmModsDe\(c, 'sort_dc'\);/.test(D), 'MJ : DD de sorts du tiroir avec les modificateurs');
+    ok(/persosVisibles\(p\)\.some\(\(\[, sl\]\) => \(sl\?\.name \|\| ''\)\.toLowerCase\(\)\.includes\(q\)\)/.test(D), 'MJ : recherche par nom de personnage');
+    ok(/Vitesse \(ft\)/.test(D) && !/Or legacy/.test(D), 'MJ : tiroir en pieds, sans or fantome');
+    /* Bilan 2 : focus limite au grand ecran, chat au-dessus de la bulle. */
+    ok(/@media\(min-width:901px\)\{\s+body\.focus-mode #dm-sidebar\{display:none;\}/.test(D) && /document\.body\.classList\.remove\('focus-mode'\);/.test(D), 'MJ : Focus limite au grand ecran, retire a la rotation');
+    const Jc = staged('joueurs.html');
+    ok(/#chat-panel \{ bottom: calc\(68px \+ 46px \+ 8px/.test(Jc) && /if \(_chatOpen\) loadRooms\(\);\s+\/\*[\s\S]{0,220}\*\/\s+else showRoomList\(\);/.test(Jc), 'chat telephone : panneau au-dessus de la bulle, fermer par la bulle revient a la liste');
     /* --nav-h est la hauteur de la barre du wiki (style.css) : la redefinir ici
        etirait cette barre sur telephone, et elle cachait la 1re ligne du MJ. */
     ok(!/--nav-h\s*:/.test(D) && !/setProperty\('--nav-h'/.test(D), 'le MJ ne redefinit pas --nav-h (barre du wiki)');
@@ -5199,6 +5224,45 @@ function ok(cond, label) {
   ok(/\.dm-side-panel #player-list\{flex:1;min-height:160px;\}/.test(D), 'barre MJ : la liste des joueurs garde une hauteur minimale');
   ok(/compterNonLu\(m\.room\);/.test(D) && /viderNonLus\(_chatRoom\);/.test(D), 'barre MJ : non-lus par salon');
   ok(/class="tab-unread\$\{n \? ' visible' : ''\}"/.test(D), 'barre MJ : pastille de non-lus sur le salon');
+}
+
+/* ══════════ Bilan 2 : wiki, recherche, carte, chat du wiki, SW, sorts ══════════ */
+{
+  const W = staged('js/wiki.js');
+  const idx = JSON.parse(staged('search-index.json'));
+  /* Chaque ancre de l'index existe dans sa page (les dieux menaient a des
+     Trinites disparues). */
+  const mortes = idx.filter(e => e.url.includes('#')).filter(e => {
+    const [page, ancre] = e.url.split('#');
+    try { return !staged(page).includes('id="' + ancre + '"'); } catch { return true; }
+  }).map(e => e.url);
+  eq(mortes, [], 'recherche : aucune ancre morte dans search-index.json');
+  /* Chaque fiche d'organisation ou de personnage est trouvable. */
+  ['lore/organisations.html', 'lore/personnages.html'].forEach(p => {
+    const ids = [...staged(p).matchAll(/class="char-sheet" id="([^"]+)"/g)].map(m => m[1]);
+    eq(ids.filter(id => !idx.some(e => e.url === p + '#' + id)), [], 'recherche : toutes les fiches de ' + p + ' indexees');
+  });
+  ok(idx.some(e => e.title === 'Mathair' && e.url === 'lore/dieux.html#trinite-nature'), 'recherche : Mathair dans la Trinite de la Nature');
+  ok(!/_SEARCH_INDEX_FALLBACK = \[/.test(W), 'recherche : plus de copie de secours perimee');
+  const sa = new Function(/const sansAccents = (t => [^;]+);/.exec(W)[0] + ' return sansAccents;')();
+  eq([sa('Éllirhom'), sa('Narkûn'), sa('Cïaaïn')], ['ellirhom', 'narkun', 'ciaain'], 'recherche : sans accents');
+  ok(/e\.key === 'Enter'[\s\S]{0,120}window\.location\.href = \(liens\[i\] \|\| liens\[0\]\)\.href;/.test(W), 'recherche : Entree ouvre le resultat');
+  ok(/\.then\(data => \{ SEARCH_INDEX = data; if \(typeof window\._initRandomPageBtn === 'function'\) window\._initRandomPageBtn\(\); \}\)/.test(W), 'Page Aleatoire : creee quand l index arrive');
+  ok(/html \{ scroll-padding-top: calc\(var\(--nav-h\) \+ 1rem\); \}/.test(staged('css/style.css')), 'ancres : titre sous la barre fixe');
+  ok(/touch-action: none;/.test(staged('css/style.css')), 'carte : la page ne defile plus sous le doigt');
+  const carte = staged('carte.html');
+  ok(/if \(deplace > 5 \|\| \(tactile && toucheDeplace > 10\)\) \{ deplace = 0; return; \}/.test(carte) && /zoomVers\(scale \* nouvel \/ ecartPince, cx, cy\);/.test(carte), 'carte : glisser n ouvre pas de page, pincement pour zoomer');
+  ok(/if \(tactile && zoneTactile !== zone\)/.test(carte), 'carte tactile : premier toucher = fiche de la zone');
+  const sw = staged('service-worker.js');
+  ok(/const delai = setTimeout\(\(\) => depuisCache\(\)\.then\(servir\), 3000\);/.test(sw), 'SW : reseau d abord, cache apres 3 s');
+  const ch = staged('js/chat.js');
+  ok((ch.match(/Object\.assign\(dmConvs, frais\)/g) || []).length === 2, 'chat du wiki : conversations remplacees, pas dupliquees');
+  ok(/\.then\(r => \{ if \(!r \|\| !r\.ok\) echec\(\); \}\)/.test(ch), 'chat du wiki : echec d envoi prive signale');
+  const sorts = JSON.parse(staged('spells-2024.json').replace(/^﻿/, ''));
+  eq(sorts.filter(s => /^crown of madness$/i.test(s.name)).length, 1, 'sorts : Crown of Madness une seule fois');
+  /* Rituels : la convention du fichier (« or R ») est lue par la fiche et le compendium. */
+  ok(/\(item\.ritual \|\| \/ or R\$\/\.test\(item\.castingTime \|\| ''\)\) \? ' · Ritual'/.test(staged('js/compendium.js')), 'compendium : rituel reconnu');
+  eq(ficheSort({ name: 'Detect Magic', level: 1, castingTime: 'Action or R', desc: '' }).action, 'Action (Ritual)', 'fiche : rituel reconnu dans le temps d incantation');
 }
 
 /* ══════════ Campagnes (dm.html) ══════════ */

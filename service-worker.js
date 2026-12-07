@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaleysur-v287';
+const CACHE_NAME = 'kaleysur-v291';
 
 const ASSETS = [
   'index.html',
@@ -231,14 +231,26 @@ self.addEventListener('fetch', event => {
 
   if (isHTML || isData) {
     // Pages et données : network-first — toujours fraîches, cache en fallback hors-ligne
-    event.respondWith(
-      fetch(event.request).then(response => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, response.clone()));
-        }
-        return response;
-      }).catch(() => caches.match(event.request, { cacheName: CACHE_NAME }))
-    );
+    /* Course avec un delai : avec un signal faible, le fetch restait suspendu
+       des dizaines de secondes (page blanche, sorts vides) alors qu'une copie
+       complete etait en cache. Apres 3 s on sert le cache s'il existe ; la
+       requete continue et met le cache a jour pour la prochaine fois. */
+    const reseau = fetch(event.request).then(response => {
+      if (response && response.status === 200 && response.type === 'basic') {
+        const copie = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copie));
+      }
+      return response;
+    });
+    event.respondWith(new Promise(resolve => {
+      let fini = false;
+      const servir = r => { if (!fini && r) { fini = true; resolve(r); } };
+      const depuisCache = () => caches.match(event.request, { cacheName: CACHE_NAME });
+      const delai = setTimeout(() => depuisCache().then(servir), 3000);
+      reseau.then(r => { clearTimeout(delai); servir(r); })
+        .catch(() => { clearTimeout(delai); depuisCache().then(r => { if (r) servir(r); else { fini = true; resolve(Response.error()); } }); });
+    }));
+    if (typeof event.waitUntil === 'function') event.waitUntil(reseau.catch(() => {}));
     return;
   }
 

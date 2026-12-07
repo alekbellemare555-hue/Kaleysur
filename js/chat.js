@@ -229,16 +229,21 @@
     try {
       const r = await api(TABLE + '?room=like.private:*&order=id.desc&limit=200');
       if (!r.ok) return;
+      /* Chaque rechargement (reveil apres une veille) REMPLACE les conversations
+         privees : on les ajoutait a la suite, et chaque message apparaissait
+         deux fois, puis trois au reveil suivant. */
+      const frais = {};
       for (const m of (await r.json()).reverse()) {
         const pair = (m.room || '').slice('private:'.length).split(':');
         if (!pair.includes(ME)) continue;
         const peer = pair.find(u => u !== ME);
         if (!peer) continue;
-        (dmConvs[peer] = dmConvs[peer] || []).push({
+        (frais[peer] = frais[peer] || []).push({
           from: m.username, to: m.username === ME ? peer : ME,
           text: m.message, ts: Date.parse(m.created_at) || Date.now()
         });
       }
+      Object.assign(dmConvs, frais);
       renderRecent();
     } catch (e) {}
     await chargerSalonsGroupe();
@@ -258,11 +263,13 @@
       const liste = groupes.map(g => '"' + g.id + '"').join(',');
       const rm = await api(TABLE + '?room=in.(' + encodeURIComponent(liste) + ')&order=id.asc&limit=300');
       if (!rm.ok) return;
+      const frais = {};
       for (const m of await rm.json()) {
-        (dmConvs[m.room] = dmConvs[m.room] || []).push({
+        (frais[m.room] = frais[m.room] || []).push({
           from: m.username, text: m.message, ts: Date.parse(m.created_at) || Date.now()
         });
       }
+      Object.assign(dmConvs, frais);   // remplace, comme les prives
       renderRecent();
     } catch (e) {}
   }
@@ -353,7 +360,13 @@
     renderRecent();
     const cle = activePeer;
     /* Un salon de groupe existe déjà ; seul un privé peut être à créer. */
-    (salons[cle] ? Promise.resolve(cle) : assureRoom(cle)).then(room => envoyer(text, room));
+    /* Un echec se dit, comme dans le salon general : hors ligne, le message
+       prive partait sans un mot. */
+    const echec = () => sysMsg('klc-dmsgs', 'Message non envoyé — vérifie ta connexion.');
+    (salons[cle] ? Promise.resolve(cle) : assureRoom(cle))
+      .then(room => envoyer(text, room))
+      .then(r => { if (!r || !r.ok) echec(); })
+      .catch(echec);
   }
 
   function renderDmMsgs(peer) {
