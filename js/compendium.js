@@ -1347,7 +1347,9 @@
       const catalogue = await Bestiaire.charger();
       const voulu = creature.n.toLowerCase();
       const trouve = catalogue.find(m => m.name.toLowerCase() === voulu);
-      if (trouve) return trouve;
+      /* Une fiche abrégée (MM 2024) n'a ni caractéristiques ni actions : pour
+         un compagnon, la fiche complète de l'API vaut mieux. */
+      if (trouve && !trouve.partielle) return trouve;
     } catch (e) { /* hors ligne : on tente l'API */ }
     /* Absente du catalogue 2024 (Quipper, Peryton, Pixie…) : on prend ce que
        l'API a, en signalant que la fiche ne vient pas du SRD 2024. */

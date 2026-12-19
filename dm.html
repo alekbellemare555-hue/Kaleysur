@@ -4161,7 +4161,8 @@ document.addEventListener('DOMContentLoaded', function initGroupActions() {
       const conds = (t.char ? t.char.conditions : src?.conditions) || [];
       let mod = 0, connu = !!t.char;
       if (t.char) mod = dmCalc(t.char).save({ key: parts[0], attr: parts[1] }).val - dmMalusEpuisement(t.char);
-      else if (fiche) { mod = parseInt(fiche.saves?.[parts[1]] ?? fiche.mods?.[parts[1]]) || 0; connu = true; }
+      /* Fiche abrégée (MM 2024) : sauvegardes inconnues, on lance a plat et on le dit. */
+      else if (fiche && !fiche.partielle) { mod = parseInt(fiche.saves?.[parts[1]] ?? fiche.mods?.[parts[1]]) || 0; connu = true; }
       return { id: t.id, label: t.label, estJoueur: !!t.char, connu, mod,
                echecAuto: echecAutoSauvegarde(conds, parts[1]) };
     });
@@ -4480,7 +4481,7 @@ function renderBestListe() {
   box.innerHTML = vues.map(m =>
     `<div class="best-row${_bestChoisi && _bestChoisi.key === m.key ? ' on' : ''}" data-bkey="${esc(m.key)}">
        <div><div class="best-row-n">${esc(m.name)}</div>
-            <div class="best-row-s">${esc(m.size)} ${esc(m.type)} · CA ${m.ac} · ${m.hp} PV</div></div>
+            <div class="best-row-s">${m.partielle ? 'MM 2024' + (m.page ? ' p.' + m.page : '') : esc(m.size) + ' ' + esc(m.type)} · CA ${m.ac} · ${m.hp} PV</div></div>
        <div class="best-row-cr">FP ${esc(Bestiaire.crLabel(m.cr))}</div>
      </div>`).join('')
     + (liste.length > vues.length
