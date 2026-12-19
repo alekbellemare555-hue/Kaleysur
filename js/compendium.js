@@ -26,7 +26,38 @@
     return acc;
   }
 
+  /* ── Entrées maison des MJ du joueur (js/compendium-perso.js) ──
+     Relues à chaque ouverture, au plus une fois par minute : une créature
+     ajoutée par le MJ pendant la séance apparaît à la réouverture. */
+  let _perso = null, _persoTs = 0;
+  function _persoPret() {
+    if (typeof CompendiumPerso === 'undefined' || typeof sbFetch !== 'function' || typeof currentUser === 'undefined' || !currentUser)
+      return Promise.resolve(null);
+    if (!_perso || Date.now() - _persoTs > 60000) {
+      _persoTs = Date.now();
+      _perso = CompendiumPerso.chargerPourJoueur(currentUser, sbFetch).catch(() => { _persoTs = 0; return null; });
+    }
+    return _perso;
+  }
+  /* La liste officielle d'un onglet, avec les ajouts et corrections des MJ. */
+  async function _avecPerso(tab, officielles) {
+    const p = await _persoPret();
+    if (!p) return officielles;
+    return CompendiumPerso.fusionner(officielles, CompendiumPerso.entrees(p, tab))
+      .map(e => e._perso ? Object.assign({}, e, { source: CompendiumPerso.sourcePour(e) }) : e);
+  }
+  /* Pose la liste de l'onglet, sauf si un autre onglet a pris la main entre-temps. */
+  async function _poserListe(tab, officielles) {
+    const liste = await _avecPerso(tab, officielles);
+    if (_activeTab !== tab) return false;
+    _allItems = liste;
+    if (tab === 'equipment') _populateCatFilter();
+    _render();
+    return true;
+  }
+
   window._openCompendiumReal = function (tab) {
+    _persoPret();
     _activeTab = tab || 'spells';
     overlay().classList.add('open');
     document.querySelectorAll('.comp-tab-btn').forEach(b =>
@@ -235,21 +266,15 @@
   }
 
   async function _loadTab(tab) {
-    if (tab === 'feats') { _allItems = _cache.feats = _cache.feats || _dons(); _render(); return; }
-    if (_cache[tab]) {
-      _allItems = _cache[tab];
-      if (tab === 'equipment') _populateCatFilter();
-      _render(); return;
-    }
+    if (tab === 'feats') { _cache.feats = _cache.feats || _dons(); await _poserListe(tab, _cache.feats); return; }
+    if (_cache[tab]) { await _poserListe(tab, _cache[tab]); return; }
     // Cache persistant pour les onglets API (equipment/monsters) — les sorts sont un fichier local déjà rapide
     if (tab !== 'spells') {
       const persisted = await _persistGet(tab);
       if (persisted) {
         _cache[tab] = persisted;
-        if (_activeTab !== tab) return;
-        _allItems = persisted;
-        if (tab === 'equipment') _populateCatFilter();
-        _render(); return;
+        await _poserListe(tab, persisted);
+        return;
       }
     }
     list().innerHTML = '<div class="comp-loading">Loading 2024…</div>';
@@ -289,10 +314,7 @@
       }
       _cache[tab] = liste;
       if (tab !== 'spells') _persistPut(tab, liste); // fire-and-forget
-      if (_activeTab !== tab) return;
-      _allItems = liste;
-      if (tab === 'equipment') _populateCatFilter();
-      _render();
+      await _poserListe(tab, liste);
     } catch(e) {
       if (_activeTab === tab) list().innerHTML = '<div class="comp-empty">Could not load the compendium. Check your connection.</div>';
     }
@@ -314,7 +336,7 @@
 
   /* Livre d'origine, quand ce n'est pas le Manuel des joueurs. */
   function _livre(item) {
-    return item.source ? ` · ${item.source}` : '';
+    return item.source ? ` · ${_esc(item.source)}` : '';
   }
 
   /* Qui peut lancer le sort : les classes, avec la sous-classe quand le livre
@@ -389,9 +411,9 @@
         div.innerHTML = `
           <div class="comp-level-badge">${lvl}</div>
           <div class="comp-item-info">
-            <div class="comp-item-name">${item.ua ? '(UA) ' : ''}${item.name}</div>
-            <div class="comp-item-meta">${school}${conc}${ritual} · ${castTime} · ${range} · ${item.components||''}${mat}</div>
-            <div class="comp-item-meta" style="color:#888;font-size:0.7rem;">${classes}${_livre(item)}</div>
+            <div class="comp-item-name">${item.ua ? '(UA) ' : ''}${_esc(item.name)}</div>
+            <div class="comp-item-meta">${_esc(school)}${conc}${ritual} · ${_esc(castTime)} · ${_esc(range)} · ${_esc(item.components||'')}${_esc(mat)}</div>
+            <div class="comp-item-meta" style="color:#888;font-size:0.7rem;">${_esc(classes)}${_livre(item)}</div>
             <div class="comp-item-desc">${preview}</div>
           </div>
           <button class="btn-comp-add" data-comp-type="spell" data-comp-idx="${_allItems.indexOf(item)}">+ Add</button>`;
@@ -444,10 +466,10 @@
         const hpDisplay = item.hit_points ? `· ${item.hit_points} HP` : '';
         div.innerHTML = `
           <div class="comp-item-info">
-            <div class="comp-item-name">${item.name}</div>
-            <div class="comp-item-meta">CR ${crDisplay} ${hpDisplay} · ${typeStr || 'Creature'}</div>
+            <div class="comp-item-name">${_esc(item.name)}</div>
+            <div class="comp-item-meta">CR ${crDisplay} ${hpDisplay} · ${_esc(typeStr || 'Creature')}${item._perso ? ' · ' + _esc(item.source) : ''}</div>
           </div>
-          <button class="btn-comp-add" data-comp-type="monster" data-comp-key="${item.key||''}" data-comp-idx="${_allItems.indexOf(item)}" data-comp-name="${item.name}">⊕ Import</button>`;
+          <button class="btn-comp-add" data-comp-type="monster" data-comp-key="${_esc(item.key||'')}" data-comp-idx="${_allItems.indexOf(item)}" data-comp-name="${_esc(item.name)}">⊕ Import</button>`;
       }
       frag.appendChild(div);
     });
@@ -698,6 +720,12 @@
         // Try using already-cached full data first (v2 list may have full stats)
         const cachedIdx = parseInt(btn.dataset.compIdx);
         const cached = isNaN(cachedIdx) ? null : _allItems[cachedIdx];
+        /* Fiche abrégée (sans caractéristiques) : rien de fiable à importer. */
+        if (cached && cached.partielle) {
+          showToast(cached.name + ': abridged entry, no full stat block to import');
+          btn.textContent = '⊕ Import'; btn.disabled = false;
+          return;
+        }
         let data = (cached && cached.hit_points) ? cached : null;
         if (!data) {
           // Fetch individual creature — v2 direct, puis v1 (slug stable)
@@ -759,8 +787,9 @@
       _activeTab = compTab.dataset.compTab;
       document.querySelectorAll('.comp-tab-btn').forEach(b => b.classList.toggle('active', b === compTab));
       _reglerFiltres();
-      if (_cache[_activeTab]) { _allItems = _cache[_activeTab]; _render(); }
-      else _loadTab(_activeTab);
+      /* Liste deja chargee ou non, elle passe par _loadTab : c'est la qu'elle
+         recoit les entrees maison des MJ. */
+      _loadTab(_activeTab);
     }
     /* bouton invocations */
     if (e.target.closest('#btn-comp-summons')) { _toggleSummons(); return; }
