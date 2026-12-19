@@ -4554,6 +4554,42 @@ function ok(cond, label) {
 
   eq(B.vitesseTexte({ walk: 30, fly: 60 }), '30 ft, vol 60 ft', 'vitesses en texte');
   eq(B.vitesseTexte({}), '—', 'aucune vitesse');
+
+  /* Monster Manual 2024 hors SRD : fiches abrégées (nom, CA, PV, initiative,
+     FP, page). Les PV relus doivent tomber sur la moyenne des dés. */
+  ok(src.includes("'monsters-mm2024.json'"), 'bestiaire : fichier MM 2024 déclaré');
+  const mm = JSON.parse(staged('monsters-mm2024.json'));
+  eq(mm.length, 171, 'MM 2024 : 171 créatures hors SRD');
+  eq(new Set(mm.map(m => m.name)).size, mm.length, 'MM 2024 : pas de doublon');
+  const XPS = new Set([0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)]);
+  mm.forEach(m => {
+    ok(m.partielle === true && Number.isInteger(m.page) && m.page > 0, `MM 2024 ${m.name} : abrégée, avec page`);
+    ok(Number.isInteger(m.armor_class) && m.armor_class >= 5 && m.armor_class <= 25, `MM 2024 ${m.name} : CA`);
+    ok(Number.isInteger(m.initiative_bonus), `MM 2024 ${m.name} : initiative`);
+    ok(XPS.has(m.cr) && B.crLabel(m.cr) === m.challenge_rating, `MM 2024 ${m.name} : FP`);
+    eq(B.avgHitDice(m.hit_dice), m.hit_points, `MM 2024 ${m.name} : PV = moyenne des dés`);
+    ok(!('actions' in m) && !('strength' in m), `MM 2024 ${m.name} : rien d'autre que l'essentiel`);
+  });
+  ['monsters-arcana-unleashed.json', 'monsters-eberron.json', 'monsters-faerun-heroes.json',
+   'monsters-faerun-adventures.json'].forEach(f => {
+    const noms = new Set(JSON.parse(staged(f)).map(m => m.name.toLowerCase()));
+    ok(!mm.some(m => noms.has(m.name.toLowerCase())), `MM 2024 : aucun homonyme dans ${f}`);
+  });
+
+  const beh = B.normaliser(mm.find(m => m.name === 'Beholder'), 'Monster Manual 2024');
+  ok(beh.partielle && beh.page === 36, 'MM 2024 : la fiche normalisée garde son statut et sa page');
+  eq(beh.initiative, 12, 'MM 2024 : initiative lue');
+  eq(beh.xp, 10000, 'MM 2024 : PX depuis le FP');
+  const hBeh = B.ficheHtml(beh);
+  ok(hBeh.includes('<b>CA</b> 18') && hBeh.includes('190') && hBeh.includes('<b>Initiative</b> +12'), 'fiche abrégée : CA, PV, initiative');
+  ok(hBeh.includes('p. 36'), 'fiche abrégée : renvoie à la page du livre');
+  ok(!hBeh.includes('mst-abils') && !hBeh.includes('Sauvegardes'), 'fiche abrégée : pas de caractéristiques inventées');
+
+  const Dm = staged('dm.html');
+  ok(Dm.includes('else if (fiche && !fiche.partielle)'), 'jets de groupe : une fiche abrégée lance sans modificateur');
+  ok(staged('js/compendium.js').includes('if (trouve && !trouve.partielle) return trouve;'),
+     'compagnons : une fiche abrégée ne remplace pas la fiche complète de l API');
+  ok(staged('service-worker.js').includes("'monsters-mm2024.json'"), 'service worker : MM 2024 en précache');
 }
 
 /* ══════════ Modificateur de dégâts ══════════ */

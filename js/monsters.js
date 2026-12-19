@@ -8,6 +8,9 @@
    - fichiers locaux (monsters-eberron.json, monsters-faerun-*.json) : champs à
      plat, valeurs en texte (« 40 ft. », « +4 »), tableaux séparés pour actions,
      actions bonus et réactions.
+   - monsters-mm2024.json : les créatures du Monster Manual 2024 absentes du
+     SRD, en fiche abrégée (`partielle`) — nom, CA, PV, initiative, FP et page
+     du livre, rien d'autre. Le MJ ouvre son livre pour le reste.
 
    `normaliser` ramène les deux à une forme unique. Tout ce qui calcule est pur
    et testé par les smoke-tests ; seul `charger` touche au réseau.
@@ -22,7 +25,8 @@
     ['monsters-arcana-unleashed.json',  'Arcana Unleashed'],
     ['monsters-eberron.json',           'Eberron'],
     ['monsters-faerun-heroes.json',     'Faerûn'],
-    ['monsters-faerun-adventures.json', 'Faerûn']
+    ['monsters-faerun-adventures.json', 'Faerûn'],
+    ['monsters-mm2024.json',            'Monster Manual 2024']
   ];
 
   const ABILS = [
@@ -184,6 +188,10 @@
       langues: v2 ? (brut.languages?.as_string || '') : (brut.languages || ''),
       cr, pb, xp: xpFromCr(cr),
       initiative: brut.initiative_bonus != null ? brut.initiative_bonus : mods.dex,
+      /* Fiche abrégée : les caractéristiques, sauvegardes et actions sont
+         inconnues, pas « à 10 » — l'affichage et les jets de groupe le savent. */
+      partielle: !!brut.partielle,
+      page: brut.page || null,
       traits:       actionsDe(brut, v2, 'traits'),
       actions:      actionsDe(brut, v2, 'actions'),
       bonusActions: actionsDe(brut, v2, 'bonus'),
@@ -370,6 +378,7 @@
   /* Fiche complète, telle qu'affichée dans le panneau de combat. */
   function ficheHtml(m) {
     if (!m) return '';
+    if (m.partielle) return ficheAbregeeHtml(m);
     const abil = ABILS.map(([cle, , label]) =>
       `<div class="mst-ab"><span class="mst-ab-l">${label}</span>`
       + `<span class="mst-ab-s">${m.scores[cle]}</span>`
@@ -407,6 +416,23 @@
       ${blocActions('Actions bonus', m.bonusActions)}
       ${blocActions('Réactions', m.reactions)}
       ${blocActions('Actions légendaires', m.legendaires)}
+    </div>`;
+  }
+
+  /* Fiche abrégée (Monster Manual 2024) : seulement ce qui sert à poser la
+     créature sur la table, et la page où trouver le reste. */
+  function ficheAbregeeHtml(m) {
+    const ou = m.page ? `Monster Manual 2024, p. ${m.page}` : 'Monster Manual 2024';
+    return `<div class="mst mst-abregee">
+      <div class="mst-core">
+        <span><b>CA</b> ${m.ac}</span>
+        <span><b>PV</b> ${m.hp}${m.hitDice ? ' (' + esc(m.hitDice) + ')' : ''}</span>
+        <span><b>Initiative</b> ${signe(m.initiative || 0)}</span>
+      </div>
+      <div class="mst-lines">
+        <div><b>FP</b> ${esc(crLabel(m.cr))} (${m.xp.toLocaleString('fr-FR')} PX) · <b>PB</b> ${signe(m.pb)}</div>
+      </div>
+      <div class="mst-sect"><p class="mst-a">Fiche abrégée : caractéristiques, sauvegardes et actions dans le ${esc(ou)}.</p></div>
     </div>`;
   }
 
