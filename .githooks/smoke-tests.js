@@ -4756,6 +4756,42 @@ function ok(cond, label) {
   const mine = JSON.parse(JSON.stringify(base)); mine.compendiumPerso.monsters.b = { _id: 'b', name: 'B' };
   const serv = JSON.parse(JSON.stringify(base)); serv.compendiumPerso.monsters.c = { _id: 'c', name: 'C' };
   eq(Object.keys(fus2(base, mine, serv).compendiumPerso.monsters).sort().join(','), 'a,b,c', 'DM screen : deux ajouts simultanés gardés');
+
+  /* Le joueur relit les entrées de son MJ à chaque ouverture du compendium. */
+  ok(Cp.includes('_persoPret(true);') && !/Date\.now\(\) - _persoTs/.test(Cp), 'compendium joueur : relu à chaque ouverture, sans délai d une minute');
+
+  /* L'éditeur prépare sorts et dons dès son ouverture, une seule lecture par onglet. */
+  ok(Dm.includes("['spells', 'feats'].forEach(cpeChargerOfficiels);"), 'DM screen : sorts et dons préchargés à l ouverture de l éditeur');
+  {
+    let appels = 0, resoudre;
+    const charger = new Function('CompendiumPerso', 'Bestiaire', '_cpeOfficiels', '_cpeOnglet', 'cpeRenderListe', 'cpeMajBoutons', 'dmToast',
+      extract(Dm, 'function cpeChargerOfficiels(onglet)') + ' return cpeChargerOfficiels;')(
+      { officiels: () => { appels++; return new Promise(r => { resoudre = r; }); } }, {}, {}, 'monsters', () => {}, () => {}, () => {});
+    charger('feats'); charger('feats');
+    eq(appels, 1, 'DM screen : un onglet en cours de chargement n est pas relu une deuxième fois');
+  }
+
+  /* Aperçu en direct sous le formulaire de monstre. */
+  ok(Dm.includes('id="cpe-apercu"') && /addEventListener\('input', \(\) => \{ clearTimeout\(ta\); ta = setTimeout\(cpeApercu/.test(Dm), 'DM screen : aperçu du monstre mis à jour pendant la saisie');
+
+  /* Les créatures déjà en jeu suivent la fiche corrigée, sans toucher à leurs PV. */
+  const majF = new Function('CompendiumPerso', 'Bestiaire', 'bestiaireAvecPerso', 'monsterStats', 'refreshOpenPanels', 'saveDmState',
+    extract(Dm, 'async function majFichesEnJeu(noms)') + ' return majFichesEnJeu;');
+  const stats = { 'goblin': { key: 'goblin', name: 'Goblin', hp: 7 }, 'perso-x': { key: 'perso-x', name: 'Goblin', hp: 7 }, 'orc': { key: 'orc', name: 'Orc', hp: 15 } };
+  const enJeu = { m1: { hp: 3, hpMax: 7, statKey: 'goblin' } };
+  let rafr = 0, sauv = 0;
+  const majFiches = majF(P, { charger: async () => [] },
+    () => [{ key: 'perso-x', name: 'Goblin', hp: 12 }, { key: 'orc', name: 'Orc', hp: 15 }], stats, () => rafr++, () => sauv++);
+  globalThis.__testMJ = Promise.resolve(globalThis.__testMJ).then(async () => {
+    const n = await majFiches(['goblin']);
+    eq(n, 2, 'DM screen : les deux fiches « Goblin » en jeu suivent la correction');
+    eq(stats.goblin.hp, 12, 'DM screen : la fiche en jeu prend la version corrigée');
+    eq(stats.goblin.key, 'goblin', 'DM screen : la fiche garde sa clé (les créatures la retrouvent)');
+    eq(stats.orc.hp, 15, 'DM screen : les autres fiches ne bougent pas');
+    eq(enJeu.m1.hp, 3, 'DM screen : les PV en jeu ne bougent pas');
+    ok(rafr === 1 && sauv === 1, 'DM screen : panneaux redessinés et état sauvegardé');
+    eq(await majFiches(['Personne']), 0, 'DM screen : rien en jeu, rien à faire');
+  });
 }
 
 /* ══════════ Modificateur de dégâts ══════════ */

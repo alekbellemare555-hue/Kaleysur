@@ -448,6 +448,8 @@ input,select{font-family:inherit;color-scheme:dark;}
 .cpf-long{grid-column:1 / -1;}
 .cpf-c{font-size:0.76rem;color:var(--text,#ddd4c0);display:flex;align-items:center;gap:0.35rem;}
 .cpe-danger{border-color:#7a3030;color:#e08080;}
+.cpe-apercu{margin-top:0.9rem;border:1px solid var(--border,#3a3020);border-radius:6px;overflow:hidden;}
+.cpe-apercu-fiche{padding:0.5rem 0.75rem;}
 .cpe-danger:hover:not(:disabled){background:rgba(224,128,128,0.12);}
 .best-mini{margin-left:auto;background:none;border:1px solid var(--border,#3a3020);border-radius:4px;color:var(--text-dim,#8a8272);cursor:pointer;font-family:inherit;font-size:0.7rem;padding:0.15rem 0.5rem;}
 .best-mini:hover{color:var(--gold,#e8c96a);border-color:var(--gold-dark,#8a6e1a);}
@@ -4686,6 +4688,8 @@ function ouvrirCompendiumMJ(onglet, opts) {
   cpeOverlay().classList.add('open');
   cpeMajOnglets();
   cpeChargerOfficiels();
+  /* Sorts et dons sont des fichiers du site : prêts avant qu'on change d'onglet. */
+  ['spells', 'feats'].forEach(cpeChargerOfficiels);
   const o = opts || {};
   if (o.nouveau) cpeOuvrirForm(null, {});
   else if (o.fiche) {
@@ -4704,13 +4708,14 @@ function cpeMajOnglets() {
   document.querySelectorAll('[data-cpe-tab]').forEach(b => b.classList.toggle('active', b.dataset.cpeTab === _cpeOnglet));
 }
 
-function cpeChargerOfficiels() {
-  const t = _cpeOnglet;
-  if (_cpeOfficiels[t]) return;
+function cpeChargerOfficiels(onglet) {
+  const t = onglet || _cpeOnglet;
+  if (_cpeOfficiels[t] || _cpeOfficiels['…' + t]) return;
+  _cpeOfficiels['…' + t] = true;   // déjà en route : pas de deuxième lecture
   CompendiumPerso.officiels(t, Bestiaire)
     .then(l => { _cpeOfficiels[t] = Array.isArray(l) ? l : []; })
-    .catch(() => { _cpeOfficiels[t] = []; dmToast('Compendium officiel indisponible — vérifie la connexion', true); })
-    .then(() => { if (_cpeOnglet === t) { cpeRenderListe(); cpeMajBoutons(); } });
+    .catch(() => { _cpeOfficiels[t] = []; if (_cpeOnglet === t) dmToast('Compendium officiel indisponible — vérifie la connexion', true); })
+    .then(() => { delete _cpeOfficiels['…' + t]; if (_cpeOnglet === t) { cpeRenderListe(); cpeMajBoutons(); } });
 }
 
 function cpeResume(e) {
@@ -4769,11 +4774,51 @@ function cpeOuvrirForm(entree, meta) {
       : 'Un nom déjà présent dans le compendium officiel en fait une correction de cette entrée.';
   document.getElementById('cpe-zone').innerHTML =
     `<div class="cpe-titre">${titre}</div><div class="cpe-note">${note}</div>
-     <div class="cpf" id="cpe-form">${CompendiumPerso.formulaireHtml(_cpeOnglet, CompendiumPerso.versFormulaire(_cpeOnglet, e))}</div>`;
+     <div class="cpf" id="cpe-form">${CompendiumPerso.formulaireHtml(_cpeOnglet, CompendiumPerso.versFormulaire(_cpeOnglet, e))}</div>`
+    + (_cpeOnglet === 'monsters' ? '<div class="cpe-apercu" id="cpe-apercu"></div>' : '');
+  cpeApercu();
   document.getElementById('cpe-joueurs').checked = e._joueurs != null ? !!e._joueurs : CompendiumPerso.visibleParDefaut(_cpeOnglet);
   document.getElementById('cpe-zone').scrollTop = 0;
   cpeMajBoutons();
   cpeRenderListe();
+}
+
+/* Le bloc tel que le bestiaire l'affichera : on voit tout de suite si une
+   action « Nom. Description » a été comprise. */
+function cpeApercu() {
+  const box = document.getElementById('cpe-apercu');
+  const form = document.getElementById('cpe-form');
+  if (!box || !form || _cpeOnglet !== 'monsters') return;
+  let m = null;
+  try {
+    const f = CompendiumPerso.lireFormulaire(form);
+    f.page = _cpeEdite?.page;
+    const e = CompendiumPerso.depuisFormulaire('monsters', f);
+    if (CompendiumPerso.cleNom(e.name)) m = Bestiaire.normaliser(Object.assign({}, e, { key: 'apercu' }), 'Aperçu');
+  } catch (err) { m = null; }
+  box.innerHTML = m
+    ? '<div class="cpe-sect">Aperçu — tel que dans le bestiaire</div><div class="cpe-apercu-fiche">' + Bestiaire.ficheHtml(m) + '</div>'
+    : '<div class="cpe-sect">Aperçu</div><div class="best-loading">Donne un nom pour voir la fiche.</div>';
+}
+
+/* Les créatures déjà posées (combat, rencontres préparées) ne gardent que la
+   clé de leur fiche : après un enregistrement, leur fiche suit la version
+   actuelle du même nom. Leurs PV et CA en jeu ne bougent pas — le MJ a pu
+   les changer à la main. */
+async function majFichesEnJeu(noms) {
+  const cles = new Set(noms.filter(Boolean).map(CompendiumPerso.cleNom));
+  const visees = Object.keys(monsterStats).filter(k => monsterStats[k] && cles.has(CompendiumPerso.cleNom(monsterStats[k].name)));
+  if (!visees.length) return 0;
+  let liste;
+  try { liste = bestiaireAvecPerso(await Bestiaire.charger()); } catch (e) { return 0; }
+  let n = 0;
+  visees.forEach(k => {
+    const nom = CompendiumPerso.cleNom(monsterStats[k].name);
+    const neuve = liste.find(m => CompendiumPerso.cleNom(m.name) === nom);
+    if (neuve) { monsterStats[k] = Object.assign({}, neuve, { key: k }); n++; }
+  });
+  if (n) { refreshOpenPanels(); saveDmState(); }
+  return n;
 }
 
 function cpeMajBoutons() {
@@ -4800,6 +4845,7 @@ async function cpeEnregistrer() {
   if (_cpeOnglet === 'spells') Object.entries(_cpeEdite.garde || {}).forEach(([k, v]) => { if (v != null && e[k] == null) e[k] = v; });
   if (_cpeEdite.id) e._id = _cpeEdite.id;
   e._joueurs = document.getElementById('cpe-joueurs').checked;
+  const ancienNom = _cpeEdite.nom;
   const id = CompendiumPerso.poser(cp, _cpeOnglet, e);
   _cpeEdite = Object.assign({}, _cpeEdite, { id, officiel: false, nom: e.name });
   const btn = document.getElementById('cpe-save');
@@ -4811,7 +4857,11 @@ async function cpeEnregistrer() {
     dmToast('Non enregistré : ' + err.message, true);
   }
   cpeOuvrirForm(cpeStock()?.[_cpeOnglet]?.[id] || e, { id });
-  if (_cpeOnglet === 'monsters') rafraichirBestiaire();
+  if (_cpeOnglet === 'monsters') {
+    rafraichirBestiaire();
+    const n = await majFichesEnJeu([ancienNom, e.name]);
+    if (n) dmToast(n === 1 ? 'Fiche mise à jour pour la créature en jeu' : 'Fiche mise à jour pour ' + n + ' fiches en jeu');
+  }
 }
 
 /* Deux clics : le premier arme le bouton, le second supprime. */
@@ -4837,7 +4887,7 @@ async function cpeSupprimer() {
   }
   cpeViderForm();
   cpeRenderListe();
-  if (_cpeOnglet === 'monsters') rafraichirBestiaire();
+  if (_cpeOnglet === 'monsters') { rafraichirBestiaire(); majFichesEnJeu([e.name]); }
 }
 
 (function initCompendiumMJ() {
@@ -4861,6 +4911,8 @@ async function cpeSupprimer() {
   });
   let t = null;
   document.getElementById('cpe-q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(cpeRenderListe, 140); });
+  let ta = null;
+  document.getElementById('cpe-zone').addEventListener('input', () => { clearTimeout(ta); ta = setTimeout(cpeApercu, 250); });
   document.getElementById('cpe-nouveau').addEventListener('click', () => cpeOuvrirForm(null, {}));
   document.getElementById('cpe-save').addEventListener('click', cpeEnregistrer);
   document.getElementById('cpe-suppr').addEventListener('click', cpeSupprimer);

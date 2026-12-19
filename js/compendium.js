@@ -27,15 +27,16 @@
   }
 
   /* ── Entrées maison des MJ du joueur (js/compendium-perso.js) ──
-     Relues à chaque ouverture, au plus une fois par minute : une créature
-     ajoutée par le MJ pendant la séance apparaît à la réouverture. */
-  let _perso = null, _persoTs = 0;
-  function _persoPret() {
+     Relues à chaque ouverture du compendium (relire=true) : ce que le MJ
+     vient d'ajouter apparaît dès que le joueur rouvre. Les onglets d'une
+     même ouverture partagent la même lecture. */
+  let _perso = null;
+  function _persoPret(relire) {
     if (typeof CompendiumPerso === 'undefined' || typeof sbFetch !== 'function' || typeof currentUser === 'undefined' || !currentUser)
       return Promise.resolve(null);
-    if (!_perso || Date.now() - _persoTs > 60000) {
-      _persoTs = Date.now();
-      _perso = CompendiumPerso.chargerPourJoueur(currentUser, sbFetch).catch(() => { _persoTs = 0; return null; });
+    if (!_perso || relire) {
+      const p = CompendiumPerso.chargerPourJoueur(currentUser, sbFetch).catch(() => { if (_perso === p) _perso = null; return null; });
+      _perso = p;
     }
     return _perso;
   }
@@ -57,7 +58,7 @@
   }
 
   window._openCompendiumReal = function (tab) {
-    _persoPret();
+    _persoPret(true);
     _activeTab = tab || 'spells';
     overlay().classList.add('open');
     document.querySelectorAll('.comp-tab-btn').forEach(b =>
