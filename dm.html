@@ -430,6 +430,31 @@ input,select{font-family:inherit;color-scheme:dark;}
   .best-list{width:100%;max-height:38%;border-right:none;border-bottom:1px solid var(--border,#3a3020);}
 }
 
+/* ── Compendium maison (éditeur du MJ) ── */
+.cpe-modal{width:940px;}
+.cpe-tabs{display:flex;gap:0.35rem;padding:0.55rem 1rem 0;flex-wrap:wrap;}
+.cpe-tabs .group-tab{flex:0 1 auto;}
+.cpe-sect{font-size:0.64rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-dim,#8a8272);padding:0.55rem 0.75rem 0.25rem;border-bottom:1px solid rgba(58,48,32,0.5);}
+.cpe-badge{font-size:0.6rem;border:1px solid var(--border,#3a3020);border-radius:99px;padding:0 0.35rem;margin-left:0.35rem;color:var(--gold,#e8c96a);white-space:nowrap;}
+.cpe-badge.cache{color:var(--text-dim,#8a8272);}
+.cpe-titre{font-family:'Cinzel',serif;color:var(--gold,#e8c96a);font-size:0.95rem;margin-bottom:0.2rem;}
+.cpe-note{font-size:0.72rem;color:var(--text-dim,#8a8272);font-style:italic;margin-bottom:0.6rem;line-height:1.4;}
+.cpf{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0.45rem 0.6rem;}
+.cpf-f{display:flex;flex-direction:column;gap:0.15rem;min-width:0;}
+.cpf-f label{font-size:0.64rem;letter-spacing:0.04em;color:var(--text-dim,#8a8272);}
+.cpf-f input,.cpf-f select,.cpf-f textarea{background:var(--bg-input,#0f0d08);border:1px solid var(--border,#3a3020);border-radius:4px;color:var(--text,#ddd4c0);font-family:inherit;font-size:0.8rem;padding:0.28rem 0.4rem;width:100%;box-sizing:border-box;}
+.cpf-f textarea{resize:vertical;line-height:1.4;}
+.cpf-f input:focus,.cpf-f select:focus,.cpf-f textarea:focus{outline:none;border-color:var(--gold-dark,#8a6e1a);}
+.cpf-long{grid-column:1 / -1;}
+.cpf-c{font-size:0.76rem;color:var(--text,#ddd4c0);display:flex;align-items:center;gap:0.35rem;}
+.cpe-danger{border-color:#7a3030;color:#e08080;}
+.cpe-apercu{margin-top:0.9rem;border:1px solid var(--border,#3a3020);border-radius:6px;overflow:hidden;}
+.cpe-apercu-fiche{padding:0.5rem 0.75rem;}
+.cpe-danger:hover:not(:disabled){background:rgba(224,128,128,0.12);}
+.best-mini{margin-left:auto;background:none;border:1px solid var(--border,#3a3020);border-radius:4px;color:var(--text-dim,#8a8272);cursor:pointer;font-family:inherit;font-size:0.7rem;padding:0.15rem 0.5rem;}
+.best-mini:hover{color:var(--gold,#e8c96a);border-color:var(--gold-dark,#8a6e1a);}
+@media(max-width:700px){ .cpf{grid-template-columns:1fr 1fr;} }
+
 /* ── Butin ── */
 .but-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:0.4rem;margin:0.5rem 0 0.2rem;}
 .but-coin{display:flex;flex-direction:column;gap:0.15rem;}
@@ -1401,6 +1426,7 @@ body.sidebar-open #sidebar-backdrop{display:block;}
 <body>
 <script src="js/icons.js"></script>
 <script src="js/monsters.js"></script>
+<script src="js/compendium-perso.js"></script>
 
 <!-- ══ Wiki nav + sidebar (injectés par components.js) ══ -->
 <nav class="top-nav" id="main-nav"></nav>
@@ -1448,6 +1474,7 @@ body.sidebar-open #sidebar-backdrop{display:block;}
     </div>
     <button id="btn-group-action" class="nav-btn"><svg class="ic" aria-hidden="true"><use href="#i-bolt"></use></svg> Groupe</button>
     <button id="btn-butin" class="nav-btn"><svg class="ic" aria-hidden="true"><use href="#i-coin"></use></svg> Butin</button>
+    <button id="btn-compendium-mj" class="nav-btn" title="Ajouter ou corriger des monstres, objets, sorts et dons"><svg class="ic" aria-hidden="true"><use href="#i-book"></use></svg> Compendium</button>
     <button id="btn-open-drawer" class="nav-btn"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"></use></svg> Fiches</button>
     <div class="nav-right">
       <span id="poll-indicator">—</span>
@@ -1531,7 +1558,8 @@ body.sidebar-open #sidebar-backdrop{display:block;}
           <option value="21">FP 21+</option>
         </select>
         <select id="best-type" title="Type de créature"><option value="">Tout type</option></select>
-        <span class="best-count" id="best-count"></span>
+        <button class="best-mini" id="best-nouveau" title="Créer un monstre maison">＋ Nouveau</button>
+        <span class="best-count" id="best-count" style="margin-left:0.4rem;"></span>
       </div>
       <div class="best-body">
         <div class="best-list" id="best-list"><div class="best-loading">Chargement du bestiaire…</div></div>
@@ -1544,6 +1572,38 @@ body.sidebar-open #sidebar-backdrop{display:block;}
         <input type="number" id="best-qty" value="1" min="1" max="20">
         <button class="best-add-btn" id="best-add" disabled>Ajouter au combat</button>
         <span class="best-add-hint" id="best-hint"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Compendium maison ══ -->
+  <div id="cpe-overlay" class="best-overlay" role="dialog" aria-modal="true" aria-label="Compendium maison">
+    <div class="best-modal cpe-modal">
+      <div class="best-head">
+        <span>Compendium maison</span>
+        <button class="best-x" id="cpe-close" title="Fermer" aria-label="Fermer">✕</button>
+      </div>
+      <div class="cpe-tabs" id="cpe-tabs">
+        <button class="group-tab active" data-cpe-tab="monsters">Monstres</button>
+        <button class="group-tab" data-cpe-tab="equipment">Objets</button>
+        <button class="group-tab" data-cpe-tab="spells">Sorts</button>
+        <button class="group-tab" data-cpe-tab="feats">Dons</button>
+      </div>
+      <div class="best-filters">
+        <input type="search" id="cpe-q" placeholder="Chercher dans tes entrées et le compendium officiel…" autocomplete="off" style="flex:1;min-width:140px;">
+        <button class="best-add-btn" id="cpe-nouveau">＋ Nouveau</button>
+      </div>
+      <div class="best-body">
+        <div class="best-list" id="cpe-list"></div>
+        <div class="best-detail" id="cpe-zone">
+          <div class="best-detail-empty">Crée une entrée, ou choisis-en une à corriger.</div>
+        </div>
+      </div>
+      <div class="best-add">
+        <label class="cpf-c"><input type="checkbox" id="cpe-joueurs"> Visible par les joueurs</label>
+        <button class="best-add-btn" id="cpe-save" disabled>Enregistrer</button>
+        <button class="best-add-btn cpe-danger" id="cpe-suppr" style="display:none;">Supprimer</button>
+        <span class="best-add-hint" id="cpe-hint"></span>
       </div>
     </div>
   </div>
@@ -4440,12 +4500,34 @@ let _bestChoisi  = null;   // monstre sélectionné dans la modale
 
 function bestOverlay() { return document.getElementById('best-overlay'); }
 
+/* Le catalogue officiel, avec les monstres maison du MJ : un ajout s'y
+   insère, une correction remplace l'officiel du même nom. Leur clé
+   (« perso-<id> ») ne croise jamais celle d'un monstre officiel. */
+function bestiaireAvecPerso(officiel) {
+  const perso = CompendiumPerso.entrees(donneesMJ()?.compendiumPerso, 'monsters');
+  return Bestiaire.trier(CompendiumPerso.fusionner(officiel, perso).map(m => m._perso
+    ? Bestiaire.normaliser(Object.assign({}, m, { key: 'perso-' + m._id }), m._perso === 'correction' ? 'Corrigé (MJ)' : 'Maison')
+    : m).filter(Boolean));
+}
+
+/* Après un enregistrement dans l'éditeur : le bestiaire ouvert suit. */
+async function rafraichirBestiaire() {
+  if (!_bestListe.length) return;
+  try { _bestListe = bestiaireAvecPerso(await Bestiaire.charger()); } catch (e) { return; }
+  if (_bestChoisi) {
+    const nom = _bestChoisi.name.toLowerCase();
+    _bestChoisi = _bestListe.find(m => m.name.toLowerCase() === nom) || null;
+  }
+  renderBestListe();
+  if (_bestChoisi) selectBestMonstre(_bestChoisi.key);
+}
+
 async function openBestiaire() {
   bestOverlay().classList.add('open');
   document.getElementById('best-q').focus();
-  if (_bestListe.length) return;
+  if (_bestListe.length) { rafraichirBestiaire(); return; }
   try {
-    _bestListe = await Bestiaire.charger();
+    _bestListe = bestiaireAvecPerso(await Bestiaire.charger());
   } catch (e) {
     document.getElementById('best-list').innerHTML =
       '<div class="best-loading">Bestiaire indisponible — vérifie la connexion.</div>';
@@ -4503,6 +4585,7 @@ function selectBestMonstre(key) {
     `<div class="best-detail-head">
        <span class="best-detail-name">${esc(_bestChoisi.name)}</span>
        <span class="best-detail-src">${esc(_bestChoisi.source)}</span>
+       <button class="best-mini" id="best-edit" title="Corriger cette fiche pour ta table">✎ Modifier</button>
      </div>` + Bestiaire.ficheHtml(_bestChoisi);
   det.scrollTop = 0;
   btn.disabled = false;
@@ -4577,6 +4660,281 @@ function purgerFiches() {
   Object.keys(monsterStats).forEach(k => { if (!utilisees.has(k)) delete monsterStats[k]; });
 }
 
+/* ══════════════════════════════════════════
+   Compendium maison — le MJ ajoute ou corrige monstres, objets, sorts et dons
+   (js/compendium-perso.js). Rangé sur sa fiche (data.compendiumPerso), écrit
+   par sauverJoueurMJ comme ses campagnes. Ses joueurs le voient dans leur
+   compendium quand la case « Visible par les joueurs » est cochée.
+══════════════════════════════════════════ */
+let _cpeOnglet = 'monsters';
+let _cpeEdite  = null;   // { id, officiel, page } : ce qui est dans le formulaire
+const _cpeOfficiels = {};  // onglet -> liste officielle (schéma local)
+
+function cpeOverlay() { return document.getElementById('cpe-overlay'); }
+function cpeStock(creer) {
+  const d = donneesMJ();
+  if (!d) return null;
+  if (creer && (!d.compendiumPerso || typeof d.compendiumPerso !== 'object')) d.compendiumPerso = {};
+  return d.compendiumPerso || {};
+}
+/* Une entrée maison qui porte le nom d'une officielle la corrige. */
+function cpeEstCorrection(nom) {
+  const k = CompendiumPerso.cleNom(nom);
+  return (_cpeOfficiels[_cpeOnglet] || []).some(o => CompendiumPerso.cleNom(o.name) === k);
+}
+
+function ouvrirCompendiumMJ(onglet, opts) {
+  _cpeOnglet = CompendiumPerso.ONGLETS.includes(onglet) ? onglet : _cpeOnglet;
+  cpeOverlay().classList.add('open');
+  cpeMajOnglets();
+  cpeChargerOfficiels();
+  /* Sorts et dons sont des fichiers du site : prêts avant qu'on change d'onglet. */
+  ['spells', 'feats'].forEach(cpeChargerOfficiels);
+  const o = opts || {};
+  if (o.nouveau) cpeOuvrirForm(null, {});
+  else if (o.fiche) {
+    /* Depuis le bestiaire : sa version maison si elle existe, sinon l'officielle à corriger. */
+    const k = CompendiumPerso.cleNom(o.fiche.name);
+    const mienne = CompendiumPerso.entrees(cpeStock(), 'monsters').find(e => CompendiumPerso.cleNom(e.name) === k);
+    if (mienne) cpeOuvrirForm(mienne, { id: mienne._id });
+    else cpeOuvrirForm(CompendiumPerso.monstrePlat(o.fiche), { officiel: true });
+  } else if (!_cpeEdite) cpeViderForm();
+  cpeRenderListe();
+  document.getElementById('cpe-q').focus();
+}
+function fermerCompendiumMJ() { cpeOverlay().classList.remove('open'); }
+
+function cpeMajOnglets() {
+  document.querySelectorAll('[data-cpe-tab]').forEach(b => b.classList.toggle('active', b.dataset.cpeTab === _cpeOnglet));
+}
+
+function cpeChargerOfficiels(onglet) {
+  const t = onglet || _cpeOnglet;
+  if (_cpeOfficiels[t] || _cpeOfficiels['…' + t]) return;
+  _cpeOfficiels['…' + t] = true;   // déjà en route : pas de deuxième lecture
+  CompendiumPerso.officiels(t, Bestiaire)
+    .then(l => { _cpeOfficiels[t] = Array.isArray(l) ? l : []; })
+    .catch(() => { _cpeOfficiels[t] = []; if (_cpeOnglet === t) dmToast('Compendium officiel indisponible — vérifie la connexion', true); })
+    .then(() => { delete _cpeOfficiels['…' + t]; if (_cpeOnglet === t) { cpeRenderListe(); cpeMajBoutons(); } });
+}
+
+function cpeResume(e) {
+  if (_cpeOnglet === 'monsters') return 'FP ' + (e.challenge_rating ?? CompendiumPerso.crTexte(e.cr)) + ' · CA ' + (e.armor_class ?? '?') + ' · ' + (e.hit_points ?? '?') + ' PV';
+  if (_cpeOnglet === 'spells') return (e.level === 0 ? 'Tour de magie' : 'Niveau ' + (e.level ?? '?')) + (e.school ? ' · ' + e.school : '');
+  if (_cpeOnglet === 'feats') return e.cat || '';
+  return [e.category, e.rarity].filter(Boolean).join(' · ');
+}
+
+function cpeRenderListe() {
+  const q = CompendiumPerso.cleNom(document.getElementById('cpe-q').value);
+  const mes = CompendiumPerso.entrees(cpeStock(), _cpeOnglet).filter(e => !q || CompendiumPerso.cleNom(e.name).includes(q));
+  const off = _cpeOfficiels[_cpeOnglet];
+  const ligne = (attr, e, badges) =>
+    `<div class="best-row${_cpeEdite && ((_cpeEdite.id && _cpeEdite.id === e._id) || (!_cpeEdite.id && attr.startsWith('data-cpe-off') && _cpeEdite.nom === e.name)) ? ' on' : ''}" ${attr}>
+       <div><div class="best-row-n">${esc(e.name)}${badges || ''}</div>
+            <div class="best-row-s">${esc(cpeResume(e))}</div></div>
+     </div>`;
+  let html = `<div class="cpe-sect">Tes entrées · ${mes.length}</div>`;
+  html += mes.length
+    ? mes.map(e => ligne(`data-cpe-id="${esc(e._id)}"`, e,
+        `<span class="cpe-badge">${off && cpeEstCorrection(e.name) ? 'corrigé' : 'maison'}</span>`
+        + (e._joueurs === false ? '<span class="cpe-badge cache">MJ seul</span>' : ''))).join('')
+    : `<div class="best-loading">Aucune pour l'instant.</div>`;
+  html += '<div class="cpe-sect">Compendium officiel — choisir pour corriger</div>';
+  if (!off) html += '<div class="best-loading">Chargement…</div>';
+  else if (q.length < 2) html += `<div class="best-loading">Tape au moins 2 lettres (${off.length} entrées).</div>`;
+  else {
+    const trouves = [];
+    off.forEach((o, i) => { if (CompendiumPerso.cleNom(o.name).includes(q)) trouves.push([o, i]); });
+    html += trouves.slice(0, 80).map(([o, i]) => ligne(`data-cpe-off="${i}"`, o, '')).join('')
+      + (trouves.length > 80 ? `<div class="best-loading">… ${trouves.length - 80} de plus — affine la recherche.</div>` : '')
+      + (trouves.length ? '' : '<div class="best-loading">Rien dans le compendium officiel.</div>');
+  }
+  document.getElementById('cpe-list').innerHTML = html;
+}
+
+function cpeViderForm() {
+  _cpeEdite = null;
+  document.getElementById('cpe-zone').innerHTML = '<div class="best-detail-empty">Crée une entrée, ou choisis-en une à corriger.</div>';
+  cpeMajBoutons();
+}
+
+/* entree : schéma local (null = nouvelle) ; meta.id : entrée maison ; meta.officiel : à corriger. */
+function cpeOuvrirForm(entree, meta) {
+  const e = entree || {};
+  _cpeEdite = { id: meta.id || null, officiel: !!meta.officiel, nom: e.name || '', page: e.page || null,
+                /* Ce que le formulaire ne montre pas mais qu'un sort garde : espèces, sous-classe. */
+                garde: { especes: e.especes, sousClasse: e.sousClasse } };
+  const lib = CompendiumPerso.LIBELLES[_cpeOnglet].toLowerCase();
+  const titre = meta.id ? esc(e.name) : meta.officiel ? 'Corriger « ' + esc(e.name) + ' »' : 'Nouvelle entrée (' + lib + ')';
+  const note = meta.officiel
+    ? 'Ta version remplacera l’officielle pour ta table. Supprimer ta version rétablit l’originale.'
+    : _cpeOnglet === 'monsters'
+      ? 'Laisse les caractéristiques vides pour une fiche abrégée (CA, PV, initiative). Actions et traits : « Nom. Description », une ligne vide entre deux.'
+      : 'Un nom déjà présent dans le compendium officiel en fait une correction de cette entrée.';
+  document.getElementById('cpe-zone').innerHTML =
+    `<div class="cpe-titre">${titre}</div><div class="cpe-note">${note}</div>
+     <div class="cpf" id="cpe-form">${CompendiumPerso.formulaireHtml(_cpeOnglet, CompendiumPerso.versFormulaire(_cpeOnglet, e))}</div>`
+    + (_cpeOnglet === 'monsters' ? '<div class="cpe-apercu" id="cpe-apercu"></div>' : '');
+  cpeApercu();
+  document.getElementById('cpe-joueurs').checked = e._joueurs != null ? !!e._joueurs : CompendiumPerso.visibleParDefaut(_cpeOnglet);
+  document.getElementById('cpe-zone').scrollTop = 0;
+  cpeMajBoutons();
+  cpeRenderListe();
+}
+
+/* Le bloc tel que le bestiaire l'affichera : on voit tout de suite si une
+   action « Nom. Description » a été comprise. */
+function cpeApercu() {
+  const box = document.getElementById('cpe-apercu');
+  const form = document.getElementById('cpe-form');
+  if (!box || !form || _cpeOnglet !== 'monsters') return;
+  let m = null;
+  try {
+    const f = CompendiumPerso.lireFormulaire(form);
+    f.page = _cpeEdite?.page;
+    const e = CompendiumPerso.depuisFormulaire('monsters', f);
+    if (CompendiumPerso.cleNom(e.name)) m = Bestiaire.normaliser(Object.assign({}, e, { key: 'apercu' }), 'Aperçu');
+  } catch (err) { m = null; }
+  box.innerHTML = m
+    ? '<div class="cpe-sect">Aperçu — tel que dans le bestiaire</div><div class="cpe-apercu-fiche">' + Bestiaire.ficheHtml(m) + '</div>'
+    : '<div class="cpe-sect">Aperçu</div><div class="best-loading">Donne un nom pour voir la fiche.</div>';
+}
+
+/* Les créatures déjà posées (combat, rencontres préparées) ne gardent que la
+   clé de leur fiche : après un enregistrement, leur fiche suit la version
+   actuelle du même nom. Leurs PV et CA en jeu ne bougent pas — le MJ a pu
+   les changer à la main. */
+async function majFichesEnJeu(noms) {
+  const cles = new Set(noms.filter(Boolean).map(CompendiumPerso.cleNom));
+  const visees = Object.keys(monsterStats).filter(k => monsterStats[k] && cles.has(CompendiumPerso.cleNom(monsterStats[k].name)));
+  if (!visees.length) return 0;
+  let liste;
+  try { liste = bestiaireAvecPerso(await Bestiaire.charger()); } catch (e) { return 0; }
+  let n = 0;
+  visees.forEach(k => {
+    const nom = CompendiumPerso.cleNom(monsterStats[k].name);
+    const neuve = liste.find(m => CompendiumPerso.cleNom(m.name) === nom);
+    if (neuve) { monsterStats[k] = Object.assign({}, neuve, { key: k }); n++; }
+  });
+  if (n) { refreshOpenPanels(); saveDmState(); }
+  return n;
+}
+
+function cpeMajBoutons() {
+  const save = document.getElementById('cpe-save'), sup = document.getElementById('cpe-suppr');
+  save.disabled = !_cpeEdite;
+  const mienne = _cpeEdite && _cpeEdite.id && cpeStock()?.[_cpeOnglet]?.[_cpeEdite.id];
+  sup.style.display = mienne ? '' : 'none';
+  sup.dataset.confirme = '';
+  if (mienne) sup.textContent = cpeEstCorrection(mienne.name) ? 'Rétablir l’original' : 'Supprimer';
+  document.getElementById('cpe-hint').textContent = '';
+}
+
+async function cpeEnregistrer() {
+  if (!_cpeEdite) return;
+  const cp = cpeStock(true);
+  if (!cp) { dmToast('Fiche du MJ introuvable — rien n’est enregistré', true); return; }
+  const f = CompendiumPerso.lireFormulaire(document.getElementById('cpe-form'));
+  f.page = _cpeEdite.page;
+  const e = CompendiumPerso.depuisFormulaire(_cpeOnglet, f);
+  if (!CompendiumPerso.cleNom(e.name)) { dmToast('Il faut un nom', true); return; }
+  if (CompendiumPerso.doublon(cp, _cpeOnglet, e.name, _cpeEdite.id)) {
+    dmToast('Tu as déjà une entrée « ' + e.name + ' » — ouvre-la plutôt', true); return;
+  }
+  if (_cpeOnglet === 'spells') Object.entries(_cpeEdite.garde || {}).forEach(([k, v]) => { if (v != null && e[k] == null) e[k] = v; });
+  if (_cpeEdite.id) e._id = _cpeEdite.id;
+  e._joueurs = document.getElementById('cpe-joueurs').checked;
+  const ancienNom = _cpeEdite.nom;
+  const id = CompendiumPerso.poser(cp, _cpeOnglet, e);
+  _cpeEdite = Object.assign({}, _cpeEdite, { id, officiel: false, nom: e.name });
+  const btn = document.getElementById('cpe-save');
+  btn.disabled = true;
+  try {
+    await sauverJoueurMJ(moi());
+    dmToast('« ' + e.name + ' » enregistré' + (e._joueurs ? ' — visible par tes joueurs' : ''));
+  } catch (err) {
+    dmToast('Non enregistré : ' + err.message, true);
+  }
+  cpeOuvrirForm(cpeStock()?.[_cpeOnglet]?.[id] || e, { id });
+  if (_cpeOnglet === 'monsters') {
+    rafraichirBestiaire();
+    const n = await majFichesEnJeu([ancienNom, e.name]);
+    if (n) dmToast(n === 1 ? 'Fiche mise à jour pour la créature en jeu' : 'Fiche mise à jour pour ' + n + ' fiches en jeu');
+  }
+}
+
+/* Deux clics : le premier arme le bouton, le second supprime. */
+async function cpeSupprimer() {
+  const sup = document.getElementById('cpe-suppr');
+  const cp = cpeStock();
+  const e = _cpeEdite && _cpeEdite.id && cp?.[_cpeOnglet]?.[_cpeEdite.id];
+  if (!e) return;
+  if (!sup.dataset.confirme) {
+    sup.dataset.confirme = '1';
+    sup.textContent = 'Confirmer ?';
+    document.getElementById('cpe-hint').textContent = cpeEstCorrection(e.name)
+      ? 'L’entrée officielle reviendra pour ta table.' : 'L’entrée disparaîtra aussi chez tes joueurs.';
+    setTimeout(() => { if (sup.dataset.confirme) cpeMajBoutons(); }, 4000);
+    return;
+  }
+  CompendiumPerso.retirer(cp, _cpeOnglet, e._id);
+  try {
+    await sauverJoueurMJ(moi());
+    dmToast('« ' + e.name + ' » ' + (cpeEstCorrection(e.name) ? 'rétabli' : 'supprimé'));
+  } catch (err) {
+    dmToast('Non enregistré : ' + err.message, true);
+  }
+  cpeViderForm();
+  cpeRenderListe();
+  if (_cpeOnglet === 'monsters') { rafraichirBestiaire(); majFichesEnJeu([e.name]); }
+}
+
+(function initCompendiumMJ() {
+  const ouvre = document.getElementById('btn-compendium-mj');
+  if (!ouvre || typeof CompendiumPerso === 'undefined') return;
+  ouvre.addEventListener('click', () => ouvrirCompendiumMJ(_cpeOnglet));
+  document.getElementById('cpe-close').addEventListener('click', fermerCompendiumMJ);
+  cpeOverlay().addEventListener('click', e => { if (e.target === cpeOverlay()) fermerCompendiumMJ(); });
+  /* En capture : Échap ferme l'éditeur seul, pas aussi le bestiaire dessous. */
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && cpeOverlay().classList.contains('open')) { e.stopPropagation(); fermerCompendiumMJ(); }
+  }, true);
+  document.getElementById('cpe-tabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-cpe-tab]');
+    if (!b || b.dataset.cpeTab === _cpeOnglet) return;
+    _cpeOnglet = b.dataset.cpeTab;
+    cpeMajOnglets();
+    cpeViderForm();
+    cpeChargerOfficiels();
+    cpeRenderListe();
+  });
+  let t = null;
+  document.getElementById('cpe-q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(cpeRenderListe, 140); });
+  let ta = null;
+  document.getElementById('cpe-zone').addEventListener('input', () => { clearTimeout(ta); ta = setTimeout(cpeApercu, 250); });
+  document.getElementById('cpe-nouveau').addEventListener('click', () => cpeOuvrirForm(null, {}));
+  document.getElementById('cpe-save').addEventListener('click', cpeEnregistrer);
+  document.getElementById('cpe-suppr').addEventListener('click', cpeSupprimer);
+  document.getElementById('cpe-list').addEventListener('click', e => {
+    const mien = e.target.closest('[data-cpe-id]');
+    if (mien) {
+      const x = cpeStock()?.[_cpeOnglet]?.[mien.dataset.cpeId];
+      if (x) cpeOuvrirForm(x, { id: x._id });
+      return;
+    }
+    const off = e.target.closest('[data-cpe-off]');
+    if (!off) return;
+    const o = (_cpeOfficiels[_cpeOnglet] || [])[+off.dataset.cpeOff];
+    if (!o) return;
+    /* Déjà corrigée : on rouvre sa version plutôt que d'en créer une deuxième. */
+    const k = CompendiumPerso.cleNom(o.name);
+    const mienne = CompendiumPerso.entrees(cpeStock(), _cpeOnglet).find(x => CompendiumPerso.cleNom(x.name) === k);
+    if (mienne) cpeOuvrirForm(mienne, { id: mienne._id });
+    else cpeOuvrirForm(JSON.parse(JSON.stringify(o)), { officiel: true });
+  });
+})();
+
 (function initBestiaire() {
   const ouvre = document.getElementById('btn-bestiaire');
   if (!ouvre) return;
@@ -4598,6 +4956,10 @@ function purgerFiches() {
     const row = e.target.closest('[data-bkey]');
     if (row) selectBestMonstre(row.dataset.bkey);
   });
+  document.getElementById('best-detail').addEventListener('click', e => {
+    if (e.target.closest('#best-edit') && _bestChoisi) ouvrirCompendiumMJ('monsters', { fiche: _bestChoisi });
+  });
+  document.getElementById('best-nouveau').addEventListener('click', () => ouvrirCompendiumMJ('monsters', { nouveau: true }));
   document.getElementById('best-add').addEventListener('click', ajouterDepuisBestiaire);
 })();
 

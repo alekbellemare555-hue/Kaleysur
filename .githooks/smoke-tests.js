@@ -4592,6 +4592,208 @@ function ok(cond, label) {
   ok(staged('service-worker.js').includes("'monsters-mm2024.json'"), 'service worker : MM 2024 en précache');
 }
 
+/* ══════════ Compendium maison (js/compendium-perso.js) ══════════ */
+{
+  const fauxB = {};
+  new Function('window', staged('js/monsters.js'))(fauxB);
+  const B = fauxB.Bestiaire;
+  const faux = {};
+  new Function('window', staged('js/compendium-perso.js'))(faux);
+  const P = faux.CompendiumPerso;
+  ok(!!P, 'compendium maison : module exposé');
+  eq(P.ONGLETS.join(','), 'monsters,equipment,spells,feats', 'compendium maison : quatre onglets');
+
+  /* Stock : un objet par identifiant, jamais un tableau. */
+  const cp = {};
+  const T0 = Date.UTC(2026, 0, 1);
+  const idG = P.poser(cp, 'monsters', { name: 'Goblin', armor_class: 16, hit_points: 9 }, T0);
+  const idB = P.poser(cp, 'monsters', { name: 'Bog Hag', armor_class: 14, hit_points: 60 }, T0 + 1);
+  ok(idG !== idB && cp.monsters[idG] && cp.monsters[idB], 'compendium maison : deux identifiants distincts');
+  ok(!Array.isArray(cp.monsters), 'compendium maison : un objet par identifiant (fusion du DM screen entrée par entrée)');
+  eq(cp.monsters[idG]._joueurs, false, 'compendium maison : un monstre est caché des joueurs par défaut');
+  P.poser(cp, 'spells', { name: 'Zap', level: 1 }, T0);
+  eq(P.entrees(cp, 'spells')[0]._joueurs, true, 'compendium maison : un sort est visible par défaut');
+  eq(P.entrees(cp, 'monsters').map(e => e.name).join(','), 'Bog Hag,Goblin', 'compendium maison : entrées triées par nom');
+  eq(P.entrees(cp, 'monsters', { joueur: true }).length, 0, 'compendium maison : les joueurs ne voient pas les entrées cachées');
+  ok(P.doublon(cp, 'monsters', ' goblin ', 'autre') && !P.doublon(cp, 'monsters', 'Goblin', idG), 'compendium maison : doublon par nom, sauf soi-même');
+  P.poser(cp, 'monsters', Object.assign({}, cp.monsters[idG], { hit_points: 12 }), T0 + 5);
+  eq(Object.keys(cp.monsters).length, 2, 'compendium maison : réenregistrer garde le même identifiant');
+  eq(cp.monsters[idG].hit_points, 12, 'compendium maison : la modification est prise');
+  ok(P.retirer(cp, 'monsters', idB) && !cp.monsters[idB], 'compendium maison : suppression');
+  let err = ''; try { P.poser(cp, 'monsters', { name: '  ' }); } catch (e) { err = e.message; }
+  ok(/nom/.test(err), 'compendium maison : un nom est obligatoire');
+  eq(Object.keys(P.stock({ monsters: [1, 2] }).monsters).length, 0, 'compendium maison : un tableau corrompu est ignoré');
+
+  /* Fusion : un ajout en plus, une correction à la place de l'officielle. */
+  const off = [{ name: 'Goblin', hit_points: 7 }, { name: 'Orc', hit_points: 15 }];
+  const fus = P.fusionner(off, [{ name: 'goblin', hit_points: 12 }, { name: 'Swamp Thing', hit_points: 30 }]);
+  eq(fus.length, 3, 'fusion : un ajout, une correction, rien de doublé');
+  eq(fus.filter(e => e.name.toLowerCase() === 'goblin').length, 1, 'fusion : la correction remplace l officielle');
+  eq(fus.find(e => e.name.toLowerCase() === 'goblin').hit_points, 12, 'fusion : la version du MJ gagne');
+  eq(fus.find(e => e.name === 'goblin')._perso, 'correction', 'fusion : correction marquée');
+  eq(fus.find(e => e.name === 'Swamp Thing')._perso, 'ajout', 'fusion : ajout marqué');
+  ok(!('_perso' in fus.find(e => e.name === 'Orc')), 'fusion : l officielle reste intacte');
+  eq(off[0].hit_points, 7, 'fusion : la liste officielle n est pas modifiée');
+  eq(P.sourcePour({ _perso: 'ajout', _mj: 'dm' }), 'Homebrew (dm)', 'source : homebrew');
+  eq(P.sourcePour({ _perso: 'correction' }), 'Revised by the DM', 'source : correction');
+
+  /* Côté joueur : seulement les MJ dont une campagne le contient. */
+  const camp = membres => ({ liste: { c1: { nom: 'A', membres } } });
+  ok(P.mjVisible(camp(['alice::c1']), 'alice'), 'joueur : membre d une campagne du MJ');
+  ok(!P.mjVisible(camp(['bob::c1']), 'alice'), 'joueur : pas membre, pas de compendium');
+  ok(!P.mjVisible(camp(['alicette::c1']), 'alice'), 'joueur : préfixe exact « nom:: »');
+  ok(P.mjVisible(null, 'alice') && P.mjVisible({ liste: {} }, 'alice'), 'joueur : un MJ sans campagne partage avec tous');
+  const lignes = [
+    { username: 'zoe', campagnes: camp(['alice::x']), perso: { spells: { a: { _id: 'a', name: 'Bolt', _joueurs: true } } } },
+    { username: 'dm', campagnes: camp(['alice::x']), perso: { spells: { a: { _id: 'a', name: 'Bolt', _joueurs: true }, b: { _id: 'b', name: 'Hush', _joueurs: false } } } },
+    { username: 'max', campagnes: camp(['bob::x']), perso: { spells: { c: { _id: 'c', name: 'Nope', _joueurs: true } } } },
+  ];
+  const pj = P.pourJoueur(lignes, 'alice');
+  const sorts = P.entrees(pj, 'spells');
+  eq(sorts.map(s => s.name).join(','), 'Bolt,Bolt', 'joueur : entrées visibles de ses MJ seulement');
+  ok(!sorts.some(s => s.name === 'Hush'), 'joueur : une entrée cachée ne sort pas');
+  ok(sorts.every(s => s._mj === 'dm' || s._mj === 'zoe'), 'joueur : chaque entrée garde son MJ');
+  eq(P.fusionner([], sorts).length, 1, 'joueur : deux MJ, même nom → une seule ligne');
+  eq(P.fusionner([], P.entrees(pj, 'spells'))[0]._mj, 'zoe', 'joueur : à nom égal, le dernier MJ (alphabétique, après dm) gagne');
+
+  /* Textes du formulaire ↔ schéma local. */
+  eq(JSON.stringify(P.lireSauvegardes('DEX +5, wis 3, SAG -1, bidule')), JSON.stringify({ dexterity: '+5', wisdom: '-1' }), 'formulaire : sauvegardes');
+  eq(P.ecrireSauvegardes({ dexterity: '+5', wisdom: '3' }), 'DEX +5, WIS +3', 'formulaire : sauvegardes écrites');
+  eq(JSON.stringify(P.lireCompetences('Perception +5, Sleight of Hand +4')), JSON.stringify({ perception: '+5', sleight_of_hand: '+4' }), 'formulaire : compétences');
+  eq(P.ecrireCompetences({ sleight_of_hand: '+4' }), 'Sleight Of Hand +4', 'formulaire : compétences écrites');
+  eq(JSON.stringify(P.lireVitesse('30 ft., fly 60 ft. (hover), swim 20 ft.')), JSON.stringify({ walk: '30 ft.', hover: true, fly: '60 ft.', swim: '20 ft.' }), 'formulaire : vitesse');
+  eq(P.ecrireVitesse({ walk: 30, fly: 60, hover: true }), '30 ft., fly 60 ft. (hover)', 'formulaire : vitesse écrite');
+  const blocs = P.lireBlocs('Bite. Melee Attack: +4, reach 5 ft.\n\nPack Tactics. Advantage when an ally is near.');
+  eq(blocs.length, 2, 'formulaire : deux blocs');
+  eq(blocs[0].name + '|' + blocs[0].desc, 'Bite|Melee Attack: +4, reach 5 ft.', 'formulaire : nom et description');
+  eq(P.ecrireBlocs(blocs), 'Bite. Melee Attack: +4, reach 5 ft.\n\nPack Tactics. Advantage when an ally is near.', 'formulaire : blocs réécrits à l identique');
+  eq(P.crNombre('1/4'), 0.25, 'FP : fraction'); eq(P.crTexte(0.5), '1/2', 'FP : texte');
+
+  /* Aller-retour complet d'un monstre de l'API, puis rendu par le bestiaire. */
+  const api = B.normaliser({
+    key: 'srd-2024_goblin-warrior', name: 'Goblin Warrior', size: { name: 'Small' }, type: { name: 'Fey' },
+    armor_class: 15, hit_points: 10, hit_dice: '3d6', challenge_rating: 0.25,
+    ability_scores: { strength: 8, dexterity: 15, constitution: 10, intelligence: 10, wisdom: 8, charisma: 8 },
+    speed: { walk: 30 }, skill_bonuses: { stealth: 6 }, initiative_bonus: 2,
+    actions: [{ name: 'Scimitar', desc: 'Melee Attack Roll: +4', action_type: 'ACTION' },
+              { name: 'Nimble Escape', desc: 'Disengage or Hide.', action_type: 'BONUS_ACTION' }],
+  }, 'SRD 2024');
+  const plat = P.monstrePlat(api);
+  ok(!plat.scores && plat.dexterity === 15 && plat.armor_class === 15, 'monstre officiel → schéma local');
+  const form = P.versFormulaire('monsters', plat);
+  eq(form._vitesse, '30 ft.', 'monstre : vitesse dans le formulaire');
+  ok(form._actions.includes('Scimitar. Melee Attack Roll: +4') && form._bonus.startsWith('Nimble Escape.'), 'monstre : actions et actions bonus séparées');
+  form.hit_points = '14'; form.challenge_rating = '1/2';
+  const retour = P.depuisFormulaire('monsters', form);
+  eq(retour.hit_points, 14, 'monstre : PV corrigés');
+  eq(retour.cr, 0.5, 'monstre : FP relu');
+  const n = B.normaliser(Object.assign({}, retour, { key: 'perso-x' }), 'Corrigé (MJ)');
+  eq(n.scores.dex, 15, 'monstre corrigé : caractéristiques gardées');
+  eq(n.skills.stealth, 6, 'monstre corrigé : compétences gardées');
+  eq(n.initiative, 2, 'monstre corrigé : initiative gardée');
+  eq(n.bonusActions.length, 1, 'monstre corrigé : action bonus gardée');
+  ok(!n.partielle && B.ficheHtml(n).includes('mst-abils'), 'monstre corrigé : fiche complète');
+  /* Sans caractéristiques : fiche abrégée, pas des 10 partout. */
+  const abr = P.depuisFormulaire('monsters', { name: 'Shade', armor_class: '13', hit_points: '22', initiative_bonus: '3', challenge_rating: '2', page: 12 });
+  ok(abr.partielle === true && abr.page === 12, 'monstre maison sans caractéristiques : abrégé');
+  ok(!B.ficheHtml(B.normaliser(abr, 'Maison')).includes('mst-abils'), 'monstre maison abrégé : pas de caractéristiques inventées');
+  /* MM 2024 corrigé : reste abrégé, garde sa page. */
+  const mm1 = JSON.parse(staged('monsters-mm2024.json'))[0];
+  const mmF = P.versFormulaire('monsters', P.monstrePlat(B.normaliser(mm1, 'Monster Manual 2024')));
+  mmF.page = mm1.page;
+  const mmR = P.depuisFormulaire('monsters', mmF);
+  ok(mmR.partielle && mmR.page === mm1.page && mmR.hit_points === mm1.hit_points && mmR.armor_class === mm1.armor_class,
+     'MM 2024 corrigé : reste abrégé, garde page, CA et PV');
+
+  /* Sort et objet : le schéma lu par le compendium des joueurs. */
+  const sp = P.depuisFormulaire('spells', { name: 'Ember', level: '12', school: 'Evocation', _classes: 'Wizard, Sorcerer', concentration: true, desc: 'Fire.' });
+  eq(sp.level, 9, 'sort : niveau borné à 9');
+  eq(sp.classes.join('|'), 'Wizard|Sorcerer', 'sort : classes en tableau');
+  ok(sp.concentration === true && sp.ritual === false && sp.castingTime === '', 'sort : champs attendus présents');
+  const ob = P.depuisFormulaire('equipment', { name: 'Fang', category: 'Weapon', damage_dice: '1d6', damage_type: 'piercing', _proprietes: 'Finesse, Light', weight: '2', requires_attunement: false });
+  ok(ob.category === 'Weapon' && ob.properties.join() === 'Finesse,Light' && ob.weight === 2 && !('requires_attunement' in ob), 'objet : schéma local');
+  const v2 = { name: 'Longsword', category: { name: 'Weapon' }, cost: '15.00', weight: '3.000',
+               weapon: { damage_dice: '1d8', damage_type: { name: 'Slashing' }, properties: [{ property: { name: 'Versatile' } }] } };
+  const o2 = P.objetPlat(v2);
+  ok(o2.category === 'Weapon' && o2.cost === '15 gp' && o2.weight === 3 && o2.damage_type === 'Slashing' && o2.properties[0] === 'Versatile',
+     'objet Open5e → schéma local');
+  const ft = P.depuisFormulaire('feats', { name: 'Grit' });
+  ok(ft.cat === 'General' && ft.desc === '' && ft.prereq === '', 'don : catégorie et champs par défaut');
+
+  /* Formulaire HTML : valeurs échappées, rien d'injecté. */
+  const h = P.formulaireHtml('feats', { name: '"><img src=x onerror=alert(1)>', cat: 'Origin', desc: '</textarea><b>x' });
+  ok(!h.includes('<img') && !h.includes('</textarea><b>'), 'formulaire : valeurs échappées');
+  ok(h.includes('<option value="Origin" selected>'), 'formulaire : liste déroulante préremplie');
+
+  /* Les dons du DM screen = ceux du compendium des joueurs. */
+  const Rx = staged('js/rules-2024.js');
+  const Cp = staged('js/compendium.js');
+  const R = new Function(Rx + ';return { ORIGIN_FEATS, GENERAL_FEATS, FEATURE_CHOICES, livreSource };')();
+  const { _dons } = new Function(Rx + ';' + extract(Cp, 'const CATS_DONS') + extract(Cp, 'function _dons()') + ' return { _dons };')();
+  eq(JSON.stringify(P.donsDepuisRegles(R)), JSON.stringify(_dons()), 'dons : même liste dans l éditeur du MJ et chez les joueurs');
+  const listeObj = (Cp.match(/const ITEMS_LOCAUX = (\[[^\]]*\])/) || [])[1];
+  eq(JSON.stringify(eval(listeObj)), JSON.stringify(P.FICHIERS_OBJETS), 'objets : mêmes fichiers locaux des deux côtés');
+
+  /* Branchements. */
+  const Dm = staged('dm.html'), Jx = staged('joueurs.html'), Sw = staged('service-worker.js');
+  ok(Dm.includes('<script src="js/compendium-perso.js"></script>') && Jx.includes('<script src="js/compendium-perso.js"></script>'),
+     'compendium maison : chargé par les deux pages');
+  ok(Dm.indexOf('js/monsters.js') < Dm.indexOf('js/compendium-perso.js'), 'DM screen : après le bestiaire');
+  ok(Sw.includes("'js/compendium-perso.js'"), 'service worker : compendium maison en précache');
+  ok(Dm.includes('id="cpe-overlay"') && Dm.includes('id="btn-compendium-mj"') && Dm.includes('id="best-edit"'), 'DM screen : éditeur, bouton, « Modifier » dans le bestiaire');
+  ok(/_bestListe = bestiaireAvecPerso\(await Bestiaire\.charger\(\)\)/.test(Dm), 'DM screen : le bestiaire inclut les monstres maison');
+  ok(Dm.includes("await sauverJoueurMJ(moi());") && Dm.includes('d.compendiumPerso = {}'), 'DM screen : rangé sur la fiche du MJ');
+  ok(Cp.includes('await _poserListe(tab, liste);') && Cp.includes('await _poserListe(tab, persisted);')
+     && Cp.includes('await _poserListe(tab, _cache[tab]);') && Cp.includes('await _poserListe(tab, _cache.feats);'),
+     'compendium joueur : les quatre chemins de chargement passent par la fusion');
+  eq((Cp.match(/_allItems = /g) || []).length, 1, 'compendium joueur : une seule affectation de la liste, dans _poserListe');
+  ok(Cp.includes('if (cached && cached.partielle)'), 'compendium joueur : une fiche abrégée ne s importe pas en compagnon');
+
+  /* La fusion du DM screen traite chaque entrée à part : deux entrées
+     ajoutées depuis deux onglets ne s'écrasent pas. */
+  const fus2 = new Function(Dm.slice(Dm.indexOf('const _baseMJ = {};'), Dm.indexOf('function poserBase(')) + ' return fusionMJ;')();
+  const base = { compendiumPerso: { monsters: { a: { _id: 'a', name: 'A' } } } };
+  const mine = JSON.parse(JSON.stringify(base)); mine.compendiumPerso.monsters.b = { _id: 'b', name: 'B' };
+  const serv = JSON.parse(JSON.stringify(base)); serv.compendiumPerso.monsters.c = { _id: 'c', name: 'C' };
+  eq(Object.keys(fus2(base, mine, serv).compendiumPerso.monsters).sort().join(','), 'a,b,c', 'DM screen : deux ajouts simultanés gardés');
+
+  /* Le joueur relit les entrées de son MJ à chaque ouverture du compendium. */
+  ok(Cp.includes('_persoPret(true);') && !/Date\.now\(\) - _persoTs/.test(Cp), 'compendium joueur : relu à chaque ouverture, sans délai d une minute');
+
+  /* L'éditeur prépare sorts et dons dès son ouverture, une seule lecture par onglet. */
+  ok(Dm.includes("['spells', 'feats'].forEach(cpeChargerOfficiels);"), 'DM screen : sorts et dons préchargés à l ouverture de l éditeur');
+  {
+    let appels = 0, resoudre;
+    const charger = new Function('CompendiumPerso', 'Bestiaire', '_cpeOfficiels', '_cpeOnglet', 'cpeRenderListe', 'cpeMajBoutons', 'dmToast',
+      extract(Dm, 'function cpeChargerOfficiels(onglet)') + ' return cpeChargerOfficiels;')(
+      { officiels: () => { appels++; return new Promise(r => { resoudre = r; }); } }, {}, {}, 'monsters', () => {}, () => {}, () => {});
+    charger('feats'); charger('feats');
+    eq(appels, 1, 'DM screen : un onglet en cours de chargement n est pas relu une deuxième fois');
+  }
+
+  /* Aperçu en direct sous le formulaire de monstre. */
+  ok(Dm.includes('id="cpe-apercu"') && /addEventListener\('input', \(\) => \{ clearTimeout\(ta\); ta = setTimeout\(cpeApercu/.test(Dm), 'DM screen : aperçu du monstre mis à jour pendant la saisie');
+
+  /* Les créatures déjà en jeu suivent la fiche corrigée, sans toucher à leurs PV. */
+  const majF = new Function('CompendiumPerso', 'Bestiaire', 'bestiaireAvecPerso', 'monsterStats', 'refreshOpenPanels', 'saveDmState',
+    extract(Dm, 'async function majFichesEnJeu(noms)') + ' return majFichesEnJeu;');
+  const stats = { 'goblin': { key: 'goblin', name: 'Goblin', hp: 7 }, 'perso-x': { key: 'perso-x', name: 'Goblin', hp: 7 }, 'orc': { key: 'orc', name: 'Orc', hp: 15 } };
+  const enJeu = { m1: { hp: 3, hpMax: 7, statKey: 'goblin' } };
+  let rafr = 0, sauv = 0;
+  const majFiches = majF(P, { charger: async () => [] },
+    () => [{ key: 'perso-x', name: 'Goblin', hp: 12 }, { key: 'orc', name: 'Orc', hp: 15 }], stats, () => rafr++, () => sauv++);
+  globalThis.__testMJ = Promise.resolve(globalThis.__testMJ).then(async () => {
+    const n = await majFiches(['goblin']);
+    eq(n, 2, 'DM screen : les deux fiches « Goblin » en jeu suivent la correction');
+    eq(stats.goblin.hp, 12, 'DM screen : la fiche en jeu prend la version corrigée');
+    eq(stats.goblin.key, 'goblin', 'DM screen : la fiche garde sa clé (les créatures la retrouvent)');
+    eq(stats.orc.hp, 15, 'DM screen : les autres fiches ne bougent pas');
+    eq(enJeu.m1.hp, 3, 'DM screen : les PV en jeu ne bougent pas');
+    ok(rafr === 1 && sauv === 1, 'DM screen : panneaux redessinés et état sauvegardé');
+    eq(await majFiches(['Personne']), 0, 'DM screen : rien en jeu, rien à faire');
+  });
+}
+
 /* ══════════ Modificateur de dégâts ══════════ */
 {
   const J = staged('joueurs.html');
@@ -5231,7 +5433,9 @@ function ok(cond, label) {
   /* Quitter l'onglet Monstres relancait leur chargement, qui ecrasait la liste
      de l'onglet ouvert (sorts, objets, dons) a son arrivee. */
   ok(/if \(_activeTab === 'monsters'\) _loadTab\('monsters'\);/.test(Cp), 'compendium : les monstres ne se chargent que sur leur onglet');
-  ok(/_cache\[tab\] = liste;[\s\S]{0,120}if \(_activeTab !== tab\) return;/.test(Cp), 'compendium : un chargement fini en retard n ecrase pas l onglet ouvert');
+  ok(/_cache\[tab\] = liste;[\s\S]{0,120}await _poserListe\(tab, liste\);/.test(Cp)
+     && /const liste = await _avecPerso\(tab, officielles\);\s+if \(_activeTab !== tab\) return false;/.test(Cp),
+     'compendium : un chargement fini en retard n ecrase pas l onglet ouvert');
 }
 
 /* ══════════ Compendium : objets magiques du SRD ══════════ */
