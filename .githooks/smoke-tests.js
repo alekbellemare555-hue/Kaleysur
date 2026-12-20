@@ -171,6 +171,17 @@ function ok(cond, label) {
     extract(J, 'function abrevAbil(k)'),
     extract(J, 'function abilTexte(t)'),
     extract(J, 'function applyLevelUp(c, plan, choices)'),
+    extract(J, 'const SKILLS'),
+    extract(J, 'function mineursDesChoix(className, choix)'),
+    extract(J, 'function classePlanParDefaut(c)'),
+    extract(J, 'function niveauAtteint(c)'),
+    extract(J, 'function competencesExpertisables(c)'),
+    extract(J, 'function quotasSortsMontee(plan, sousClasse, choixCapacites)'),
+    extract(J, 'function optionsSortsMontee(c, plan, quotas, liste)'),
+    extract(J, 'function choixDepuisLigne(c, plan, row, liste)'),
+    extract(J, 'function manquesLigne(c, plan, row, liste, choix)'),
+    extract(J, 'function ajouterSortsChoisis(c, noms, classe, liste)'),
+    extract(J, 'function simulerPlan(c, rows, liste)'),
     extract(J, 'function applyStartingGear(c, className, items)'),
     extract(J, 'function startingMaxHp(c, hitDie, speciesEffects)'),
     extract(J, 'function startingSpellHint(className)'),
@@ -2298,7 +2309,7 @@ function ok(cond, label) {
     eq([fs1.level, fs1.degat, fs1.typeDegat], ['3', '8d6', 'Fire'], 'ficheSort : niveau et degats lus');
 
     /* Branchements. */
-    ok(/const sortsAjoutes = await completerSortsAuto\(C\(\), \{ silencieux: true \}\);/.test(J), 'montee de niveau : sorts ajoutes');
+    ok(/const sortsAjoutes = await completerSortsAuto\(c, \{ silencieux: true \}\);/.test(J) && J.includes('async function terminerMontee(res, plan, choisis, liste)'), 'montee de niveau : sorts ajoutes');
     ok(/completerSortsAuto\(c, \{ silencieux: true \}\)\.then\(aj => \{?\s+finishCreate\(id/.test(J), 'creation : sorts ajoutes');
     ok(J.includes('id="btn-sorts-auto"'), 'fiche : bouton des sorts de classe et d espece');
   }
@@ -2369,7 +2380,7 @@ function ok(cond, label) {
     ok(/doublons\.forEach\(k => wizSkills\.delete\(k\)\);/.test(J), 'createur : competence en double avec l historique rendue');
     ok(J.includes('id="wiz-level"') && /window\._monteeGuidee = \{ id, cible \};/.test(J), 'createur : niveau de depart superieur a 1');
     ok(/const pr = multiclassPrereqCheck\(c, n\);/.test(J), 'montee : prerequis de multiclassage dans la liste');
-    ok(/function renderLvlSpells\(\)/.test(J) && /cc\.spells\.push\(ficheSort\(it, \{ prepared: !livre \}\)\)/.test(J), 'montee : sorts choisis dans la modale');
+    ok(/function renderLvlSpells\(\)/.test(J) && /c\.spells\.push\(ficheSort\(it, \{ prepared: !livre \}\)\)/.test(J), 'montee : sorts choisis dans la modale');
     ok(/\$\('lvlup-feat-desc'\)\.innerHTML = '';\s+\$\('lvlup-feat-abil'\)\.innerHTML = '';/.test(J), 'montee : description du don precedent effacee');
     ok(/c\[sel\.dataset\.skill\] = parseInt\(sel\.value\) \|\| 0;/.test(J), 'editeur MJ : l Expertise n est plus effacee');
     ok(/const avgHp = \(i === 0 \? hitDieNum \+ conMod : Math\.floor\(hitDieNum\/2\)\+1\+conMod\) \+ bonusPv;/.test(J), 'plan : PV avec le bonus d espece');
@@ -3186,6 +3197,93 @@ function ok(cond, label) {
     eq(c.levelPlan.rows[3].cls, 'Rogue', 'journal : classe du niveau 4');
     eq(c.levelPlan.rows[3].hp, 7, 'journal : PV gagnés');
     eq(c.levelPlan.rows[3].asi, '+1 DEX / +1 CON', 'journal : décision ASI');
+  }
+
+  /* ── Level Plan : un niveau prévu s'applique tel quel ── */
+  {
+    const ligneVide = () => ({ cls:'', hp:null, asi:'', spells:'', notes:'' });
+    const plan20 = (over) => Array(20).fill(null).map((x, i) => Object.assign(ligneVide(), (over || {})[i] || {}));
+
+    // ASI : rien de choisi → manque ; +1/+1 choisi → rien ne manque, et c'est ce qui s'applique
+    const ro = hero({ classes:[{classe:'Rogue',sousClasse:'Assassin',niveau:3}], dex:16, con:14 });
+    const pRo = planLevelUp(ro, 'Rogue');
+    ok(manquesLigne(ro, pRo, {}, null).includes('Ability Score Improvement'), 'plan : un ASI vide manque');
+    eq(manquesLigne(ro, pRo, { asiMode:'abil', asiA:'dex', asiB:'con' }, null), [], 'plan : ASI choisi, rien ne manque');
+    const chRo = choixDepuisLigne(ro, pRo, { hp:6, asiMode:'abil', asiA:'dex', asiB:'con' }, null);
+    eq([chRo.hp, chRo.asiA, chRo.asiB], [6, 'dex', 'con'], 'plan : la ligne devient les choix d applyLevelUp');
+    applyLevelUp(ro, pRo, chRo);
+    eq([ro.dex, ro.con, ro.classes[0].niveau], [17, 15, 4], 'plan : appliqué tel que prévu');
+    // Un score déjà à 20 ne peut pas recevoir l'ASI prévu
+    const fort = hero({ classes:[{classe:'Fighter',sousClasse:'Champion',niveau:3}], for:20 });
+    ok(manquesLigne(fort, planLevelUp(fort, 'Fighter'), { asiMode:'abil', asiA:'for' }, null).includes('Ability Score Improvement'),
+       'plan : un +2 sur un score à 20 est signalé');
+
+    // Don : un don à +1 demande sa caractéristique
+    const athl = Object.keys(GENERAL_FEATS).find(n => GENERAL_FEATS[n].asi && !GENERAL_FEATS[n].epic && abilKeysFromFeat(GENERAL_FEATS[n].abil).length > 1);
+    ok(manquesLigne(ro, planLevelUp(hero({ classes:[{classe:'Rogue',sousClasse:'Assassin',niveau:3}] }), 'Rogue'), { asiMode:'feat', feat: athl }, null).includes('Feat +1 ability'),
+       'plan : un don à +1 sans caractéristique manque');
+    const r3 = hero({ classes:[{classe:'Rogue',sousClasse:'Assassin',niveau:3}] });
+    eq(manquesLigne(r3, planLevelUp(r3, 'Rogue'), { asiMode:'feat', feat: athl, featAbil: abilKeysFromFeat(GENERAL_FEATS[athl].abil)[0] }, null), [],
+       'plan : don et caractéristique choisis');
+
+    // Sous-classe : exigée au niveau 3, une sous-classe inconnue est ignorée
+    const g2 = hero({ classes:[{classe:'Fighter',sousClasse:'',niveau:2}] });
+    ok(manquesLigne(g2, planLevelUp(g2, 'Fighter'), {}, null).includes('Subclass'), 'plan : la sous-classe du niveau 3 manque');
+    eq(choixDepuisLigne(g2, planLevelUp(g2, 'Fighter', { subclass:'Bidon' }), { sub:'Bidon' }, null).subclass, '', 'plan : sous-classe inconnue ignorée');
+
+    // Simulation : chaque niveau voit ceux d'avant (sous-classe, ASI), le personnage n'est pas touché
+    const sim0 = hero({ classes:[{classe:'Fighter',sousClasse:'',niveau:2}], for:15, pvMax:22 });
+    const pBM = planLevelUp(sim0, 'Fighter', { subclass:'Battle Master' });
+    const fcBM = {};
+    pBM.featureChoices.forEach(f => { fcBM[f.name] = f.options.slice(0, f.pick); });
+    const rowsSim = plan20({ 2: { cls:'Fighter', sub:'Battle Master', fc: fcBM }, 3: { cls:'Fighter', asiMode:'abil', asiA:'for' } });
+    const sim = simulerPlan(sim0, rowsSim, null);
+    ok(sim[0] === null && sim[1] === null, 'simulation : les niveaux atteints sont ignorés');
+    eq(sim[2].manques, [], 'simulation : niveau 3 complet (sous-classe et ses choix)');
+    eq(sim[3].plan.subName, 'Battle Master', 'simulation : le niveau 4 connaît la sous-classe du 3');
+    eq(sim[3].scores.for, 15, 'simulation : scores d avant l ASI au niveau 4');
+    eq(sim[4].scores.for, 17, 'simulation : le niveau 5 voit l ASI du 4');
+    eq(sim[4].plan.totalBefore, 4, 'simulation : le niveau 5 part du 4');
+    eq([sim0.classes[0].niveau, sim0.for, sim0.pvMax, sim0.classes[0].sousClasse], [2, 15, 22, ''], 'simulation : le personnage réel ne bouge pas');
+    eq(niveauAtteint(sim0), 2, 'niveau atteint');
+    const simSans = simulerPlan(sim0, plan20({}), null);
+    ok(simSans[2].manques.includes('Subclass') && simSans[2].sousClasseAuNiveau === null, 'simulation : sous-classe demandée au niveau 3');
+    ok(!simSans[3].manques.includes('Subclass') && simSans[3].sousClasseAuNiveau === 3, 'simulation : les niveaux suivants renvoient au niveau 3');
+    eq(classePlanParDefaut(sim0), 'Fighter', 'classe par défaut du plan');
+
+    // Expertise : parmi les compétences maîtrisées
+    const r5 = hero({ classes:[{classe:'Rogue',sousClasse:'Assassin',niveau:5}], acrobaties:1, animaux:1, arcanes:2 });
+    const pR6 = planLevelUp(r5, 'Rogue');
+    ok(pR6.expertiseCount > 0, 'Roublard 6 : Expertise');
+    eq(competencesExpertisables(r5), ['acrobaties', 'animaux'], 'expertise : seulement les compétences maîtrisées, pas déjà doublées');
+    ok(manquesLigne(r5, pR6, { asiMode:'abil', exp:['acrobaties'] }, null).includes('Expertise'), 'plan : expertise incomplète');
+    eq(choixDepuisLigne(r5, pR6, { exp:['arcanes', 'acrobaties', 'animaux'] }, null).expertise, ['acrobaties', 'animaux'],
+       'plan : une compétence déjà en expertise est écartée');
+
+    // Sorts : grimoire du Magicien, quota, liste absente, ajout non préparé
+    const liste = [
+      { name:'Shield', level:1, classes:['Wizard'] }, { name:'Sleep', level:1, classes:['Wizard'] },
+      { name:'Fireball', level:3, classes:['Wizard'] }, { name:'Fire Bolt', level:0, classes:['Wizard'] },
+    ];
+    const w1 = hero({ classes:[{classe:'Wizard',sousClasse:'',niveau:1}], spells:[] });
+    const pW2 = planLevelUp(w1, 'Wizard');
+    const chW = choixDepuisLigne(w1, pW2, {}, liste);
+    eq(chW.quotas.sorts, 2, 'Magicien 2 : deux sorts de grimoire');
+    eq(chW.optionsSorts.sorts.options, ['Shield', 'Sleep'], 'Magicien 2 : sorts de niveau 1 seulement');
+    ok(manquesLigne(w1, pW2, {}, liste).includes('Spellbook'), 'plan : grimoire à remplir');
+    ok(manquesLigne(w1, pW2, {}, null).includes('Spells'), 'plan : sans la liste des sorts, on ne peut pas conclure');
+    eq(manquesLigne(w1, pW2, { sorts:{ sorts:['Shield','Sleep','Fireball'] } }, liste), [], 'plan : grimoire rempli (un sort hors niveau écarté)');
+    eq(ajouterSortsChoisis(w1, ['Shield', 'Inconnu', 'Shield'], 'Wizard', liste), ['Shield'], 'sorts choisis : un seul Shield, l inconnu ignoré');
+    eq(w1.spells[0].prepared, false, 'sorts choisis : un sort de grimoire n est pas préparé d office');
+  }
+
+  /* Le câblage : le bouton du plan, la fenêtre pré-remplie, un seul chemin d'écriture. */
+  {
+    ok(/id="lvlp-apply"/.test(J) && /await appliquerNiveauPrevu\(\)/.test(J), 'Level Plan : bouton Apply branché');
+    ok(/await terminerMontee\(res, plan,\s+\[\.\.\.\(sortPick\.mineurs/.test(J), 'Level Up : même fin de montée que le bouton du plan');
+    ok(J.includes("chosenSub = prevu?.sub || '';") && J.includes('asiPrevu = prevu ?'), 'Level Up : pré-remplie avec le plan');
+    ok(J.includes("remettre('lvlup-feat', garde.feat);"), 'Level Up : les menus d ASI gardent leur valeur au rendu suivant');
+    ok(J.includes('try { simul = simulerPlan(c, rows, listeSortsPlan); } catch'), 'Level Plan : une simulation en erreur ne vide pas l onglet');
   }
 
   /* -- Encombrement : capacite, poids des pieces, total de l'inventaire -- */

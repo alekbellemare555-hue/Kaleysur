@@ -3086,6 +3086,30 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
   resize: vertical; min-height: 50px; font-family: inherit; transition: border-color 0.15s;
 }
 .lvlrow-textarea:focus { outline: none; border-color: var(--gold-dark); }
+/* Niveau suivant : ce qui est prévu, ce qui manque, le bouton qui l'applique */
+.lvlplan-next {
+  display: flex; align-items: center; gap: 0.6rem 0.9rem; flex-wrap: wrap;
+  background: rgba(201,169,110,0.07); border: 1px solid var(--gold-dark, #8a6e1a);
+  border-radius: 6px; padding: 0.6rem 0.85rem; margin-bottom: 0.85rem;
+}
+.lvlplan-next-txt { flex: 1 1 16rem; min-width: 0; font-size: 0.8rem; line-height: 1.5; color: var(--j-text, #e2cfa0); }
+.lvlplan-next-txt strong { color: var(--gold, #c9a96e); font-family: 'Cinzel', serif; }
+.lvlplan-next-dim { color: var(--text-dim); font-size: 0.9em; }
+.lvlplan-next-todo { color: var(--gold, #c9a96e); font-size: 0.74rem; }
+.lvlplan-next-ok { color: #7ac0a0; font-size: 0.74rem; }
+.lvlplan-next-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.lvlrow.next { border-color: rgba(201,169,110,0.55); }
+.lvlrow.done .lvlrow-num { color: var(--text-dim); }
+.lvlrow-todo {
+  font-size: 0.6rem; color: var(--gold, #c9a96e); border: 1px solid rgba(201,169,110,0.4);
+  border-radius: 99px; padding: 0 0.35rem; margin-right: 0.35rem; white-space: nowrap;
+}
+.lvlrow-ready { color: #7ac0a0; font-weight: 700; margin-right: 0.35rem; }
+.lvlrow-asi-note { font-size: 0.74rem; color: var(--text-dim); margin-top: 0.3rem; }
+.lvlrow-warn { font-size: 0.76rem; color: #d9a441; }
+.lvlrow-sub-title { font-size: 0.72rem; color: var(--j-text, #e2cfa0); margin: 0.45rem 0 0.1rem; }
+.lvlrow-feat-abil { display: flex; align-items: center; gap: 0.45rem; margin: 0.4rem 0; font-size: 0.76rem; color: var(--text-dim); }
+.lvlrow-feat-abil .lvlrow-feat-select { width: auto; }
 @media (max-width: 640px) {
   #tab-lvlup { padding: 0.6rem 0.6rem 3rem; }
   .lvlrow-hd { grid-template-columns: 36px 1fr 30px auto 22px; }
@@ -9709,6 +9733,104 @@ function renderLvlupTab() {
 
   prerempliPlan(rows, charClasses);
 
+  /* ── Niveaux à venir : rejoués sur une copie du personnage (simulerPlan),
+     chacun avec ses options réelles et ce qu'il reste à y choisir. ── */
+  const depart = niveauAtteint(c);
+  const listeSortsPlan = typeof _sorts2024Cache !== 'undefined' ? _sorts2024Cache : null;
+  if (!listeSortsPlan && typeof chargerSorts2024 === 'function')
+    chargerSorts2024().then(() => {
+      if (document.querySelector('.tab-btn.active')?.dataset.tab === 'lvlup') renderLvlupTab();
+    }).catch(() => {});
+  let simul = [];
+  /* Une erreur ici ne doit pas vider l'onglet : il retombe sur l'affichage simple. */
+  try { simul = simulerPlan(c, rows, listeSortsPlan); } catch (e) { console.warn('Level Plan :', e); simul = []; }
+  const ABIL_PLAN = [['for','STR'],['dex','DEX'],['con','CON'],['int','INT'],['sag','WIS'],['cha','CHA']];
+  const libComp = k => (typeof SKILLS !== 'undefined' && SKILLS.find(s => s.key === k)?.label) || k;
+  const cleComp = l => (typeof SKILLS !== 'undefined' && SKILLS.find(s => s.label === l)?.key) || l;
+
+  /* Les choix d'un niveau à venir, comme dans la fenêtre Level Up. */
+  function blocsPrevus(i, row, S, d) {
+    const p = S.plan, ch = S.choix;
+    let h = '';
+    if (p.prereq && !p.prereq.ok)
+      h += `<div class="lvlrow-section lvlrow-warn">${ic('warn')} Multiclassing prerequisites not met — ${esc(p.prereq.missing.join(' ; '))}.</div>`;
+    if (p.needsSubclass && S.sousClasseAuNiveau)
+      h += `<div class="lvlrow-section lvlrow-asi-note">${esc(p.className)} subclass: choose it at level ${S.sousClasseAuNiveau} first — its features will show here.</div>`;
+    else if (p.needsSubclass) {
+      h += `<div class="lvlrow-section"><div class="lvlrow-sec-title">Subclass <span class="lvlrow-spl-gain">required at ${esc(p.className)} 3</span></div>
+        <select class="lvlrow-feat-select" data-psub="${i}"><option value="">— Choose —</option>${p.subOptions.map(s =>
+          `<option value="${esc(s)}"${titreUA(s)}${s === ch.subclass ? ' selected' : ''}>${esc(nomUA(s))}</option>`).join('')}</select></div>`;
+    }
+    if (p.isAsi) {
+      const enDon = ch.asiMode === 'feat';
+      let corps;
+      if (!enDon) {
+        const optAbil = sel => ABIL_PLAN.map(([k, l]) => {
+          const v = S.scores[k];
+          return `<option value="${k}"${sel === k ? ' selected' : ''}${v >= 20 ? ' disabled' : ''}>${l} ${v}${v >= 20 ? ' (max)' : v === 19 ? ' (+1 max)' : ''}</option>`;
+        }).join('');
+        const a = ch.asiA, b = ch.asiB;
+        const note = !a ? 'Pick at least one ability.'
+          : (b && b !== a) ? `+1 ${abrevAbil(a)} and +1 ${abrevAbil(b)}`
+          : S.scores[a] === 19 ? `${abrevAbil(a)} is 19: a +2 stops at 20 — pick a second ability for the other +1.`
+          : `+2 ${abrevAbil(a)}`;
+        corps = `<div class="lvlup-asi-row">
+            <select class="lvlrow-feat-select" data-pasi="a" data-pri="${i}" aria-label="Level ${i + 1} ability increase"><option value="">— +2 here, or +1/+1 —</option>${optAbil(a)}</select>
+            <select class="lvlrow-feat-select" data-pasi="b" data-pri="${i}" aria-label="Level ${i + 1} second ability"><option value="">— none (so +2) —</option>${optAbil(b)}</select>
+          </div><div class="lvlrow-asi-note">${esc(note)}</div>`;
+      } else {
+        const opt = fn => `<option value="${esc(fn)}"${titreUA(fn)}${fn === ch.feat ? ' selected' : ''}>${esc(fn)}</option>`;
+        const generaux = donsDisponibles(p.totalAfter).filter(f => f !== 'Ability Score Improvement');
+        const origines = Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {});
+        const classesApres = Object.entries(d.clsCnt || {}).map(([classe, niveau]) => ({ classe, niveau }));
+        const styles = typeof donsStyleDisponibles === 'function' ? donsStyleDisponibles(classesApres, S.stylesPris) : [];
+        const f = ch.feat ? ficheDon(ch.feat) : null;
+        const plafond = f?.epic ? 30 : 20;
+        const abil = f?.asi ? abilKeysFromFeat(f.abil).map(k =>
+          `<option value="${k}"${k === ch.featAbil ? ' selected' : ''}${S.scores[k] >= plafond ? ' disabled' : ''}>${abrevAbil(k)} ${S.scores[k]}</option>`).join('') : '';
+        corps = `<select class="lvlrow-feat-select" data-pfeat="${i}" aria-label="Level ${i + 1} feat"><option value="">— Choose a feat —</option>
+            <optgroup label="General feats">${generaux.map(opt).join('')}</optgroup>
+            <optgroup label="Origin feats">${origines.map(opt).join('')}</optgroup>
+            ${styles.length ? `<optgroup label="Fighting Style feats">${styles.map(opt).join('')}</optgroup>` : ''}</select>
+          ${abil ? `<div class="lvlrow-feat-abil"><span>+1 in</span><select class="lvlrow-feat-select" data-pfeatabil="${i}"><option value="">— Choose —</option>${abil}</select></div>` : ''}
+          ${f ? `<div class="lvlrow-feat-desc">${f.prereq ? `<div class="feat-tags"><span class="feat-tag prereq">Prerequisite: ${esc(f.prereq)}</span></div>` : ''}${esc(f.desc || '')}</div>` : ''}`;
+      }
+      h += `<div class="lvlrow-section"><div class="lvlrow-sec-title">⬆ ${p.isEpic ? 'Epic Boon or feat' : 'Ability Score Improvement or feat'}</div>
+        <div class="lvlup-asi-tabs">
+          <button type="button" class="lvlup-tab${enDon ? '' : ' active'}" data-pasimode="${i}" data-mode="abil">Abilities</button>
+          <button type="button" class="lvlup-tab${enDon ? ' active' : ''}" data-pasimode="${i}" data-mode="feat">Feat</button>
+        </div>${corps}</div>`;
+    }
+    (p.featureChoices || []).forEach(f => {
+      h += `<div class="lvlrow-section"><div class="lvlrow-sec-title">${esc(f.name)} <span class="lvlrow-spl-gain">${f.pick > 1 ? 'choose ' + f.pick : 'choose one'}</span></div>
+        <div class="cf-fc-selects">${menusChoixHtml(f.name, f, ch.featureChoices[f.name] || [], `data-pfc="${esc(f.name)}" data-pri="${i}"`)}</div></div>`;
+    });
+    if (p.expertiseCount) {
+      const opts = S.expertisables.map(libComp);
+      const desc = {};
+      opts.forEach(l => { desc[l] = 'Your proficiency bonus is doubled for this skill.'; });
+      h += `<div class="lvlrow-section"><div class="lvlrow-sec-title">Expertise <span class="lvlrow-spl-gain">${p.expertiseCount} skill${p.expertiseCount > 1 ? 's' : ''}</span></div>`
+        + (opts.length
+            ? `<div class="cf-fc-selects">${menusChoixHtml('Expertise', { pick: p.expertiseCount, options: opts, desc }, ch.expertise.map(libComp), `data-pexp="${i}"`)}</div>`
+            : `<div class="lvlrow-asi-note">No proficient skill to double yet.</div>`)
+        + `</div>`;
+    }
+    const q = ch.quotas;
+    if (q.mineurs || q.sorts || q.bonusMineurs) {
+      let corps = '';
+      if (!ch.optionsSorts) corps = '<div class="lvlrow-asi-note">Loading the spell list…</div>';
+      else [['mineurs', 'Cantrips'], ['sorts', p.className === 'Wizard' ? 'Spellbook' : 'Spells'], ['bonusMineurs', q.bonus?.titre || 'Cantrips']]
+        .forEach(([k, titre]) => {
+          const o = ch.optionsSorts[k];
+          if (!q[k] || !o) return;
+          corps += `<div class="lvlrow-sub-title">${esc(titre)} <span class="lvlrow-spl-gain">choose ${q[k]}</span></div>
+            <div class="cf-fc-selects">${menusChoixHtml(titre, { pick: q[k], options: o.options, desc: o.desc, libelle: o.libelle }, ch.sorts[k], `data-psp="${k}" data-pri="${i}"`)}</div>`;
+        });
+      h += `<div class="lvlrow-section"><div class="lvlrow-sec-title">${ic('book')} Spells to learn</div>${corps}</div>`;
+    }
+    return h;
+  }
+
   /* ── Per-row calculations ── */
   const KNOWN_SPL_CLS  = ['Bard','Ranger','Sorcerer','Warlock'];
   const ordinals = ['','1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
@@ -9805,7 +9927,26 @@ function renderLvlupTab() {
       <button class="btn btn-sm" id="lvlp-avg-all"  style="background:rgba(100,200,150,0.07);border:1px solid rgba(100,200,150,0.3);color:#7ac0a0;">⊘ Average All</button>
       <button class="btn btn-sm" id="lvlp-reset"    style="background:none;border:1px solid #444;color:var(--text-label);">↺ Reset</button>
     </div>
-  </div>`;
+  </div>` + bandeauProchain();
+
+  /* Le prochain niveau : ce qui est prévu, ce qui manque, et le bouton qui l'applique. */
+  function bandeauProchain() {
+    const S = simul[depart];
+    if (depart >= 20 || !S) return '';
+    if (!S.plan?.ok) return `<div class="lvlplan-next"><div class="lvlplan-next-txt">${ic('warn')} Level ${depart + 1}: ${esc(S.plan?.error || '')}</div></div>`;
+    const p = S.plan;
+    const titre = p.isNewClass ? `${esc(nomUA(p.className))} 1 <span class="lvlplan-next-dim">(multiclass)</span>` : `${esc(nomUA(p.className))} ${p.toLevel}`;
+    const etat = S.manques.length
+      ? `<span class="lvlplan-next-todo">Still to choose: ${esc(S.manques.join(', '))}</span>`
+      : `<span class="lvlplan-next-ok">✓ Everything is planned — one click applies it.</span>`;
+    return `<div class="lvlplan-next">
+      <div class="lvlplan-next-txt"><strong>Next: level ${depart + 1}</strong> — ${titre}${p.subName ? ' · ' + esc(nomUA(p.subName)) : ''}<br>${etat}</div>
+      <div class="lvlplan-next-btns">
+        <button class="btn btn-sm" id="lvlp-see-next" type="button">Plan it ▾</button>
+        <button class="btn btn-sm btn-gold" id="lvlp-apply" type="button" title="${S.manques.length ? 'Opens the Level Up window with your plan filled in' : 'Applies level ' + (depart + 1) + ' exactly as planned'}">⬆ ${S.manques.length ? 'Level up…' : 'Apply level ' + (depart + 1)}</button>
+      </div>
+    </div>`;
+  }
 
   /* ── Level rows ── */
   const ALL_CLASSES = Object.keys(DND_CLASSES).sort();
@@ -9815,10 +9956,17 @@ function renderLvlupTab() {
     const d    = rowData[i];
     const isOpen = openSet.has(i);
     const lvl  = i + 1;
+    /* Niveau à venir : ses capacités (sous-classe comprise) et ses choix viennent de la simulation. */
+    const S      = simul[i];
+    const futur  = !!(S && S.plan?.ok && S.choix);
+    const featsLigne = futur ? S.plan.newFeatures : d.features;
+    /* Un niveau à venir replié n'a pas de corps : ses menus de sorts pèsent
+       lourd, on les construit à l'ouverture. */
+    const paresseux = futur && !isOpen;
 
     // Features preview for collapsed header
-    const featPreview = d.features.length > 0
-      ? d.features.map(f => `<span class="lvlrow-feat-tag${f.type==='asi'||f.type==='epic'?' asi-tag':''}">${f.name}</span>`).join('<span style="color:var(--text-label)"> · </span>')
+    const featPreview = featsLigne.length > 0
+      ? featsLigne.map(f => `<span class="lvlrow-feat-tag${f.type==='asi'||f.type==='epic'?' asi-tag':''}">${f.name}</span>`).join('<span style="color:var(--text-label)"> · </span>')
       : '<span style="color:var(--text-label);font-style:italic;">No features</span>';
 
     // HP chip in header
@@ -9835,11 +9983,11 @@ function renderLvlupTab() {
 
     // Body: features
     let bodyHtml = '';
-    if (d.features.length > 0) {
+    if (featsLigne.length > 0) {
       const typeLabel = t => t==='asi'?'ASI/Feat':t==='epic'?'Epic Boon':t==='subclass'?'Subclass':'Feature';
       bodyHtml += `<div class="lvlrow-section">
         <div class="lvlrow-sec-title">${esc(d.cls)} Features — ${esc(d.cls)} Lv ${d.classLv}${d.isMultiHere?' (multiclass)':''}</div>
-        ${d.features.map(f=>`<div class="lvlrow-feat-card" data-feat-card>
+        ${featsLigne.map(f=>`<div class="lvlrow-feat-card" data-feat-card>
           <div class="lvlrow-feat-card-name">${esc(f.name)} <span class="lvlup-type-badge lvlup-type-${f.type}">${typeLabel(f.type)}</span></div>
           <div class="lvlrow-feat-card-desc">${esc(f.desc)}</div>
         </div>`).join('')}
@@ -9860,8 +10008,11 @@ function renderLvlupTab() {
       </div>
     </div>`;
 
-    // Body: ASI — sélecteur de feat (PHB 2024) + note libre
-    if (d.isAsi) {
+    // Niveau à venir : sous-classe, ASI ou don, capacités, Expertise, sorts
+    if (futur && !paresseux) bodyHtml += blocsPrevus(i, row, S, d);
+
+    // Body: ASI — sélecteur de feat (PHB 2024) + note libre (niveaux déjà pris)
+    if (d.isAsi && !futur) {
       const opt = fn => `<option value="${esc(fn)}"${titreUA(fn)}>${esc(fn)}</option>`;
       /* Les dons d'origine sont valides a un ASI, comme dans la montee. */
       const stylesPlan = typeof donsStyleDisponibles === 'function'
@@ -9898,11 +10049,18 @@ function renderLvlupTab() {
       </div>`;
     }
 
-    // Body: Spell picks (known-spell classes)
-    if (d.hasKnown) {
+    // Body: Spell picks (known-spell classes) — au futur, seulement une ancienne note
+    if (d.hasKnown && (!futur || row.spells)) {
       bodyHtml += `<div class="lvlrow-section">
-        <div class="lvlrow-sec-title">${ic('book')} Spell Picks${d.gainsSorts ? ` <span class="lvlrow-spl-gain">${esc(d.gainsSorts)}</span>` : ''}</div>
+        <div class="lvlrow-sec-title">${ic('book')} ${futur ? 'Earlier spell note' : 'Spell Picks'}${d.gainsSorts ? ` <span class="lvlrow-spl-gain">${esc(d.gainsSorts)}</span>` : ''}</div>
         <textarea class="lvlrow-textarea" data-spl="${i}" placeholder="Spells to learn, cantrips to swap…">${esc(row.spells||'')}</textarea>
+      </div>`;
+    }
+    // Ancienne note d'ASI tapée avant les menus : gardée tant qu'elle n'est pas vide
+    if (futur && d.isAsi && row.asi) {
+      bodyHtml += `<div class="lvlrow-section">
+        <div class="lvlrow-sec-title">Earlier ASI note</div>
+        <textarea class="lvlrow-textarea" data-asi="${i}">${esc(row.asi)}</textarea>
       </div>`;
     }
 
@@ -9915,17 +10073,23 @@ function renderLvlupTab() {
     // Class options
     const clsOpts = ALL_CLASSES.map(cls=>`<option value="${cls}"${titreUA(cls)}${cls===d.cls?'selected':''}>${nomUA(cls)}</option>`).join('');
 
-    return `<div class="lvlrow${isOpen?' open':''}" data-ri="${i}">
+    /* État d'un niveau à venir : ce qu'il reste à y choisir. */
+    const etatLigne = !futur ? ''
+      : S.manques.length
+        ? `<span class="lvlrow-todo" title="Still to choose: ${esc(S.manques.join(', '))}">${S.manques.length} to choose</span>`
+        : `<span class="lvlrow-ready" title="Everything is planned">✓</span>`;
+
+    return `<div class="lvlrow${isOpen?' open':''}${i === depart ? ' next' : ''}${i < depart ? ' done' : ''}" data-ri="${i}"${paresseux ? ' data-lazy' : ''}>
       <div class="lvlrow-hd" data-hd="${i}">
         <div class="lvlrow-num">Lv ${lvl}</div>
         <select class="lvlrow-cls-sel" data-cls="${i}">${clsOpts}</select>
         <div class="lvlrow-die">${d.hitDie}</div>
         ${hpChip}
         <div class="lvlrow-pb">+${d.pb}</div>
-        <div class="lvlrow-feats">${featPreview}${slotPreview}</div>
+        <div class="lvlrow-feats">${etatLigne}${featPreview}${slotPreview}</div>
         <button class="lvlrow-expand-btn" data-exp="${i}" aria-label="Toggle level ${lvl}">▾</button>
       </div>
-      <div class="lvlrow-body">${bodyHtml}</div>
+      <div class="lvlrow-body">${paresseux ? '' : bodyHtml}</div>
     </div>`;
   }).join('');
 
@@ -9948,6 +10112,7 @@ function renderLvlupTab() {
     const now = new Set(c.levelPlan._open||[]);
     el.classList.contains('open') ? now.add(i) : now.delete(i);
     c.levelPlan._open = [...now];
+    if (el.classList.contains('open') && el.hasAttribute('data-lazy')) renderLvlupTab();
   };
   rowsCont.querySelectorAll('[data-exp]').forEach(btn =>
     btn.addEventListener('click', e => { e.stopPropagation(); toggleRow(+btn.dataset.exp); })
@@ -10051,6 +10216,58 @@ function renderLvlupTab() {
   rowsCont.querySelectorAll('[data-nts]').forEach(ta =>
     ta.addEventListener('input', () => { rows[+ta.dataset.nts].notes = ta.value; triggerSave(); })
   );
+
+  /* ── Choix prévus des niveaux à venir : chaque changement rejoue le plan ── */
+  const majLigne = (i, f) => { f(rows[i]); triggerSave(); renderLvlupTab(); };
+  rowsCont.querySelectorAll('[data-psub]').forEach(sel => sel.addEventListener('change', () =>
+    majLigne(+sel.dataset.psub, r => { r.sub = sel.value; })));
+  rowsCont.querySelectorAll('[data-pasimode]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    majLigne(+b.dataset.pasimode, r => { r.asiMode = b.dataset.mode; });
+  }));
+  rowsCont.querySelectorAll('[data-pasi]').forEach(sel => sel.addEventListener('change', () =>
+    majLigne(+sel.dataset.pri, r => { r[sel.dataset.pasi === 'a' ? 'asiA' : 'asiB'] = sel.value; })));
+  rowsCont.querySelectorAll('[data-pfeat]').forEach(sel => sel.addEventListener('change', () => {
+    const i = +sel.dataset.pfeat, sc = simul[i]?.scores || {};
+    majLigne(i, r => {
+      r.feat = sel.value;
+      /* La caractéristique du +1 : gardée si le don la propose, sinon la première qui peut encore monter. */
+      const f = ficheDon(sel.value), plafond = f?.epic ? 30 : 20;
+      const cles = f?.asi ? abilKeysFromFeat(f.abil) : [];
+      if (!cles.includes(r.featAbil) || (sc[r.featAbil] ?? 10) >= plafond)
+        r.featAbil = cles.find(k => (sc[k] ?? 10) < plafond) || '';
+    });
+  }));
+  rowsCont.querySelectorAll('[data-pfeatabil]').forEach(sel => sel.addEventListener('change', () =>
+    majLigne(+sel.dataset.pfeatabil, r => { r.featAbil = sel.value; })));
+  rowsCont.querySelectorAll('[data-pfc]').forEach(sel => sel.addEventListener('change', () => {
+    const i = +sel.dataset.pri, nom = sel.dataset.pfc, S = simul[i];
+    const f = (S?.plan?.featureChoices || []).find(x => x.name === nom);
+    majLigne(i, r => { r.fc = r.fc || {}; r.fc[nom] = choixApresMenu(S?.choix?.featureChoices?.[nom] || [], sel, f?.repetables); });
+  }));
+  rowsCont.querySelectorAll('[data-pexp]').forEach(sel => sel.addEventListener('change', () => {
+    const i = +sel.dataset.pexp, S = simul[i];
+    majLigne(i, r => { r.exp = choixApresMenu((S?.choix?.expertise || []).map(libComp), sel).map(cleComp); });
+  }));
+  rowsCont.querySelectorAll('[data-psp]').forEach(sel => sel.addEventListener('change', () => {
+    const i = +sel.dataset.pri, k = sel.dataset.psp, S = simul[i];
+    majLigne(i, r => {
+      r.sorts = Object.assign({ mineurs: [], sorts: [], bonusMineurs: [] }, r.sorts);
+      r.sorts[k] = choixApresMenu(S?.choix?.sorts?.[k] || [], sel);
+    });
+  }));
+
+  /* Bandeau du prochain niveau */
+  document.getElementById('lvlp-apply')?.addEventListener('click', async e => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try { await appliquerNiveauPrevu(); } finally { b.disabled = false; }
+  });
+  document.getElementById('lvlp-see-next')?.addEventListener('click', () => {
+    const el = rowsCont.querySelector(`[data-ri="${depart}"]`);
+    if (el && !el.classList.contains('open')) toggleRow(depart);
+    rowsCont.querySelector(`[data-ri="${depart}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
   /* ── Summary bar buttons ── */
   document.getElementById('lvlp-roll-all')?.addEventListener('click', () => {
@@ -11115,6 +11332,216 @@ function applyLevelUp(c, plan, choices) {
   if (topApres > topAvant) log.push(`Level ${topApres} spells unlocked`);
 
   return { ok:true, log, gain, totalLevel: getTotalLevel(c) };
+}
+
+/* ════════════════════════════════════════════════
+   NIVEAU PRÉVU DANS LE LEVEL PLAN
+   Chaque niveau à venir du plan porte les mêmes choix que la fenêtre Level Up :
+   sous-classe, ASI ou don, capacités à choix, Expertise, sorts. Le bouton
+   « Apply » de l'onglet les passe tels quels à applyLevelUp.
+   Ligne du plan : { cls, hp, sub, asiMode, asiA, asiB, feat, featAbil,
+                     fc: { 'Fighting Style': [...] }, exp: [clés], sorts: { mineurs, sorts, bonusMineurs } }
+   ════════════════════════════════════════════════ */
+
+/* Classe d'une ligne laissée vide : la première du personnage. */
+function classePlanParDefaut(c) {
+  return classesReelles(c)[0]?.classe || c?.classe || 'Fighter';
+}
+
+/* Niveau total réellement atteint : l'indice de la prochaine ligne du plan. */
+function niveauAtteint(c) {
+  return classesReelles(c).reduce((n, cl) => n + (parseInt(cl.niveau, 10) || 1), 0);
+}
+
+/* Compétences maîtrisées, donc éligibles à l'Expertise (règle 2024). */
+function competencesExpertisables(c) {
+  return (typeof SKILLS !== 'undefined' ? SKILLS : []).filter(sk => (parseInt(c?.[sk.key]) || 0) === 1).map(sk => sk.key);
+}
+
+/* Sorts à choisir à cette montée — même calcul que la fenêtre Level Up :
+   sorts mineurs (classe, plus Thaumaturge ou Magician), sorts préparés ou de
+   grimoire, et les deux sorts mineurs d'un style (Blessed Warrior…). */
+function quotasSortsMontee(plan, sousClasse, choixCapacites) {
+  const tl = typeof tiersLanceur === 'function' ? tiersLanceur(plan.className, sousClasse) : null;
+  const extras = mineursDesChoix(plan.className, choixCapacites || {});
+  const mineurs = (tl ? Math.max(0, tl.mineurs(plan.toLevel) - tl.mineurs(plan.fromLevel)) : (plan.cantripsGained || 0))
+    + extras.filter(x => x.cle === 'mineurs').reduce((t, x) => t + x.n, 0);
+  const bonus = extras.find(x => x.cle === 'bonusMineurs') || null;
+  return { mineurs, sorts: quotaNouveauxSorts(plan.className, plan.fromLevel, plan.toLevel, sousClasse),
+           bonusMineurs: bonus ? bonus.n : 0, bonus };
+}
+
+/* Sorts proposés pour chaque quota non nul ; null sans la liste des sorts. */
+function optionsSortsMontee(c, plan, quotas, liste) {
+  if (!liste) return null;
+  const sub = plan.subName || '';
+  const out = {};
+  if (quotas.mineurs) out.mineurs = sortsProposables(c, plan.className, sub, plan.toLevel, liste, true);
+  if (quotas.sorts) out.sorts = sortsProposables(c, plan.className, sub, plan.toLevel, liste, false);
+  if (quotas.bonus) {
+    const meme = quotas.bonus.classe === plan.className;
+    out.bonusMineurs = sortsProposables(c, quotas.bonus.classe, meme ? sub : '', meme ? plan.toLevel : 1, liste, true);
+  }
+  return out;
+}
+
+/* Les choix d'une ligne du plan, au format d'applyLevelUp (plus les sorts).
+   Tout est filtré sur ce qui est vraiment proposé à ce niveau ; une capacité
+   à choix que la ligne n'a pas touchée garde ce que la fiche a déjà. */
+function choixDepuisLigne(c, plan, row, liste) {
+  const r = row || {};
+  const fc = {};
+  (plan.featureChoices || []).forEach(f => {
+    const v = Array.isArray(r.fc?.[f.name]) ? r.fc[f.name] : getFeatureChoice(c, f.name, plan.className);
+    fc[f.name] = v.filter(x => f.options.includes(x)).slice(0, f.pick);
+  });
+  const elig = new Set(competencesExpertisables(c));
+  const quotas = quotasSortsMontee(plan, plan.subName || '', fc);
+  const optionsSorts = optionsSortsMontee(c, plan, quotas, liste);
+  const sorts = {};
+  ['mineurs', 'sorts', 'bonusMineurs'].forEach(k => {
+    const o = optionsSorts?.[k];
+    sorts[k] = o ? (r.sorts?.[k] || []).filter(n => o.options.includes(n)).slice(0, quotas[k]) : [];
+  });
+  const hp = parseInt(r.hp, 10);
+  return {
+    hp: hp > 0 ? hp : null,
+    subclass: plan.needsSubclass && plan.subOptions.includes(r.sub) ? r.sub : '',
+    asiMode: r.asiMode === 'feat' ? 'feat' : 'abil',
+    asiA: r.asiA || '', asiB: r.asiB || '',
+    feat: r.feat || '', featAbil: r.featAbil || '',
+    expertise: (r.exp || []).filter(k => elig.has(k)).slice(0, plan.expertiseCount || 0),
+    featureChoices: fc,
+    sorts, quotas, optionsSorts,
+  };
+}
+
+/* Ce qu'il reste à choisir sur une ligne avant de l'appliquer telle quelle.
+   Un quota plus grand que la liste proposée ne bloque pas : on demande ce qui existe. */
+function manquesLigne(c, plan, row, liste, choix) {
+  if (!plan?.ok) return [plan?.error || 'Invalid level'];
+  const ch = choix || choixDepuisLigne(c, plan, row, liste);
+  const out = [];
+  if (plan.needsSubclass && !ch.subclass) out.push('Subclass');
+  if (plan.isAsi) {
+    if (ch.asiMode === 'feat') {
+      const f = typeof ficheDon === 'function' ? ficheDon(ch.feat) : null;
+      if (!f) out.push(plan.isEpic ? 'Epic Boon or feat' : 'Feat');
+      else if (f.asi && !abilKeysFromFeat(f.abil).includes(ch.featAbil)) out.push('Feat +1 ability');
+    } else {
+      const auMax = k => (parseInt(scoreBase(c, k)) || 10) >= 20;
+      if (!ch.asiA || auMax(ch.asiA) || (ch.asiB && ch.asiB !== ch.asiA && auMax(ch.asiB))) out.push('Ability Score Improvement');
+    }
+  }
+  (plan.featureChoices || []).forEach(f => {
+    if (ch.featureChoices[f.name].length < Math.min(f.pick, f.options.length)) out.push(f.name);
+  });
+  if (plan.expertiseCount && ch.expertise.length < Math.min(plan.expertiseCount, competencesExpertisables(c).length)) out.push('Expertise');
+  const q = ch.quotas;
+  if (!ch.optionsSorts) { if (q.mineurs || q.sorts || q.bonusMineurs) out.push('Spells'); }
+  else [['mineurs', 'Cantrips'], ['sorts', plan.className === 'Wizard' ? 'Spellbook' : 'Spells'], ['bonusMineurs', q.bonus?.titre || 'Cantrips']]
+    .forEach(([k, lib]) => {
+      if (q[k] && ch.sorts[k].length < Math.min(q[k], ch.optionsSorts[k]?.options.length || 0)) out.push(lib);
+    });
+  return out;
+}
+
+/* Sorts choisis à une montée, ajoutés à la fiche. Grimoire : écrits dans le
+   livre, préparés au choix du joueur (son maximum ne monte que d'un par
+   niveau, pas de deux). Rend les noms ajoutés. */
+function ajouterSortsChoisis(c, noms, classe, liste) {
+  c.spells = c.spells || [];
+  const deja = new Set(c.spells.map(sp => normNomSort(sp.name)));
+  const ajoutes = [];
+  (noms || []).forEach(n => {
+    const it = (liste || []).find(sp => sp.name === n);
+    if (!it || deja.has(normNomSort(n))) return;
+    const livre = typeof SPELL_PREP_STYLE !== 'undefined' && SPELL_PREP_STYLE[classe]?.book && (it.level || 0) > 0;
+    c.spells.push(ficheSort(it, { prepared: !livre }));
+    deja.add(normNomSort(n));
+    ajoutes.push(n);
+  });
+  return ajoutes;
+}
+
+/* Le plan rejoué niveau par niveau sur une copie du personnage : chaque
+   niveau à venir voit la sous-classe, les caractéristiques, les maîtrises et
+   les sorts que les niveaux d'avant lui auront donnés. Rend, par ligne à
+   venir, son plan, ses choix retenus, ce qui manque et l'état d'avant
+   (scores, compétences éligibles) ; null pour les niveaux déjà atteints. */
+function simulerPlan(c, rows, liste) {
+  const copie = JSON.parse(JSON.stringify(c));
+  const parDefaut = classePlanParDefaut(c);
+  const depart = niveauAtteint(c);
+  /* Une sous-classe pas encore prévue n'est demandée qu'au premier niveau qui
+     l'exige : les suivants renvoient à lui au lieu de répéter le menu. */
+  const sousAttendue = {};
+  const out = [];
+  for (let i = 0; i < 20; i++) {
+    if (i < depart) { out.push(null); continue; }
+    const row = (rows || [])[i] || {};
+    const plan = planLevelUp(copie, row.cls || parDefaut, { subclass: row.sub });
+    if (!plan.ok) { out.push({ plan, manques: [plan.error] }); continue; }
+    const choix = choixDepuisLigne(copie, plan, row, liste);
+    let manques = manquesLigne(copie, plan, row, liste, choix);
+    let sousClasseAuNiveau = null;
+    if (plan.needsSubclass && !choix.subclass) {
+      if (sousAttendue[plan.className] != null) {
+        sousClasseAuNiveau = sousAttendue[plan.className] + 1;
+        manques = manques.filter(m => m !== 'Subclass');
+      } else sousAttendue[plan.className] = i;
+    }
+    out.push({
+      plan, choix, manques, sousClasseAuNiveau,
+      scores: Object.fromEntries(['for', 'dex', 'con', 'int', 'sag', 'cha'].map(k => [k, parseInt(scoreBase(copie, k)) || 10])),
+      expertisables: plan.expertiseCount ? competencesExpertisables(copie) : [],
+      stylesPris: typeof stylesDejaPris === 'function' ? stylesDejaPris(copie) : [],
+    });
+    const res = applyLevelUp(copie, plan, choix);
+    if (res.ok && liste) ajouterSortsChoisis(copie, [...choix.sorts.mineurs, ...choix.sorts.sorts, ...choix.sorts.bonusMineurs], plan.className, liste);
+  }
+  return out;
+}
+
+/* Après applyLevelUp : les sorts choisis, ceux que le niveau donne d'office,
+   puis la fiche redessinée et sauvée. Partagé par la fenêtre Level Up et le
+   bouton du Level Plan. */
+async function terminerMontee(res, plan, choisis, liste) {
+  const c = C();
+  if (choisis.length && liste) {
+    ajouterSortsChoisis(c, choisis, plan.className, liste);
+    res.log.push(`Spells: ${choisis.join(', ')}`);
+  }
+  /* Sorts du nouveau niveau (liste du Clerc, domaine, serment, patron…). */
+  const sortsAjoutes = await completerSortsAuto(c, { silencieux: true });
+  if (sortsAjoutes.length) res.log.push(`+${sortsAjoutes.length} spell${sortsAjoutes.length > 1 ? 's' : ''}`);
+  renderAll(); renderCharCards(); renderCharSelector(); triggerSave();
+  showToast(`⬆ Level ${res.totalLevel} — ${res.log.join(' · ')}`, '', sortsAjoutes.length ? 5000 : 2800);
+}
+
+/* Bouton « Apply » du Level Plan : le niveau suivant, avec ce que le plan a
+   prévu. S'il manque un choix, la fenêtre Level Up s'ouvre pré-remplie avec
+   le plan, et le joueur termine là. */
+async function appliquerNiveauPrevu() {
+  const c = C();
+  if (!c) return;
+  let liste = null;
+  try { liste = await chargerSorts2024(); } catch (e) { liste = null; }
+  const depart = niveauAtteint(c);
+  const row = c.levelPlan?.rows?.[depart];
+  if (!row) { showToast('Level 20 reached — nothing left to plan.', 'warn'); return; }
+  const plan = planLevelUp(c, row.cls || classePlanParDefaut(c), { subclass: row.sub });
+  if (!plan.ok) { showToast(plan.error, 'warn'); return; }
+  const ch = choixDepuisLigne(c, plan, row, liste);
+  const manques = manquesLigne(c, plan, row, liste, ch);
+  if (manques.length) {
+    showToast('Still to choose: ' + manques.join(', ') + ' — finish in the Level Up window.', 'warn', 4500);
+    if (typeof window.openLevelUpModal === 'function') window.openLevelUpModal();
+    return;
+  }
+  const res = applyLevelUp(c, plan, ch);
+  if (!res.ok) { showToast(res.error, 'warn'); return; }
+  await terminerMontee(res, plan, [...ch.sorts.mineurs, ...ch.sorts.sorts, ...ch.sorts.bonusMineurs], liste);
 }
 
 /* ── Ce qu'un lanceur doit encore choisir après la création ──
@@ -16595,6 +17022,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
   let fcPrerempli = {};           // les choix deja sur la fiche, au remplissage
   let sortPick = { mineurs: [], sorts: [] };   // sorts choisis dans la modale
   let listeSorts = null;                        // spells-2024.json, charge a la demande
+  let asiPrevu = null;            // ASI ou don prevu dans le Level Plan, pose au premier rendu
 
   /* Sorts a choisir pendant la montee : menus deroulants, comme les choix de
      capacites. Avant, un rappel renvoyait au compendium et le joueur devait
@@ -16782,6 +17210,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     // Sous-classe
     const subBlock = $('lvlup-sub-block');
     subBlock.style.display = plan.needsSubclass ? '' : 'none';
+    if (plan.needsSubclass && chosenSub && !plan.subOptions.includes(chosenSub)) chosenSub = '';
     if (plan.needsSubclass) {
       /* La liste se reconstruit a chaque passage : sans reposer la valeur, le
          choix disparaissait de l'ecran a l'instant ou on le faisait. */
@@ -16805,6 +17234,11 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       ? 'Epic Boon <span class="lvlup-req">or another feat</span>'
       : 'Ability Score Improvement <span class="lvlup-req">or feat</span>';
     if (plan.isAsi) {
+      /* Les menus se reconstruisent a chaque passage (chargement des sorts,
+         sous-classe…) : on garde ce qui y etait choisi, ou ce que le plan prevoit. */
+      const garde = asiPrevu || { a: $('lvlup-asi-a').value, b: $('lvlup-asi-b').value,
+                                  feat: $('lvlup-feat').value, featAbil: $('lvlup-feat-abil').value };
+      asiPrevu = null;
       // Une caractéristique déjà à 20 ne peut plus monter : on le dit au lieu de perdre le gain
       const opt = (sel) => ABIL.map(([k, l]) => {
         const v = parseInt(scoreBase(C(), k)) || 10;   // le score naturel : c'est lui que l'ASI monte
@@ -16831,6 +17265,14 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       $('lvlup-feat-desc').innerHTML = '';
       $('lvlup-feat-abil').innerHTML = '';
       $('lvlup-feat-abil-wrap').style.display = 'none';
+      const remettre = (id, v) => {
+        const s = $(id);
+        if (v && [...s.options].some(o => o.value === v && !o.disabled)) s.value = v;
+      };
+      remettre('lvlup-asi-a', garde.a);
+      remettre('lvlup-asi-b', garde.b);
+      remettre('lvlup-feat', garde.feat);
+      if ($('lvlup-feat').value) { peindreDon(); remettre('lvlup-feat-abil', garde.featAbil); }
       syncAsiNote();
     }
 
@@ -16886,7 +17328,8 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     }));
 
   // Description du don + caractéristique associée
-  $('lvlup-feat').addEventListener('change', () => {
+  $('lvlup-feat').addEventListener('change', peindreDon);
+  function peindreDon() {
     const f = ficheDon($('lvlup-feat').value);
     const wrap = $('lvlup-feat-abil-wrap');
     if (!f) { $('lvlup-feat-desc').innerHTML = ''; wrap.style.display = 'none'; return; }
@@ -16905,7 +17348,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
         return `<option value="${k}"${bloque ? ' disabled' : ''}>${abrevAbil(k)} ${v}${bloque ? ' (max)' : ''}</option>`;
       }).join('');
     } else wrap.style.display = 'none';
-  });
+  }
 
   /* Choisir sa sous-classe recalcule tout le plan. Elle apporte des
      emplacements de sorts (Eldritch Knight, Arcane Trickster), des capacites a
@@ -16983,25 +17426,9 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
        choix de capacite perdus, et un message qui ne dit pas ou reprendre. */
     if (!res.ok) { showToast(res.error, 'warn'); return; }
     overlay.classList.remove('open');
-    /* Sorts choisis dans la modale. */
-    const choisis = [...(sortPick.mineurs || []), ...(sortPick.sorts || []), ...(sortPick.bonusMineurs || [])];
-    if (choisis.length && listeSorts) {
-      const cc = C(); cc.spells = cc.spells || [];
-      const deja = new Set(cc.spells.map(sp => normNomSort(sp.name)));
-      choisis.forEach(n => {
-        const it = listeSorts.find(sp => sp.name === n);
-        /* Grimoire : ecrit dans le livre, prepare au choix du joueur (son
-           maximum ne monte que d'un par niveau, pas de deux). */
-        const livre = typeof SPELL_PREP_STYLE !== 'undefined' && SPELL_PREP_STYLE[plan.className]?.book && (it.level || 0) > 0;
-        if (it && !deja.has(normNomSort(n))) { cc.spells.push(ficheSort(it, { prepared: !livre })); deja.add(normNomSort(n)); }
-      });
-      res.log.push(`Spells: ${choisis.join(', ')}`);
-    }
-    /* Sorts du nouveau niveau (liste du Clerc, domaine, serment, patron…). */
-    const sortsAjoutes = await completerSortsAuto(C(), { silencieux: true });
-    if (sortsAjoutes.length) res.log.push(`+${sortsAjoutes.length} spell${sortsAjoutes.length > 1 ? 's' : ''}`);
-    renderAll(); renderCharCards(); renderCharSelector(); triggerSave();
-    showToast(`⬆ Level ${res.totalLevel} — ${res.log.join(' · ')}`, '', sortsAjoutes.length ? 5000 : 2800);
+    /* Sorts choisis dans la modale, sorts du niveau, rendu : comme le bouton du plan. */
+    await terminerMontee(res, plan,
+      [...(sortPick.mineurs || []), ...(sortPick.sorts || []), ...(sortPick.bonusMineurs || [])], listeSorts);
     /* Construction guidee : niveau suivant, jusqu'au niveau de depart choisi. */
     const g = window._monteeGuidee;
     if (g && g.id === playerData.activeCharId && res.totalLevel < g.cible) setTimeout(() => window.openLevelUpModal(), 450);
@@ -17035,13 +17462,21 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
     const ligne = c.levelPlan?.rows?.[getTotalLevel(c)];
     if (ligne?.cls && [...$('lvlup-class').options].some(o => o.value === ligne.cls)) $('lvlup-class').value = ligne.cls;
     chosenHp = hpPrevu($('lvlup-class').value);
-    chosenSub = '';
-    asiMode = 'abil';
-    expertisePick = new Set();
+    /* Le reste de ce que le plan prevoit pour ce niveau — sous-classe, ASI ou
+       don, capacites, Expertise, sorts — s'il vise bien la classe retenue. */
+    const prevu = ligne && (!ligne.cls || ligne.cls === $('lvlup-class').value) ? ligne : null;
+    chosenSub = prevu?.sub || '';
+    asiMode = prevu?.asiMode === 'feat' ? 'feat' : 'abil';
+    const maitrisees = new Set(competencesExpertisables(c));
+    expertisePick = new Set((prevu?.exp || []).filter(k => maitrisees.has(k)));
     fcPick = {}; fcPrerempli = {};
-    sortPick = { mineurs: [], sorts: [] };
-    overlay.querySelectorAll('[data-asimode]').forEach(b => b.classList.toggle('active', b.dataset.asimode === 'abil'));
-    $('lvlup-asi-abil').style.display = ''; $('lvlup-asi-feat').style.display = 'none';
+    Object.entries(prevu?.fc || {}).forEach(([k, v]) => { if (Array.isArray(v)) fcPick[k] = v.slice(); });
+    sortPick = { mineurs: [...(prevu?.sorts?.mineurs || [])], sorts: [...(prevu?.sorts?.sorts || [])],
+                 bonusMineurs: [...(prevu?.sorts?.bonusMineurs || [])] };
+    asiPrevu = prevu ? { a: prevu.asiA || '', b: prevu.asiB || '', feat: prevu.feat || '', featAbil: prevu.featAbil || '' } : null;
+    overlay.querySelectorAll('[data-asimode]').forEach(b => b.classList.toggle('active', b.dataset.asimode === asiMode));
+    $('lvlup-asi-abil').style.display = asiMode === 'abil' ? '' : 'none';
+    $('lvlup-asi-feat').style.display = asiMode === 'feat' ? '' : 'none';
     $('lvlup-feat-desc').innerHTML = ''; $('lvlup-feat-abil-wrap').style.display = 'none';
     refresh();
     if (!_sorts2024Cache) chargerSorts2024().then(() => { if (overlay.classList.contains('open')) refresh(); }).catch(() => {});
