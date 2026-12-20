@@ -9756,10 +9756,17 @@ function renderLvlupTab() {
       h += `<div class="lvlrow-section lvlrow-warn">${ic('warn')} Multiclassing prerequisites not met — ${esc(p.prereq.missing.join(' ; '))}.</div>`;
     if (p.needsSubclass && S.sousClasseAuNiveau)
       h += `<div class="lvlrow-section lvlrow-asi-note">${esc(p.className)} subclass: choose it at level ${S.sousClasseAuNiveau} first — its features will show here.</div>`;
-    else if (p.needsSubclass) {
-      h += `<div class="lvlrow-section"><div class="lvlrow-sec-title">Subclass <span class="lvlrow-spl-gain">required at ${esc(p.className)} 3</span></div>
+    else if (p.subclassLevel) {
+      /* Sous-classe deja sur la fiche : elle est pre-choisie, une autre la remplace a ce niveau. */
+      const actuelle = p.currentSub && p.currentSub !== '__custom__' ? p.currentSub : '';
+      const voulue = ch.subclass || actuelle;
+      const note = p.changeSubclass
+        ? `Replaces ${esc(nomUA(actuelle) || 'your custom subclass')} at this level.`
+        : actuelle ? 'Already on your sheet — pick another one to switch at this level.' : '';
+      h += `<div class="lvlrow-section"><div class="lvlrow-sec-title">Subclass <span class="lvlrow-spl-gain">${p.needsSubclass ? 'required' : 'chosen'} at ${esc(p.className)} ${p.toLevel}</span></div>
         <select class="lvlrow-feat-select" data-psub="${i}"><option value="">— Choose —</option>${p.subOptions.map(s =>
-          `<option value="${esc(s)}"${titreUA(s)}${s === ch.subclass ? ' selected' : ''}>${esc(nomUA(s))}</option>`).join('')}</select></div>`;
+          `<option value="${esc(s)}"${titreUA(s)}${s === voulue ? ' selected' : ''}>${esc(nomUA(s))}</option>`).join('')}</select>
+        ${note ? `<div class="lvlrow-asi-note">${note}</div>` : ''}</div>`;
     }
     if (p.isAsi) {
       const enDon = ch.asiMode === 'feat';
@@ -11015,7 +11022,14 @@ function planLevelUp(c, className, opts) {
      s'apprete a appliquer : un Guerrier qui prend Eldritch Knight au niveau 3
      gagne deux emplacements de sort, et le plan les ignorait. */
   const pending = (opts || {}).subclass || '';
-  const subName = (currentSub && currentSub !== '__custom__') ? currentSub
+  /* Au niveau de classe ou la sous-classe se prend (capacite « … Subclass »),
+     on peut la choisir meme si la fiche en porte deja une : un Paladin qui a
+     note son serment des le niveau 2, ou une sous-classe « personnalisee »,
+     doit pouvoir la fixer ou la changer la ou les regles la font choisir. */
+  const niveauSous = (CLASS_DATA[className].features?.[toLevel] || []).some(f => f.type === 'subclass');
+  const changeSubclass = !needsSubclass && niveauSous && subOptions.includes(pending) && pending !== currentSub;
+  const subName = changeSubclass ? pending
+                : (currentSub && currentSub !== '__custom__') ? currentSub
                 : (needsSubclass && subOptions.includes(pending)) ? pending : '';
 
   /* ASI/don : lu dans la table de la classe, pas dans une liste generique —
@@ -11056,6 +11070,7 @@ function planLevelUp(c, className, opts) {
     maxHp:  Math.max(1, hitDieNum + conMod + speciesHp + featHp),
     minHp:  Math.max(1, 1 + conMod + speciesHp + featHp),
     needsSubclass, subOptions, subName, subFeatures, isAsi, isEpic,
+    subclassLevel: niveauSous || needsSubclass, changeSubclass, currentSub,
     newFeatures: [...clsFeatures, ...subFeatures],
     pbBefore: pb(totalBefore), pbAfter: pb(totalAfter),
     preparedBefore: preparedTotal(c),
@@ -11110,7 +11125,7 @@ function applyLevelUp(c, plan, choices) {
 
   // ── Validations AVANT toute écriture : un échec en cours de route laisserait
   //    le personnage à moitié monté (niveau incrémenté, PV pas encore ajoutés). ──
-  if (plan.needsSubclass && ch.subclass && !plan.subOptions.includes(ch.subclass)) {
+  if ((plan.needsSubclass || plan.changeSubclass) && ch.subclass && !plan.subOptions.includes(ch.subclass)) {
     return { ok:false, error:`Unknown subclass for ${plan.className} : ${ch.subclass}` };
   }
   /* ficheDon couvre aussi les dons d'origine, valides a un ASI en 2024. */
@@ -11158,11 +11173,12 @@ function applyLevelUp(c, plan, choices) {
   }
 
   // ── Sous-classe (déjà validée plus haut) ──
-  if (plan.needsSubclass && ch.subclass) {
+  if ((plan.needsSubclass || plan.changeSubclass) && ch.subclass && ch.subclass !== plan.currentSub) {
     c.classes[idx].sousClasse = ch.subclass;
-    log.push(`Subclass : ${ch.subclass}`);
+    c.classes[idx].customSousClasse = '';
+    log.push(`Subclass : ${ch.subclass}` + (plan.changeSubclass && plan.currentSub ? ` (was ${plan.currentSub === '__custom__' ? 'custom' : plan.currentSub})` : ''));
     /* Resilience draconique : +3 PV max a l'acquisition (niveau 3). */
-    if (plan.className === 'Sorcerer' && /Draconic/.test(ch.subclass)) {
+    if (plan.className === 'Sorcerer' && /Draconic/.test(ch.subclass) && !/Draconic/.test(plan.currentSub || '')) {
       const pv = pvBonusAcquisition(ch.subclass, plan.totalAfter, plan.toLevel);
       c.pvMax = (parseInt(c.pvMax) || 0) + pv;
       c.pvActuel = (parseInt(c.pvActuel) || 0) + pv;
@@ -11406,7 +11422,7 @@ function choixDepuisLigne(c, plan, row, liste) {
   const hp = parseInt(r.hp, 10);
   return {
     hp: hp > 0 ? hp : null,
-    subclass: plan.needsSubclass && plan.subOptions.includes(r.sub) ? r.sub : '',
+    subclass: (plan.needsSubclass || plan.changeSubclass) && plan.subOptions.includes(r.sub) ? r.sub : '',
     asiMode: r.asiMode === 'feat' ? 'feat' : 'abil',
     asiA: r.asiA || '', asiB: r.asiB || '',
     feat: r.feat || '', featAbil: r.featAbil || '',
@@ -17209,14 +17225,20 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
 
     // Sous-classe
     const subBlock = $('lvlup-sub-block');
-    subBlock.style.display = plan.needsSubclass ? '' : 'none';
-    if (plan.needsSubclass && chosenSub && !plan.subOptions.includes(chosenSub)) chosenSub = '';
-    if (plan.needsSubclass) {
+    /* Au niveau de la sous-classe, le menu est la meme si la fiche en a deja
+       une : elle y est pre-choisie et le joueur peut en prendre une autre. */
+    subBlock.style.display = plan.subclassLevel ? '' : 'none';
+    if (plan.subclassLevel && chosenSub && !plan.subOptions.includes(chosenSub)) chosenSub = '';
+    if (plan.subclassLevel) {
+      const actuelle = plan.currentSub && plan.currentSub !== '__custom__' ? plan.currentSub : '';
+      const voulue = chosenSub || actuelle;
+      $('lvlup-sub-req').textContent = plan.needsSubclass ? 'required at level 3'
+        : plan.changeSubclass ? `replaces ${nomUA(actuelle) || 'your custom subclass'}` : 'already on your sheet — you can switch';
       /* La liste se reconstruit a chaque passage : sans reposer la valeur, le
          choix disparaissait de l'ecran a l'instant ou on le faisait. */
       $('lvlup-sub').innerHTML = '<option value="">— Choose —</option>'
         + plan.subOptions.map(s =>
-            `<option value="${esc(s)}"${titreUA(s)}${s === chosenSub ? ' selected' : ''}>${esc(nomUA(s))}</option>`).join('');
+            `<option value="${esc(s)}"${titreUA(s)}${s === voulue ? ' selected' : ''}>${esc(nomUA(s))}</option>`).join('');
       /* L'apercu sort du plan, comme tout le reste de l'ecran : deux lectures
          separees des memes donnees finissent toujours par se contredire. */
       $('lvlup-sub-preview').innerHTML = (plan.subFeatures || []).map(f =>
@@ -18389,7 +18411,7 @@ document.addEventListener('keydown', e => {
 
         <!-- Subclass (niveau 3) -->
         <div class="lvlup-block" id="lvlup-sub-block" style="display:none;">
-          <div class="lvlup-block-title">Subclass <span class="lvlup-req">required at level 3</span></div>
+          <div class="lvlup-block-title">Subclass <span class="lvlup-req" id="lvlup-sub-req">required at level 3</span></div>
           <select class="auth-input" id="lvlup-sub"></select>
           <div class="wiz-preview" id="lvlup-sub-preview"></div>
         </div>

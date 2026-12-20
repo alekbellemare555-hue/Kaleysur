@@ -3246,6 +3246,29 @@ function ok(cond, label) {
     eq(sim[4].plan.totalBefore, 4, 'simulation : le niveau 5 part du 4');
     eq([sim0.classes[0].niveau, sim0.for, sim0.pvMax, sim0.classes[0].sousClasse], [2, 15, 22, ''], 'simulation : le personnage réel ne bouge pas');
     eq(niveauAtteint(sim0), 2, 'niveau atteint');
+
+    // Sous-classe déjà notée avant son niveau (Paladin 2 + serment) : choisissable au Paladin 3
+    const pal = hero({ classes:[{classe:'Paladin',sousClasse:'Oath of Devotion',niveau:2},{classe:'Warlock',sousClasse:'',niveau:1}], pvMax:27 });
+    const pPal = planLevelUp(pal, 'Paladin');
+    ok(pPal.subclassLevel && !pPal.needsSubclass && !pPal.changeSubclass, 'Paladin 3 : niveau de la sous-classe, déjà notée');
+    eq(pPal.subName, 'Oath of Devotion', 'Paladin 3 : la sous-classe notée reste par défaut');
+    const pVen = planLevelUp(pal, 'Paladin', { subclass:'Oath of Vengeance' });
+    ok(pVen.changeSubclass && pVen.subName === 'Oath of Vengeance', 'Paladin 3 : une autre sous-classe peut être prévue');
+    ok(pVen.subFeatures.length > 0 && pVen.subFeatures.every(f => f.source === 'Oath of Vengeance'), 'Paladin 3 : capacités de la nouvelle sous-classe');
+    eq(choixDepuisLigne(pal, pVen, { sub:'Oath of Vengeance' }, null).subclass, 'Oath of Vengeance', 'plan : changement de sous-classe retenu');
+    const palV = JSON.parse(JSON.stringify(pal));
+    const rV = applyLevelUp(palV, planLevelUp(palV, 'Paladin', { subclass:'Oath of Vengeance' }), { subclass:'Oath of Vengeance' });
+    ok(rV.ok && palV.classes[0].sousClasse === 'Oath of Vengeance' && palV.classes[0].niveau === 3, 'Paladin 3 : le serment prévu remplace l ancien');
+    ok(rV.log.some(l => /was Oath of Devotion/.test(l)), 'Paladin 3 : le journal dit ce qui a été remplacé');
+    const palD = JSON.parse(JSON.stringify(pal));
+    applyLevelUp(palD, planLevelUp(palD, 'Paladin'), {});
+    eq(palD.classes[0].sousClasse, 'Oath of Devotion', 'Paladin 3 : sans changement prévu, la sous-classe reste');
+    ok(!planLevelUp(hero({ classes:[{classe:'Paladin',sousClasse:'Oath of Devotion',niveau:3}] }), 'Paladin', { subclass:'Oath of Vengeance' }).changeSubclass,
+       'Paladin 4 : pas de changement de sous-classe hors de son niveau');
+    // Sous-classe « personnalisée » : la vraie se choisit au niveau 3
+    const bard = hero({ classes:[{classe:'Bard',sousClasse:'__custom__',customSousClasse:'',niveau:2}] });
+    const pB = planLevelUp(bard, 'Bard', { subclass:'College of Lore' });
+    ok(pB.changeSubclass && pB.subName === 'College of Lore', 'Barde 3 : une sous-classe personnalisée peut être remplacée');
     const simSans = simulerPlan(sim0, plan20({}), null);
     ok(simSans[2].manques.includes('Subclass') && simSans[2].sousClasseAuNiveau === null, 'simulation : sous-classe demandée au niveau 3');
     ok(!simSans[3].manques.includes('Subclass') && simSans[3].sousClasseAuNiveau === 3, 'simulation : les niveaux suivants renvoient au niveau 3');
