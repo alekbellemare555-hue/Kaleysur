@@ -1033,6 +1033,30 @@
 
     /* ── Onglet Aide (cheat sheet) ── */
     .cheat-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    /* Tables de niveaux des classes */
+    .class-tables { margin-bottom:1rem; }
+    .ct-bar { display:flex; flex-wrap:wrap; align-items:center; gap:0.4rem; margin-bottom:0.6rem; }
+    .ct-chip { padding:0.3rem 0.75rem; border-radius:999px; border:1px solid var(--j-border-col,#2a2a3a); background:none; color:var(--text-dim); cursor:pointer; font-size:0.82rem; }
+    .ct-chip.active { border-color:var(--gold); color:var(--gold); background:rgba(232,201,106,0.08); }
+    .ct-other { margin-left:auto; font-size:0.78rem; color:var(--text-dim); display:flex; align-items:center; gap:0.4rem; }
+    .ct-other select { background:var(--j-panel,#1a1a24); color:var(--j-text,#e8e0d0); border:1px solid var(--j-border-col,#2a2a3a); border-radius:5px; padding:0.25rem 0.4rem; }
+    .ct-legend { font-size:0.78rem; color:var(--text-dim); margin-bottom:0.5rem; }
+    .ct-scroll { overflow-x:auto; max-height:70vh; overflow-y:auto; border:1px solid var(--j-border-col,#2a2a3a); border-radius:6px; }
+    .ct-table { border-collapse:collapse; width:100%; font-size:0.8rem; font-variant-numeric:tabular-nums; }
+    .ct-table th { position:sticky; top:0; z-index:1; background:var(--j-panel,#1a1a24); color:var(--gold); font-family:'Cinzel',serif; font-weight:600; font-size:0.7rem; letter-spacing:0.04em; padding:0.45rem 0.5rem; border-bottom:1px solid var(--gold); white-space:nowrap; }
+    .ct-table td { padding:0.4rem 0.5rem; border-bottom:1px solid var(--j-border-col,#2a2a3a); text-align:center; white-space:nowrap; }
+    .ct-table td:first-child, .ct-table th:first-child { position:sticky; left:0; background:var(--j-panel,#1a1a24); font-weight:600; }
+    .ct-table th:first-child { z-index:2; }
+    .ct-table .ct-feats { text-align:left; white-space:normal; min-width:14rem; }
+    @media(max-width:500px){ .ct-table .ct-feats { min-width:10.5rem; } .ct-other { margin-left:0; } }
+    .ct-table .ct-sort { color:#a9b8e8; }
+    .ct-feat { display:inline-block; margin:0.1rem 0.3rem 0.1rem 0; padding:0.05rem 0.4rem; border-radius:4px; background:rgba(255,255,255,0.05); cursor:help; }
+    .ct-feat.sous { background:rgba(120,140,230,0.15); color:#b8c4f4; }
+    .ct-feat.asi { color:var(--text-dim); }
+    .ct-vide { color:var(--text-dim); }
+    .ct-table tr.ct-past td { opacity:0.55; }
+    .ct-table tr.ct-current td { background:rgba(232,201,106,0.12); }
+    .ct-table tr.ct-current td:first-child { color:var(--gold); box-shadow:inset 3px 0 0 var(--gold); }
     @media(max-width:700px){ .cheat-grid { grid-template-columns:1fr; } }
     .cheat-section { background:var(--j-input,#0d0d14); border:1px solid var(--j-border-col,#2a2a3a); border-radius:var(--radius); padding:1rem 1.1rem; }
     .cheat-section h3 { font-family:'Cinzel',serif; font-size:0.82rem; color:var(--gold); margin:0 0 0.75rem; letter-spacing:0.05em; text-transform:uppercase; padding-bottom:0.4rem; border-bottom:1px solid var(--j-border-col,#2a2a3a); }
@@ -4287,6 +4311,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
     <!-- ── Onglet Admin ── -->
     <!-- ── Onglet Aide ── -->
     <div class="tab-panel" id="tab-aide">
+      <div class="cheat-section class-tables" id="class-tables"></div>
       <div class="cheat-grid">
 
         <!-- Actions de combat -->
@@ -7266,7 +7291,7 @@ const _TAB_RENDERERS = {
   inventaire: () => { renderWornArmor(); renderInventory(); renderRationTracker(); renderAttunement(); fillCurrency(); },
   notes:      () => { renderNotesPages(); loadCurrentNoteInEditor(); },
   parametres: () => { renderSectionVisibility(); renderAvatarPicker(); renderBgPreviewUI(); renderPageBgUI(); },
-  aide:       null,
+  aide:       () => { renderClassTables(); },
   familiers:  () => { renderFamiliars(); },
   lvlup:      () => { renderLvlupTab(); },
   admin:      () => { renderAdminPanel(); }
@@ -9732,6 +9757,44 @@ function prerempliPlan(rows, classes) {
   const file = [];
   (classes || []).forEach(cl => { for (let k = 0; k < (reste[cl.classe] || 0); k++) file.push(cl.classe); reste[cl.classe] = 0; });
   for (let i = 0; i < total && file.length; i++) if (rows[i] && !rows[i].cls) rows[i].cls = file.shift();
+}
+
+/* ── Tables de niveaux des classes (onglet Reference) ──
+   Par defaut la classe du personnage, sa sous-classe et son niveau en
+   surbrillance ; un menu montre n'importe quelle autre classe. */
+let _tableClasseVue = null;   // classe choisie a la main dans le menu
+function renderClassTables() {
+  const box = document.getElementById('class-tables');
+  if (!box || typeof tableClasse !== 'function') return;
+  const c = playerData ? C() : null;
+  const siennes = (c?.classes || []).filter(k => k.classe && CLASS_DATA[k.classe]);
+  if (_tableClasseVue && !CLASS_DATA[_tableClasseVue]) _tableClasseVue = null;
+  const classe = _tableClasseVue || siennes[0]?.classe || 'Barbarian';
+  const sienne = siennes.find(k => k.classe === classe);
+  const sous = sienne?.sousClasse && sienne.sousClasse !== '__custom__' ? sienne.sousClasse : '';
+  const niv = parseInt(sienne?.niveau) || 0;
+  const t = tableClasse(classe, sous);
+  if (!t) { box.innerHTML = ''; return; }
+  const puces = siennes.map(k => `<button type="button" class="ct-chip${k.classe === classe ? ' active' : ''}" data-ct="${esc(k.classe)}">${esc(k.classe)} ${parseInt(k.niveau) || 1}</button>`).join('');
+  const autres = Object.keys(CLASS_DATA).sort().map(k => `<option value="${esc(k)}"${k === classe ? ' selected' : ''}>${esc(k)}</option>`).join('');
+  const nbSorts = t.cols.findIndex(h => h === 'Cantrips' || h === 'Prepared Spells' || h === '1st' || h === 'Spell Slots');
+  const cellule = (v, j) => {
+    if (j === 2) return '<td class="ct-feats">' + (v.length ? v.map(f =>
+      `<span class="ct-feat${f.sous ? ' sous' : ''}${f.type === 'asi' ? ' asi' : ''}" title="${esc(String(f.desc).replace(/<[^>]+>/g, ''))}">${esc(f.name)}</span>`).join('') : '<span class="ct-vide">—</span>') + '</td>';
+    return `<td class="${j >= nbSorts && nbSorts > 2 ? 'ct-sort' : ''}">${esc(String(v))}</td>`;
+  };
+  box.innerHTML = `<h3><svg class="ic" aria-hidden="true"><use href="#i-chart"></use></svg> Class Tables</h3>
+    <div class="ct-bar">${puces}
+      <label class="ct-other">${siennes.length ? 'Other class' : 'Class'} <select id="ct-select">${autres}</select></label></div>
+    ${sous ? `<div class="ct-legend"><span class="ct-feat sous">${esc(nomUA(sous))}</span> subclass features included${niv ? ` · your level: <strong>${niv}</strong>` : ''}</div>`
+           : niv ? `<div class="ct-legend">Your level: <strong>${niv}</strong></div>` : ''}
+    <div class="ct-scroll"><table class="ct-table">
+      <thead><tr>${t.cols.map((h, j) => `<th class="${j === 2 ? 'ct-feats' : j >= nbSorts && nbSorts > 2 ? 'ct-sort' : ''}">${esc(h === 'Proficiency Bonus' ? 'PB' : h)}</th>`).join('')}</tr></thead>
+      <tbody>${t.rows.map(r => `<tr class="${r[0] === niv ? 'ct-current' : r[0] < niv ? 'ct-past' : ''}">${r.map(cellule).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+  box.querySelectorAll('[data-ct]').forEach(b => b.addEventListener('click', () => { _tableClasseVue = b.dataset.ct; renderClassTables(); }));
+  box.querySelector('#ct-select').addEventListener('change', e => { _tableClasseVue = e.target.value; renderClassTables(); });
+  box.querySelector('.ct-current')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 
 function renderLvlupTab() {

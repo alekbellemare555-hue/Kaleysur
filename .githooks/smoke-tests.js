@@ -4166,6 +4166,38 @@ function ok(cond, label) {
   });
 }
 
+/* ══════════ Tables de classe 2024 ══════════ */
+{
+  const R2 = staged('js/rules-2024.js');
+  const g = new Function(R2 + ';return {tableClasse, CLASS_TABLE_COLS, CLASS_RESOURCES, INVOCATIONS_PAR_NIVEAU, CLASS_DATA};')();
+  const t = g.tableClasse('Barbarian');
+  eq(t.cols, ['Level', 'Proficiency Bonus', 'Features', 'Rages', 'Rage Damage', 'Weapon Mastery'], 'table Barbare : colonnes');
+  eq(t.rows[8].slice(0, 2).concat(t.rows[8].slice(3)), [9, '+4', 4, '+3', 3], 'table Barbare : niveau 9');
+  const w = g.tableClasse('Wizard');
+  eq(w.rows[19].slice(3), [5, 25, 4, 3, 3, 3, 3, 2, 2, 1, 1], 'table Magicien : niveau 20 (sorts et emplacements officiels)');
+  ok(w.rows[0][2].some(f => f.name === 'Ritual Adept'), 'table Magicien : Ritual Adept au niveau 1');
+  const wl = g.tableClasse('Warlock');
+  eq(wl.cols.slice(-4), ['Cantrips', 'Prepared Spells', 'Spell Slots', 'Slot Level'], 'table Occultiste : colonnes de pacte');
+  eq(wl.rows[10].slice(3), [7, 4, 11, 3, 5], 'table Occultiste : niveau 11');
+  ok(wl.rows[8][2].some(f => f.name === 'Contact Patron'), 'table Occultiste : Contact Patron au niveau 9');
+  eq(g.tableClasse('Paladin').cols.includes('Cantrips'), false, 'table Paladin : pas de colonne de sorts mineurs');
+  const ek = g.tableClasse('Fighter', 'Eldritch Knight');
+  ok(ek.cols.includes('Cantrips') && ek.cols.includes('4th') && !ek.cols.includes('5th'), 'table Eldritch Knight : colonnes de tiers lanceur');
+  ok(ek.rows[2][2].some(f => f.sous), 'table : les capacites de sous-classe s ajoutent');
+  eq(g.tableClasse('Monk').rows[0].slice(3), ['1d6', '—', '—'], 'table Moine : niveau 1');
+  // Les colonnes de ressources restent d accord avec les compteurs de la fiche
+  const res = { Barbarian: 'Rages', Cleric: 'Channel Divinity', Druid: 'Wild Shape', Fighter: 'Second Wind', Monk: 'Focus Points', Paladin: 'Channel Divinity', Sorcerer: 'Sorcery Points' };
+  for (const [cls, nom] of Object.entries(res)) {
+    const col = g.CLASS_TABLE_COLS[cls][nom === 'Channel Divinity' ? 'Channel Divinity' : nom];
+    const fiche = Array.from({ length: 20 }, (_, i) => (g.CLASS_RESOURCES[cls](i + 1, { cha: 14, classes: [] }).find(x => x.name === nom) || {}).max || '');
+    eq(col.map(v => v === '' ? '' : v), fiche, `table ${cls} : ${nom} = compteur de la fiche`);
+  }
+  eq(g.CLASS_TABLE_COLS.Warlock['Eldritch Invocations'], g.INVOCATIONS_PAR_NIVEAU, 'table Occultiste : invocations = INVOCATIONS_PAR_NIVEAU');
+  for (const cls of Object.keys(g.CLASS_DATA)) ok(g.tableClasse(cls).rows.length === 20, `table ${cls} : 20 niveaux`);
+  const Jt = staged('joueurs.html');
+  ok(/aide:\s+\(\) => \{ renderClassTables\(\); \}/.test(Jt) && Jt.includes('id="class-tables"'), 'table : section dans l onglet Reference');
+}
+
 /* ══════════ Demande d'initiative MJ → joueurs ══════════ */
 {
   const D = staged('dm.html'), Jx = staged('joueurs.html');
