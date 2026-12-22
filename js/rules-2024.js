@@ -1748,7 +1748,8 @@ const CLASS_DATA = {
     6: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Otherworldly Patron." }],
     7: [{ name:'Eldritch Invocations (6)', type:'feature', desc:"You know 6 Eldritch Invocations." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    9: [{ name:'Eldritch Invocations (7)', type:'feature', desc:"You know 7 Eldritch Invocations." }],
+    9: [{ name:'Eldritch Invocations (7)', type:'feature', desc:"You know 7 Eldritch Invocations." },
+        { name:'Contact Patron', type:'feature', desc:"You always have Contact Other Plane prepared. Once per Long Rest you can cast it without a spell slot to reach your patron, and you automatically succeed on its saving throw." }],
     10: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Otherworldly Patron." }],
     11: [{ name:'Mystic Arcanum — 6th Level', type:'feature', desc:"Choose one 6th-level spell from the Warlock spell list. You can cast it once per Long Rest without expending a spell slot." }],
     12: [{ name:'Eldritch Invocations (8)', type:'feature', desc:"You know 8 Eldritch Invocations." }, { name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
@@ -1771,6 +1772,7 @@ const CLASS_DATA = {
   weaponProf: 'Simple weapons',
   features: {
     1: [
+      { name:'Ritual Adept', type:'feature', desc:"You can cast any spell in your spellbook that has the Ritual tag as a Ritual, without preparing it — you read it from the book." },
       { name:'Arcane Recovery', type:'feature', desc:"Once per day when you finish a Short Rest, recover expended spell slots with a total level equal to half your Wizard level (rounded up). Can't recover 6th-level or higher slots this way." },
       { name:'Spellcasting', type:'feature', desc:"You are a full spellcaster using Intelligence. You start with 3 cantrips and a spellbook of 6 level-1 spells. Each day you prepare a subset of your spellbook — the number is set by your class table (4 at level 1). Unprepared spells stay in the book." }
     ],
@@ -3560,6 +3562,102 @@ const CLASS_RESOURCES = {
   ]
 };
 
+
+/* ── Tables de classe (PHB 2024) ──
+   Les colonnes propres a chaque classe, relues ligne par ligne sur les tables
+   « <Class> Features » des regles gratuites 2024 (D&D Beyond) et croisees avec
+   dnd2024.wikidot.com : aucun ecart. Bonus de maitrise, capacites, sorts
+   mineurs, sorts prepares et emplacements ne sont PAS recopies ici : ils
+   viennent des tables que la fiche utilise deja (CLASS_DATA, CANTRIPS_KNOWN,
+   PREPARED_SPELLS, emplacementsClasse), qui donnent les memes chiffres. Une
+   chaine vide = « — ». Psion (UA, oct. 2025) : des d'energie psionique de
+   CLASS_RESOURCES. L'Artificier n'a pas de colonne propre faute de table 2024
+   verifiee. */
+const CLASS_TABLE_COLS = {
+  Barbarian: {
+    "Rages": [2,2,3,3,3,4,4,4,4,4,4,5,5,5,5,5,6,6,6,6],
+    "Rage Damage": ["+2","+2","+2","+2","+2","+2","+2","+2","+3","+3","+3","+3","+3","+3","+3","+4","+4","+4","+4","+4"],
+    "Weapon Mastery": [2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4],
+  },
+  Bard: {
+    "Bardic Die": ["d6","d6","d6","d6","d8","d8","d8","d8","d8","d10","d10","d10","d10","d10","d12","d12","d12","d12","d12","d12"],
+  },
+  Cleric: {
+    "Channel Divinity": ["",2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,4,4,4],
+  },
+  Druid: {
+    "Wild Shape": ["",2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4],
+  },
+  Fighter: {
+    "Second Wind": [2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4],
+    "Weapon Mastery": [3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6],
+  },
+  Monk: {
+    "Martial Arts": ["1d6","1d6","1d6","1d6","1d8","1d8","1d8","1d8","1d8","1d8","1d10","1d10","1d10","1d10","1d10","1d10","1d12","1d12","1d12","1d12"],
+    "Focus Points": ["",2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20],
+    "Unarmored Movement": ["","+10 ft.","+10 ft.","+10 ft.","+10 ft.","+15 ft.","+15 ft.","+15 ft.","+15 ft.","+20 ft.","+20 ft.","+20 ft.","+20 ft.","+25 ft.","+25 ft.","+25 ft.","+25 ft.","+30 ft.","+30 ft.","+30 ft."],
+  },
+  Paladin: {
+    "Channel Divinity": ["","",2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3],
+  },
+  Ranger: {
+    "Favored Enemy": [2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,6,6,6,6],
+  },
+  Rogue: {
+    "Sneak Attack": ["1d6","1d6","2d6","2d6","3d6","3d6","4d6","4d6","5d6","5d6","6d6","6d6","7d6","7d6","8d6","8d6","9d6","9d6","10d6","10d6"],
+  },
+  Sorcerer: {
+    "Sorcery Points": ["",2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20],
+  },
+  Warlock: {
+    "Eldritch Invocations": [1,3,3,3,5,5,6,6,7,7,7,8,8,8,9,9,9,10,10,10],
+  },
+  Psion: {
+    "Psionic Energy Dice": ["4d6","4d6","4d6","4d6","6d8","6d8","6d8","6d8","8d8","8d8","8d10","8d10","10d10","10d10","10d10","10d10","12d12","12d12","12d12","12d12"],
+  },
+};
+const ORDINAUX_SORTS = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
+/** Table de progression d'une classe, niveaux 1 a 20 : { cols, rows }.
+    Chaque ligne : [niveau, bonus de maitrise, capacites[], ...colonnes].
+    Avec une sous-classe, ses capacites s'ajoutent (sous: true) et un tiers
+    lanceur (Eldritch Knight, Arcane Trickster) gagne ses colonnes de sorts. */
+function tableClasse(classe, sousClasse) {
+  const cd = CLASS_DATA[classe];
+  if (!cd) return null;
+  const spec = CLASS_TABLE_COLS[classe] || {};
+  const tiers = tiersLanceur(classe, sousClasse);
+  const type = typeLanceur(classe, sousClasse);
+  const mineurs = tiers ? Array.from({ length: 20 }, (_, i) => tiers.mineurs(i + 1))
+                : (CANTRIPS_KNOWN[classe] || null);
+  const prepares = tiers ? tiers.prepares : (PREPARED_SPELLS[classe] || null);
+  const avecMineurs = !!mineurs && mineurs.some(Boolean);
+  const cols = ['Level', 'Proficiency Bonus', 'Features', ...Object.keys(spec)];
+  if (avecMineurs) cols.push('Cantrips');
+  if (prepares) cols.push('Prepared Spells');
+  let niveauxSorts = 0;
+  if (type && type !== 'pacte') {
+    for (let n = 1; n <= 20; n++) (emplacementsClasse(classe, sousClasse, n) || []).forEach((v, i) => { if (v) niveauxSorts = Math.max(niveauxSorts, i + 1); });
+    cols.push(...ORDINAUX_SORTS.slice(0, niveauxSorts));
+  }
+  if (type === 'pacte') cols.push('Spell Slots', 'Slot Level');
+  const sous = sousClasse && SUBCLASS_DATA[classe]?.[sousClasse];
+  const tiret = v => (v === '' || v === 0 || v === null || v === undefined) ? '—' : v;
+  const rows = [];
+  for (let n = 1; n <= 20; n++) {
+    const capacites = (cd.features[n] || []).map(f => ({ name: f.name, type: f.type, desc: f.desc || '' }));
+    (sous?.[n] || []).forEach(f => capacites.push({ name: f.name, type: f.type, desc: f.desc || '', sous: true }));
+    const ligne = [n, '+' + (Math.floor((n - 1) / 4) + 2), capacites, ...Object.values(spec).map(a => tiret(a[n - 1]))];
+    if (avecMineurs) ligne.push(tiret(mineurs[n - 1]));
+    if (prepares) ligne.push(tiret(prepares[n - 1]));
+    const empl = type ? (emplacementsClasse(classe, sousClasse, n) || []) : [];
+    if (type === 'pacte') {
+      const i = empl.findIndex(x => x > 0);
+      ligne.push(i < 0 ? '—' : empl[i], i < 0 ? '—' : i + 1);
+    } else for (let i = 0; i < niveauxSorts; i++) ligne.push(tiret(empl[i]));
+    rows.push(ligne);
+  }
+  return { cols, rows };
+}
 
 /* ── Sous-classes renommées ──
    Les écoles de magie portaient leur nom de 2014 (« School of Conjuration »).

@@ -711,6 +711,9 @@ input,select{font-family:inherit;color-scheme:dark;}
 
 /* ── Delay chip ── */
 .init-chip.delayed{opacity:0.5;border-style:dashed;}
+.init-chip.attente .init-chip-inp{opacity:0.55;border-style:dashed;}
+.init-chip.attente::before{content:'\231B';position:absolute;top:1px;left:3px;font-size:0.55rem;animation:attenteInit 1.6s ease-in-out infinite;}
+@keyframes attenteInit{50%{opacity:0.3;}}
 .init-chip.delayed::after{content:'\2016';position:absolute;top:2px;right:4px;font-size:0.5rem;color:var(--text-dim);}
 .chip-delay-btn{
   background:none;border:none;color:var(--text-dim);font-size:0.55rem;
@@ -3886,7 +3889,10 @@ document.getElementById('init-prev').addEventListener('click', () => {
   saveDmState();
 });
 document.getElementById('init-roll-all').addEventListener('click', () => {
+  annulerDemandesInitiative(initState.combatants);
   buildInitCombatants(true);
+  demanderInitiatives(initState.combatants);
+  initState.combatants.sort((a, b) => b.initVal - a.initVal);
   /* Un nouveau combat : le round et le tour de l'ancien ne passent pas. */
   initState.round = 1;
   initState.currentIdx = initState.combatants.length ? 0 : -1;
@@ -3900,6 +3906,7 @@ document.getElementById('init-roll-all').addEventListener('click', () => {
   saveDmState();
 });
 document.getElementById('init-clear').addEventListener('click', () => {
+  annulerDemandesInitiative(initState.combatants);
   initState.combatants = [];
   initState.currentIdx = -1;
   initState.round = 1;
@@ -4364,6 +4371,51 @@ function trierCombattants() {
   if (curId) { const i = initState.combatants.findIndex(c => c.id === curId); if (i >= 0) initState.currentIdx = i; }
 }
 
+/* ── Demande d'initiative aux joueurs ──
+   « Lancer tous » depose une demande sur la fiche de chaque personnage en
+   combat (c.demandeInit = {id, ts}). La page du joueur la voit passer par la
+   synchro habituelle (temps reel, ou relecture au retour de veille) et lui
+   ouvre une fenetre pour lancer ou saisir son total, qu'elle ecrit dans
+   c.demandeInit.total. Le jet du MJ reste en place, provisoire, jusqu'a la
+   reponse : un joueur absent ne bloque pas le combat. Passer par la fiche
+   plutot que par un message ephemere : le joueur qui ouvre sa page apres le
+   jet recoit quand meme la demande. */
+function reponseInitiative(c, id) {
+  const d = c?.demandeInit;
+  if (!d || !id || d.id !== id || d.total === undefined || d.total === null || d.total === '') return null;
+  const n = parseInt(d.total);
+  return Number.isFinite(n) ? n : null;
+}
+function demanderInitiatives(combattants) {
+  const id = 'i' + Date.now().toString(36);
+  const joueurs = new Set();
+  let n = 0;
+  (combattants || []).forEach(ct => {
+    if (ct.type !== 'player') return;
+    const [, u, cid] = ct.id.split('::');
+    const c = getPlayerData(u)?.characters?.[cid]?.character;
+    if (!c) return;
+    c.demandeInit = { id, ts: Date.now() };
+    ct.attente = id;
+    joueurs.add(u); n++;
+  });
+  joueurs.forEach(u => schedulePlayerSave(u));
+  if (n) dmToast(`Initiative demandée à ${n} personnage${n > 1 ? 's' : ''} — leur réponse remplacera le jet provisoire`);
+}
+/* Retire les demandes encore sans reponse (combat efface) : la fenetre se
+   ferme chez le joueur. */
+function annulerDemandesInitiative(combattants) {
+  const joueurs = new Set();
+  (combattants || []).forEach(ct => {
+    if (ct.type !== 'player' || !ct.attente) return;
+    const [, u, cid] = ct.id.split('::');
+    const c = getPlayerData(u)?.characters?.[cid]?.character;
+    if (c?.demandeInit?.id === ct.attente) { delete c.demandeInit; joueurs.add(u); }
+    ct.attente = null;
+  });
+  joueurs.forEach(u => schedulePlayerSave(u));
+}
+
 function buildInitCombatants(roll = false) {
   initState.combatants = enumerateOpenCombatants(roll);
   initState.combatants.sort((a, b) => b.initVal - a.initVal);
@@ -4377,6 +4429,7 @@ function addNewCombatants() {
   const existing = new Set(initState.combatants.map(c => c.id));
   const added = enumerateOpenCombatants(true, existing);
   if (!added.length) return;
+  demanderInitiatives(added);
   const curId = initState.combatants[initState.currentIdx]?.id;
   initState.combatants.push(...added);
   initState.combatants.sort((a, b) => b.initVal - a.initVal);
@@ -4390,12 +4443,19 @@ function renderInitChips() {
   chips.innerHTML = '';
 
   // Update hp from live data
+  const recues = [];
   initState.combatants.forEach(ct => {
     if (ct.type === 'player') {
       const parts = ct.id.split('::');
       const data  = allPlayers.find(p => p.username === parts[1])?.data;
       const c     = data?.characters?.[parts[2]]?.character;
       if (c) { ct.hp = parseInt(c.pvActuel)||0; ct.hpMax = parseInt(c.pvMax)||0; }
+      /* La reponse du joueur remplace le jet provisoire. */
+      if (ct.attente && c) {
+        const total = reponseInitiative(c, ct.attente);
+        if (total !== null) { ct.initVal = total; ct.attente = null; recues.push(`${ct.label} : ${total}`); }
+        else if (c.demandeInit?.id !== ct.attente) ct.attente = null;   // demande retiree ou remplacee
+      }
     } else if (ct.id.startsWith('m::')) {
       const m = localMonsters[ct.id.replace('m::','')];
       if (m) { ct.hp = m.hp; ct.hpMax = m.hpMax; }
@@ -4405,17 +4465,22 @@ function renderInitChips() {
     }
   });
 
+  if (recues.length) {
+    trierCombattants();
+    dmToast('Initiative reçue — ' + recues.join(', '));
+  }
+
   initState.combatants.forEach((ct, idx) => {
     const pct  = ct.hpMax > 0 ? Math.max(0, Math.min(100, ct.hp / ct.hpMax * 100)) : 0;
     const dead = ct.hp <= 0 && ct.hpMax > 0;
     const active = idx === initState.currentIdx;
 
     const chip = document.createElement('div');
-    chip.className = 'init-chip' + (active ? ' active-turn' : '') + (dead ? ' dead' : '') + (ct.delayed ? ' delayed' : '');
+    chip.className = 'init-chip' + (active ? ' active-turn' : '') + (dead ? ' dead' : '') + (ct.delayed ? ' delayed' : '') + (ct.attente ? ' attente' : '');
     const hpTxt = ct.hpMax > 0 ? (dead ? ic('skull') + ' 0' : `${ct.hp}/${ct.hpMax}`) : '—';
     chip.innerHTML = `
       <span class="chip-avatar">${avatarHtml(ct.avatar)}</span>
-      <input class="init-chip-inp" type="number" value="${ct.initVal}" title="Modifier initiative">
+      <input class="init-chip-inp" type="number" value="${ct.initVal}" title="${ct.attente ? 'Jet provisoire — en attente du joueur. Le modifier annule l attente.' : 'Modifier initiative'}">
       <span class="chip-name">${esc(ct.label)}</span>
       <div class="chip-hp-bar"><div class="chip-hp-fill" style="width:${pct}%;background:${hpColor(pct)};"></div></div>
       <span class="chip-hp-txt">${hpTxt}</span>
@@ -4432,6 +4497,7 @@ function renderInitChips() {
          dernier joueur saisi. */
       const curId = initState.combatants[initState.currentIdx]?.id;
       ct.initVal = parseInt(e.target.value) || 0;
+      if (ct.attente) annulerDemandesInitiative([ct]);   // le MJ tranche lui-meme
       initState.combatants.sort((a,b) => b.initVal - a.initVal);
       if (curId) initState.currentIdx = initState.combatants.findIndex(x => x.id === curId);
       renderInitChips();

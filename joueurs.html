@@ -488,6 +488,27 @@
     /* ── Modal admin (édition complète) ── */
     .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:1000; display:none; align-items:flex-start; justify-content:center; padding:1.5rem 1rem; overflow-y:auto; }
     .modal-overlay.open { display:flex; }
+    /* Demande d'initiative du MJ */
+    #init-ask { z-index:10050; align-items:center; }
+    .init-ask-box { max-width:420px; border-color:var(--gold); box-shadow:0 0 30px rgba(232,201,106,0.25); }
+    .init-ask-who { margin:0 0 1rem; line-height:1.5; }
+    .init-ask-note { color:var(--text-dim); font-size:0.8rem; }
+    .init-ask-rolls { display:flex; flex-wrap:wrap; gap:0.5rem; }
+    .init-ask-btn { flex:1 1 7rem; padding:0.6rem 0.5rem; border-radius:6px; border:1px solid var(--j-border-col,#2a2a3a); background:rgba(255,255,255,0.04); color:var(--j-text,#e8e0d0); font-size:0.9rem; cursor:pointer; }
+    .init-ask-btn:hover, .init-ask-btn:focus-visible { border-color:var(--gold); color:var(--gold); }
+    .init-ask-btn.suggere { border-color:var(--gold); }
+    .init-ask-detail { min-height:2.2rem; margin:0.8rem 0 0.4rem; display:flex; align-items:center; gap:0.6rem; color:var(--text-dim); font-variant-numeric:tabular-nums; }
+    .init-ask-d20 { font-family:'Cinzel',serif; font-size:1.6rem; color:var(--gold); }
+    .init-ask-d20.nat20 { color:#7fe07f; } .init-ask-d20.nat1 { color:#e07070; }
+    .init-ask-total { display:flex; align-items:center; gap:0.6rem; font-family:'Cinzel',serif; color:var(--gold); }
+    .init-ask-total input { width:6rem; font-size:1.3rem; text-align:center; padding:0.35rem; border-radius:6px; border:1px solid var(--gold); background:rgba(0,0,0,0.35); color:var(--j-text,#e8e0d0); }
+    .init-ask-hint { font-size:0.78rem; color:var(--text-dim); margin-top:0.3rem; }
+    .init-ask-actions { display:flex; justify-content:flex-end; gap:0.6rem; margin-top:1.2rem; }
+    .init-ask-later { background:none; border:1px solid var(--j-border-col,#2a2a3a); color:var(--text-dim); border-radius:6px; padding:0.5rem 1rem; cursor:pointer; }
+    .init-ask-send { background:var(--gold); color:#1a1408; border:none; border-radius:6px; padding:0.5rem 1.2rem; font-weight:600; cursor:pointer; }
+    .init-ask-send:disabled { opacity:0.4; cursor:default; }
+    #init-ask-pill { position:fixed; left:1rem; bottom:calc(1rem + env(safe-area-inset-bottom, 0px)); z-index:10040; background:var(--gold); color:#1a1408; border:none; border-radius:999px; padding:0.55rem 1rem; font-weight:600; box-shadow:0 4px 18px rgba(0,0,0,0.5); cursor:pointer; animation:initPill 1.8s ease-in-out infinite; }
+    @keyframes initPill { 50% { box-shadow:0 0 22px rgba(232,201,106,0.7); } }
     .modal-box { background:var(--j-panel,#1a1a24); border:1px solid var(--j-border-col,#2a2a3a); border-radius:var(--radius); padding:1.5rem; width:100%; max-width:860px; position:relative; }
     .modal-close { position:absolute; top:1rem; right:1rem; background:none; border:none; color:var(--text-dim); font-size:1.4rem; cursor:pointer; line-height:1; z-index:10; }
     .modal-close:hover { color:var(--j-text,#e8e0d0); }
@@ -1012,6 +1033,30 @@
 
     /* ── Onglet Aide (cheat sheet) ── */
     .cheat-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    /* Tables de niveaux des classes */
+    .class-tables { margin-bottom:1rem; }
+    .ct-bar { display:flex; flex-wrap:wrap; align-items:center; gap:0.4rem; margin-bottom:0.6rem; }
+    .ct-chip { padding:0.3rem 0.75rem; border-radius:999px; border:1px solid var(--j-border-col,#2a2a3a); background:none; color:var(--text-dim); cursor:pointer; font-size:0.82rem; }
+    .ct-chip.active { border-color:var(--gold); color:var(--gold); background:rgba(232,201,106,0.08); }
+    .ct-other { margin-left:auto; font-size:0.78rem; color:var(--text-dim); display:flex; align-items:center; gap:0.4rem; }
+    .ct-other select { background:var(--j-panel,#1a1a24); color:var(--j-text,#e8e0d0); border:1px solid var(--j-border-col,#2a2a3a); border-radius:5px; padding:0.25rem 0.4rem; }
+    .ct-legend { font-size:0.78rem; color:var(--text-dim); margin-bottom:0.5rem; }
+    .ct-scroll { overflow-x:auto; max-height:70vh; overflow-y:auto; border:1px solid var(--j-border-col,#2a2a3a); border-radius:6px; }
+    .ct-table { border-collapse:collapse; width:100%; font-size:0.8rem; font-variant-numeric:tabular-nums; }
+    .ct-table th { position:sticky; top:0; z-index:1; background:var(--j-panel,#1a1a24); color:var(--gold); font-family:'Cinzel',serif; font-weight:600; font-size:0.7rem; letter-spacing:0.04em; padding:0.45rem 0.5rem; border-bottom:1px solid var(--gold); white-space:nowrap; }
+    .ct-table td { padding:0.4rem 0.5rem; border-bottom:1px solid var(--j-border-col,#2a2a3a); text-align:center; white-space:nowrap; }
+    .ct-table td:first-child, .ct-table th:first-child { position:sticky; left:0; background:var(--j-panel,#1a1a24); font-weight:600; }
+    .ct-table th:first-child { z-index:2; }
+    .ct-table .ct-feats { text-align:left; white-space:normal; min-width:14rem; }
+    @media(max-width:500px){ .ct-table .ct-feats { min-width:10.5rem; } .ct-other { margin-left:0; } }
+    .ct-table .ct-sort { color:#a9b8e8; }
+    .ct-feat { display:inline-block; margin:0.1rem 0.3rem 0.1rem 0; padding:0.05rem 0.4rem; border-radius:4px; background:rgba(255,255,255,0.05); cursor:help; }
+    .ct-feat.sous { background:rgba(120,140,230,0.15); color:#b8c4f4; }
+    .ct-feat.asi { color:var(--text-dim); }
+    .ct-vide { color:var(--text-dim); }
+    .ct-table tr.ct-past td { opacity:0.55; }
+    .ct-table tr.ct-current td { background:rgba(232,201,106,0.12); }
+    .ct-table tr.ct-current td:first-child { color:var(--gold); box-shadow:inset 3px 0 0 var(--gold); }
     @media(max-width:700px){ .cheat-grid { grid-template-columns:1fr; } }
     .cheat-section { background:var(--j-input,#0d0d14); border:1px solid var(--j-border-col,#2a2a3a); border-radius:var(--radius); padding:1rem 1.1rem; }
     .cheat-section h3 { font-family:'Cinzel',serif; font-size:0.82rem; color:var(--gold); margin:0 0 0.75rem; letter-spacing:0.05em; text-transform:uppercase; padding-bottom:0.4rem; border-bottom:1px solid var(--j-border-col,#2a2a3a); }
@@ -4266,6 +4311,7 @@ html.has-char-bg .vb-mini-stat { background: rgba(0,0,0,0.35) !important; }
     <!-- ── Onglet Admin ── -->
     <!-- ── Onglet Aide ── -->
     <div class="tab-panel" id="tab-aide">
+      <div class="cheat-section class-tables" id="class-tables"></div>
       <div class="cheat-grid">
 
         <!-- Actions de combat -->
@@ -5265,6 +5311,7 @@ async function rattraperFicheDistante() {
     remplacerDonnees(fusionAvecServeur(row.data));
     poserBaseJoueur(row.data);
     _undoStack.length = 0; _hpUndo = null; _updateUndoBtn();
+    verifierDemandesInit();
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') _rendreApresSaisie = true;
     else rendreFicheDistante();
@@ -6425,6 +6472,7 @@ async function openDashboard() {
   showScreen('screen-dashboard');
   renderDashboard();
   startRealtime(currentUser);
+  setTimeout(verifierDemandesInit, 400);   // demande deposee avant l'ouverture de la page
   // Une copie mise de cote lors d'un conflit precedent attend peut-etre une
   // decision : on la represente plutot que de la laisser mourir en silence.
   if (getConflictSnapshot(currentUser)) setTimeout(() => showConflictBanner(currentUser), 600);
@@ -7243,7 +7291,7 @@ const _TAB_RENDERERS = {
   inventaire: () => { renderWornArmor(); renderInventory(); renderRationTracker(); renderAttunement(); fillCurrency(); },
   notes:      () => { renderNotesPages(); loadCurrentNoteInEditor(); },
   parametres: () => { renderSectionVisibility(); renderAvatarPicker(); renderBgPreviewUI(); renderPageBgUI(); },
-  aide:       null,
+  aide:       () => { renderClassTables(); },
   familiers:  () => { renderFamiliars(); },
   lvlup:      () => { renderLvlupTab(); },
   admin:      () => { renderAdminPanel(); }
@@ -9709,6 +9757,44 @@ function prerempliPlan(rows, classes) {
   const file = [];
   (classes || []).forEach(cl => { for (let k = 0; k < (reste[cl.classe] || 0); k++) file.push(cl.classe); reste[cl.classe] = 0; });
   for (let i = 0; i < total && file.length; i++) if (rows[i] && !rows[i].cls) rows[i].cls = file.shift();
+}
+
+/* ── Tables de niveaux des classes (onglet Reference) ──
+   Par defaut la classe du personnage, sa sous-classe et son niveau en
+   surbrillance ; un menu montre n'importe quelle autre classe. */
+let _tableClasseVue = null;   // classe choisie a la main dans le menu
+function renderClassTables() {
+  const box = document.getElementById('class-tables');
+  if (!box || typeof tableClasse !== 'function') return;
+  const c = playerData ? C() : null;
+  const siennes = (c?.classes || []).filter(k => k.classe && CLASS_DATA[k.classe]);
+  if (_tableClasseVue && !CLASS_DATA[_tableClasseVue]) _tableClasseVue = null;
+  const classe = _tableClasseVue || siennes[0]?.classe || 'Barbarian';
+  const sienne = siennes.find(k => k.classe === classe);
+  const sous = sienne?.sousClasse && sienne.sousClasse !== '__custom__' ? sienne.sousClasse : '';
+  const niv = parseInt(sienne?.niveau) || 0;
+  const t = tableClasse(classe, sous);
+  if (!t) { box.innerHTML = ''; return; }
+  const puces = siennes.map(k => `<button type="button" class="ct-chip${k.classe === classe ? ' active' : ''}" data-ct="${esc(k.classe)}">${esc(k.classe)} ${parseInt(k.niveau) || 1}</button>`).join('');
+  const autres = Object.keys(CLASS_DATA).sort().map(k => `<option value="${esc(k)}"${k === classe ? ' selected' : ''}>${esc(k)}</option>`).join('');
+  const nbSorts = t.cols.findIndex(h => h === 'Cantrips' || h === 'Prepared Spells' || h === '1st' || h === 'Spell Slots');
+  const cellule = (v, j) => {
+    if (j === 2) return '<td class="ct-feats">' + (v.length ? v.map(f =>
+      `<span class="ct-feat${f.sous ? ' sous' : ''}${f.type === 'asi' ? ' asi' : ''}" title="${esc(String(f.desc).replace(/<[^>]+>/g, ''))}">${esc(f.name)}</span>`).join('') : '<span class="ct-vide">—</span>') + '</td>';
+    return `<td class="${j >= nbSorts && nbSorts > 2 ? 'ct-sort' : ''}">${esc(String(v))}</td>`;
+  };
+  box.innerHTML = `<h3><svg class="ic" aria-hidden="true"><use href="#i-chart"></use></svg> Class Tables</h3>
+    <div class="ct-bar">${puces}
+      <label class="ct-other">${siennes.length ? 'Other class' : 'Class'} <select id="ct-select">${autres}</select></label></div>
+    ${sous ? `<div class="ct-legend"><span class="ct-feat sous">${esc(nomUA(sous))}</span> subclass features included${niv ? ` · your level: <strong>${niv}</strong>` : ''}</div>`
+           : niv ? `<div class="ct-legend">Your level: <strong>${niv}</strong></div>` : ''}
+    <div class="ct-scroll"><table class="ct-table">
+      <thead><tr>${t.cols.map((h, j) => `<th class="${j === 2 ? 'ct-feats' : j >= nbSorts && nbSorts > 2 ? 'ct-sort' : ''}">${esc(h === 'Proficiency Bonus' ? 'PB' : h)}</th>`).join('')}</tr></thead>
+      <tbody>${t.rows.map(r => `<tr class="${r[0] === niv ? 'ct-current' : r[0] < niv ? 'ct-past' : ''}">${r.map(cellule).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+  box.querySelectorAll('[data-ct]').forEach(b => b.addEventListener('click', () => { _tableClasseVue = b.dataset.ct; renderClassTables(); }));
+  box.querySelector('#ct-select').addEventListener('change', e => { _tableClasseVue = e.target.value; renderClassTables(); });
+  box.querySelector('.ct-current')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 
 function renderLvlupTab() {
@@ -18919,6 +19005,117 @@ document.addEventListener('click', e => {
   if (e.target.id === 'btn-open-compendium-feat')  openCompendium('feats');
 });
 
+/* ── Demande d'initiative du MJ ──
+   Le MJ depose c.demandeInit = {id, ts} sur la fiche quand il lance
+   l'initiative. On ouvre une fenetre ; le total choisi part dans
+   c.demandeInit.total, que le MJ lit pour placer le personnage. Une demande
+   de plus d'une heure est perimee (combat fini, page ouverte bien apres). */
+function demandesInitEnAttente(data, maintenant) {
+  const t = maintenant || Date.now();
+  return Object.entries(data?.characters || {}).map(([cid, sl]) => ({
+    cid, nom: sl?.name || sl?.character?.characterName || 'Character', d: sl?.character?.demandeInit
+  })).filter(x => x.d && x.d.id && (x.d.total === undefined || x.d.total === null || x.d.total === '')
+    && t - (parseInt(x.d.ts) || 0) < 3600000);
+}
+const _initRemises = new Set();   // demandes fermees par « Later » : pas de reouverture auto
+let _initOuverte = null;          // { cid, id } de la fenetre affichee
+function verifierDemandesInit() {
+  if (!playerData) return;
+  const attente = demandesInitEnAttente(playerData);
+  let pastille = document.getElementById('init-ask-pill');
+  if (!attente.length) {
+    pastille?.remove();
+    if (_initOuverte) fermerDemandeInit();
+    return;
+  }
+  if (!pastille) {
+    pastille = document.createElement('button');
+    pastille.id = 'init-ask-pill';
+    pastille.type = 'button';
+    pastille.addEventListener('click', () => {
+      const a = demandesInitEnAttente(playerData);
+      if (a.length) ouvrirDemandeInit(a[0]);
+    });
+    document.body.appendChild(pastille);
+  }
+  pastille.innerHTML = '⚔ Initiative requested' + (attente.length > 1 ? ` (${attente.length})` : '');
+  /* La demande affichee a ete retiree ou remplacee par le MJ. */
+  if (_initOuverte && !attente.some(x => x.cid === _initOuverte.cid && x.d.id === _initOuverte.id)) fermerDemandeInit();
+  if (!_initOuverte) {
+    const suivante = attente.find(x => !_initRemises.has(x.d.id + x.cid));
+    if (suivante) ouvrirDemandeInit(suivante);
+  }
+}
+function fermerDemandeInit() {
+  document.getElementById('init-ask')?.remove();
+  _initOuverte = null;
+}
+function ouvrirDemandeInit(dem) {
+  fermerDemandeInit();
+  const c = playerData?.characters?.[dem.cid]?.character;
+  if (!c) return;
+  _initOuverte = { cid: dem.cid, id: dem.d.id };
+  const ex = Math.min(5, parseInt(c.exhaustion) || 0);
+  const bonus = bonusInitiative(c) - 2 * ex;
+  const sgn = n => (n >= 0 ? '+' : '') + n;
+  const feral = (c.classes || []).some(k => k.classe === 'Barbarian' && (parseInt(k.niveau) || 0) >= 7);
+  const box = document.createElement('div');
+  box.id = 'init-ask';
+  box.className = 'modal-overlay open';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.innerHTML = `<div class="modal-box init-ask-box">
+    <div class="modal-title">⚔ Roll Initiative!</div>
+    <p class="init-ask-who">The DM asks for <strong>${esc(dem.nom)}</strong>'s initiative — d20 ${sgn(bonus)}${ex ? ` <span class="init-ask-note">(Exhaustion −${2 * ex} included)</span>` : ''}</p>
+    <div class="init-ask-rolls">
+      <button type="button" class="init-ask-btn" data-mode="normal">🎲 Roll</button>
+      <button type="button" class="init-ask-btn${feral ? ' suggere' : ''}" data-mode="adv"${feral ? ' title="Feral Instinct: advantage on Initiative"' : ''}>⬆ Advantage</button>
+      <button type="button" class="init-ask-btn" data-mode="dis">⬇ Disadvantage</button>
+    </div>
+    <div class="init-ask-detail" aria-live="polite"></div>
+    <label class="init-ask-total">Total <input type="number" inputmode="numeric" id="init-ask-total" placeholder="—"></label>
+    <div class="init-ask-hint">Rolled real dice? Type your total.</div>
+    <div class="init-ask-actions">
+      <button type="button" class="init-ask-later">Later</button>
+      <button type="button" class="init-ask-send" disabled>Send to DM</button>
+    </div>
+  </div>`;
+  document.body.appendChild(box);
+  const champ = box.querySelector('#init-ask-total');
+  const envoyer = box.querySelector('.init-ask-send');
+  const detail = box.querySelector('.init-ask-detail');
+  let journal = '';
+  const maj = () => { envoyer.disabled = champ.value.trim() === '' || !Number.isFinite(parseInt(champ.value)); };
+  champ.addEventListener('input', () => { journal = ''; detail.textContent = ''; maj(); });
+  box.querySelectorAll('.init-ask-btn').forEach(b => b.addEventListener('click', () => {
+    const mode = b.dataset.mode;
+    const r1 = Math.floor(Math.random() * 20) + 1, r2 = Math.floor(Math.random() * 20) + 1;
+    const de = mode === 'adv' ? Math.max(r1, r2) : mode === 'dis' ? Math.min(r1, r2) : r1;
+    const total = de + bonus;
+    champ.value = total;
+    journal = (mode === 'normal' ? `${r1}` : `(${r1}, ${r2}) → ${de}`) + ` ${sgn(bonus)} = ${total}`;
+    detail.innerHTML = `<span class="init-ask-d20${de === 20 ? ' nat20' : de === 1 ? ' nat1' : ''}">${de}</span> ${esc(journal)}`;
+    maj();
+  }));
+  box.querySelector('.init-ask-later').addEventListener('click', () => {
+    _initRemises.add(dem.d.id + dem.cid);
+    fermerDemandeInit();
+  });
+  envoyer.addEventListener('click', () => {
+    const total = parseInt(champ.value);
+    const cc = playerData?.characters?.[dem.cid]?.character;
+    if (!Number.isFinite(total) || !cc?.demandeInit || cc.demandeInit.id !== dem.d.id) { fermerDemandeInit(); verifierDemandesInit(); return; }
+    cc.demandeInit.total = total;
+    cc.demandeInit.envoye = Date.now();
+    window._logRoll?.(dem.nom + ' – Initiative' + (journal ? ` (${journal.split(' = ')[0]})` : ' (manual)'), total, '');
+    triggerSave();
+    fermerDemandeInit();
+    showToast(`Initiative ${total} sent to the DM`, 'check');
+    verifierDemandesInit();
+  });
+  setTimeout(() => box.querySelector('.init-ask-btn')?.focus(), 50);
+}
+
 let _canalJoueur = null, _canalJoueurCoupe = false;
 function startRealtime(username, _retry = 0) {
   if (_canalJoueur) return;
@@ -18953,6 +19150,7 @@ function startRealtime(username, _retry = 0) {
            effacerait les degats ou conditions poses par le MJ. */
         _undoStack.length = 0; _hpUndo = null; _updateUndoBtn();
         saveLocal(currentUser, null, JSON.stringify(playerData));
+        verifierDemandesInit();
         const tag = document.activeElement?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') _rendreApresSaisie = true;
         else rendreFicheDistante();
