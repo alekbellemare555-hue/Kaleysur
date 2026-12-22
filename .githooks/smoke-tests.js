@@ -4166,6 +4166,30 @@ function ok(cond, label) {
   });
 }
 
+/* ══════════ Demande d'initiative MJ → joueurs ══════════ */
+{
+  const D = staged('dm.html'), Jx = staged('joueurs.html');
+  eval(extract(D, 'function reponseInitiative(c, id)'));
+  eval(extract(Jx, 'function demandesInitEnAttente(data, maintenant)'));
+  const t0 = 1700000000000;
+  eq(reponseInitiative({ demandeInit: { id: 'a', ts: t0 } }, 'a'), null, 'initiative : pas encore de reponse');
+  eq(reponseInitiative({ demandeInit: { id: 'a', ts: t0, total: 17 } }, 'a'), 17, 'initiative : reponse lue');
+  eq(reponseInitiative({ demandeInit: { id: 'a', ts: t0, total: 0 } }, 'a'), 0, 'initiative : un total de 0 compte');
+  eq(reponseInitiative({ demandeInit: { id: 'a', ts: t0, total: 12 } }, 'b'), null, 'initiative : reponse a une ancienne demande ignoree');
+  const data = { characters: {
+    x: { name: 'Ambroise', character: { demandeInit: { id: 'a', ts: t0 } } },
+    y: { name: 'Lune', character: { demandeInit: { id: 'a', ts: t0, total: 9 } } },
+    z: { name: 'Vieux', character: { demandeInit: { id: 'o', ts: t0 - 2 * 3600000 } } },
+    w: { name: 'Rien', character: {} } } };
+  eq(demandesInitEnAttente(data, t0 + 60000).map(x => x.nom), ['Ambroise'], 'initiative : seule la demande ouverte et recente attend');
+  eq(demandesInitEnAttente(data, t0 + 3600001).length, 0, 'initiative : une demande de plus d une heure est perimee');
+  ok(/getElementById\('init-roll-all'\)[\s\S]{0,200}demanderInitiatives\(initState\.combatants\)/.test(D), 'initiative : « Lancer tous » envoie la demande');
+  ok(/enumerateOpenCombatants\(true, existing\);[\s\S]{0,80}demanderInitiatives\(added\)/.test(D), 'initiative : « Nouveaux » aussi');
+  ok(/getElementById\('init-clear'\)[\s\S]{0,120}annulerDemandesInitiative/.test(D), 'initiative : « Effacer » retire les demandes');
+  ok(/reponseInitiative\(c, ct\.attente\)/.test(D), 'initiative : les chips lisent la reponse');
+  ok((Jx.match(/verifierDemandesInit\(\)/g) || []).length >= 3, 'initiative : la fiche verifie la demande a la synchro, au retour de veille et au chargement');
+}
+
 /* ══════════ dm.html ══════════ */
 {
   const D = staged('dm.html');
