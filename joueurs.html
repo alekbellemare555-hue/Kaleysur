@@ -5666,7 +5666,13 @@ function choixApresMenu(pris, sel, repetables) {
 /* Choix d'une capacite sur la fiche. Modifiable a tout moment, pas seulement
    a la montee de niveau : un personnage plus ancien peut le renseigner. */
 function featureChoiceSelects(featureName, className, niveau) {
-  const opt = featureOptions(featureName, className, niveau);
+  const noms = nomsChoix(featureName);
+  if (noms.length > 1)
+    return noms.map(n => {
+      const h = featureChoiceSelects(n, className, niveau);
+      return h && `<div class="cf-fc-head"><span class="cf-feature-name">${esc(n.split(' — ')[1] || n)}</span></div>` + h;
+    }).join('');
+  const opt = featureOptions(featureName, className, niveau, C());
   if (!opt) return '';
   const pris = getFeatureChoice(C(), featureName, className);
   const manque = opt.pick - pris.length;
@@ -5689,8 +5695,90 @@ function featureChoiceSelects(featureName, className, niveau) {
 /* Capacite a choix entierement choisie : son texte generique (« Choose a
    fighting style: … ») s'efface au profit des options retenues. */
 function choixComplet(featureName, className, niveau) {
+  const def = typeof FEATURE_CHOICES !== 'undefined' ? FEATURE_CHOICES[featureName] : null;
+  if (def && def.texte && (!def.classe || def.classe === className)) return false;
   const opt = featureOptions(featureName, className, niveau);
   return !!opt && getFeatureChoice(C(), featureName, className).length >= opt.pick;
+}
+/* Reste-t-il un choix a faire pour cette capacite ? */
+function choixAFaire(featureName, className, niveau) {
+  return nomsChoix(featureName).some(n => {
+    const opt = featureOptions(n, className, niveau);
+    return !!opt && getFeatureChoice(C(), n, className).length < opt.pick;
+  });
+}
+
+/* Choix de sous-classe dont le personnage dispose vraiment : sous-classe
+   actuelle, niveau atteint. Un choix fait dans une ancienne sous-classe reste
+   enregistre, mais ne donne plus rien. */
+function choixSousClasseActifs(c) {
+  const out = [];
+  if (typeof FEATURE_CHOICES === 'undefined' || typeof SUBCLASS_DATA === 'undefined') return out;
+  getClasses(c).forEach(cl => {
+    const niveau = parseInt(cl.niveau) || 1;
+    Object.entries(SUBCLASS_DATA[cl.classe]?.[cl.sousClasse] || {}).forEach(([niv, liste]) => {
+      if (+niv > niveau) return;
+      (liste || []).forEach(f => nomsChoix(f.name).forEach(nom => {
+        const def = FEATURE_CHOICES[nom];
+        if (!def || !def.classe || def.classe !== cl.classe) return;
+        out.push({ nom, def, niveau, pris: getFeatureChoice(c, nom, cl.classe).slice(0, def.paliers ? choixAuPalier(def.paliers, niveau) : def.pick || 1) });
+      }));
+    });
+  });
+  return out;
+}
+
+/* Sorts que donnent les choix de sous-classe (terrain, element, Savant…).
+   sp.choix marque la ligne ajoutee ; sp.choixPret, une ligne deja presente
+   devenue « toujours prete » et a remettre comme avant. Un choix change
+   emporte ce qu'il avait donne. Rend vrai si la liste a bouge. */
+function synchroniserSortsChoisis(c) {
+  if (!c || typeof _sorts2024Cache === 'undefined' || !_sorts2024Cache) return false;
+  const idx = indexSorts(_sorts2024Cache), voulus = new Map();
+  const vouloir = (sort, nom, toujours) => {
+    const k = normNomSort(sort.name), e = voulus.get(k);
+    if (!e) voulus.set(k, { sort, nom, toujours: toujours && sort.level > 0 });
+    else if (toujours && sort.level > 0) e.toujours = true;
+  };
+  choixSousClasseActifs(c).forEach(({ nom, def, niveau, pris }) => {
+    if (!pris.length) return;
+    if (def.listeSorts) pris.forEach(n => trouverSorts(n, idx).forEach(s => vouloir(s, nom, !def.listeSorts.grimoire)));
+    if (def.sorts) ['*', ...pris].forEach(o => String(def.sorts[o] || '').split('·').forEach(seg => {
+      const m = /^\s*(\d+)\s*:\s*(.+)$/.exec(seg);
+      if (m && +m[1] <= niveau) m[2].split(',').forEach(n => trouverSorts(n, idx).forEach(s => vouloir(s, nom, true)));
+    }));
+    if (def.domaine) pris.forEach(o => (SUBCLASS_DATA.Cleric?.[o + ' Domain']?.[3] || []).filter(f => /Domain Spells$/.test(f.name))
+      .forEach(f => sortsDansCapacite(f.name, f.desc, idx).forEach(e => { if (e.niveau <= niveau) vouloir(e.sort, nom, true); })));
+  });
+  let change = false;
+  c.spells = c.spells || [];
+  /* Clerc, Druide, Artificier notent toute leur liste : un sort de cette liste
+     redevient un sort ordinaire au lieu de partir. */
+  const listes = getClasses(c).map(cl => cl.classe).filter(k => CLASSES_LISTE_COMPLETE.includes(k));
+  c.spells = c.spells.filter(sp => {
+    if (!sp.choix && !sp.choixPret) return true;
+    const k = normNomSort(sp.name), v = voulus.get(k);
+    if (v && (sp.choixPret ? v.toujours : true)) return true;
+    change = true;
+    if (sp.choixPret) { sp.always = false; sp.prepared = sp.choixPret === 'prepared'; delete sp.choixPret; return true; }
+    if (sp.level !== '0' && (idx.get(k)?.classes || []).some(x => listes.includes(x))) { sp.always = false; sp.prepared = false; delete sp.choix; return true; }
+    return false;
+  });
+  voulus.forEach(({ sort, nom, toujours }, k) => {
+    const ex = c.spells.find(sp => normNomSort(sp.name) === k);
+    if (ex) {
+      if (toujours && !ex.always) {
+        if (!ex.choix) ex.choixPret = ex.prepared ? 'prepared' : 'known';
+        ex.always = true; ex.prepared = true; change = true;
+      }
+      return;
+    }
+    const ligne = ficheSort(sort, { prepared: toujours || sort.level === 0, choix: nom });
+    if (toujours) ligne.always = true;
+    c.spells.push(ligne);
+    change = true;
+  });
+  return change;
 }
 
 /* Les sorts d'Arcanes mystiques choisis rejoignent la liste de sorts de la
@@ -5718,16 +5806,34 @@ function synchroniserArcanes(c) {
 }
 
 /* Competences donnees par un choix de capacite (Student of War) : cochees
-   comme maitrises. Rien n'est retire au changement : la maitrise peut venir
-   d'ailleurs, le joueur decoche lui-meme. Rend les competences ajoutees. */
+   comme maitrises, ou comme expertise si la capacite la donne.
+   c.competencesChoisies retient { cle: { avant, pose } } : un choix change remet
+   la competence comme avant, sauf si le joueur l'a modifiee depuis.
+   Rend les competences ajoutees ou retirees. */
 function synchroniserCompetencesChoisies(c) {
   if (!c || typeof SKILLS === 'undefined') return [];
-  const ajoutees = [];
-  getFeatureChoice(c, 'Student of War', 'Fighter').forEach(lbl => {
+  const voulues = new Map(), touchees = [];
+  const vouloir = (lbl, rang) => {
     const sk = SKILLS.find(s => s.label === lbl);
-    if (sk && !(parseInt(c[sk.key]) >= 1) && c[sk.key] !== true) { c[sk.key] = 1; ajoutees.push(lbl); }
+    if (sk) voulues.set(sk.key, Math.max(rang, voulues.get(sk.key) || 0));
+  };
+  getFeatureChoice(c, 'Student of War', 'Fighter').forEach(l => vouloir(l, 1));
+  choixSousClasseActifs(c).filter(x => x.def.competences).forEach(x => x.pris.forEach(l => vouloir(l, x.def.expertise ? 2 : 1)));
+  const suivi = c.competencesChoisies || {};
+  Object.keys(suivi).forEach(k => {
+    if (voulues.has(k)) return;
+    if ((parseInt(c[k]) || 0) === suivi[k].pose) { c[k] = suivi[k].avant; touchees.push(SKILLS.find(s => s.key === k)?.label || k); }
+    delete suivi[k];
   });
-  return ajoutees;
+  voulues.forEach((rang, k) => {
+    const actuel = c[k] === true ? 1 : parseInt(c[k]) || 0;
+    if (actuel >= rang || suivi[k]) return;
+    suivi[k] = { avant: actuel, pose: rang };
+    c[k] = rang;
+    touchees.push(SKILLS.find(s => s.key === k).label);
+  });
+  if (Object.keys(suivi).length) c.competencesChoisies = suivi; else delete c.competencesChoisies;
+  return touchees;
 }
 
 /* Ce que donnent les invocations : leurs sorts (toujours prets, sans
@@ -5773,9 +5879,10 @@ function bindFeatureChoiceSelects(root) {
     const g = sel.closest('.cf-level-group');
     if (g?.dataset.cle) _cfNiveauxBascules.set(g.dataset.cle, false);   // reste ouvert
     setFeatureChoice(C(), nom, cls, choixApresMenu(getFeatureChoice(C(), nom, cls), sel, featureOptions(nom, cls)?.repetables));
+    const sortsChanges = synchroniserSortsChoisis(C());
     const nbSorts = (C().spells || []).length, nbCap = (C().customFeatures || []).length;
     synchroniserInvocations(C());
-    if (synchroniserArcanes(C()).length || (C().spells || []).length !== nbSorts) renderSpells();
+    if (synchroniserArcanes(C()).length || sortsChanges || (C().spells || []).length !== nbSorts) renderSpells();
     if ((C().customFeatures || []).length !== nbCap && typeof renderCustomFeatures === 'function') renderCustomFeatures();
     if (synchroniserCompetencesChoisies(C()).length) { renderSkills(); renderPassiveSkills(); }
     renderClassFeatures();
@@ -5866,7 +5973,9 @@ function renderClassFeatures() {
      Seule la classe principale accorde ses compétences (règle du multiclassage). */
   const skillPick = (() => {
     if (!data.skillList) return '';
-    const chosen = data.skillList.filter(k => (parseInt(c[k]) || 0) >= 1);
+    /* Celles qu'une sous-classe ou Student of War donne en plus ne comptent pas
+       dans le quota de la classe. */
+    const chosen = data.skillList.filter(k => (parseInt(c[k]) || 0) >= 1 && !(c.competencesChoisies?.[k]?.avant === 0));
     const full   = chosen.length >= data.skillChoices;
     const chips  = data.skillList.map(k => {
       const sk = SKILLS.find(s => s.key === k);
@@ -5903,7 +6012,7 @@ function renderClassFeatures() {
       if (on) {
         c[k] = 0;
       } else {
-        const chosen = data.skillList.filter(x => (parseInt(c[x]) || 0) >= 1).length;
+        const chosen = data.skillList.filter(x => (parseInt(c[x]) || 0) >= 1 && !(c.competencesChoisies?.[x]?.avant === 0)).length;
         if (chosen >= data.skillChoices) {
           showToast(`Already ${data.skillChoices} skill${data.skillChoices > 1 ? 's' : ''} — remove one first`);
           return;
@@ -5952,7 +6061,7 @@ function renderClassFeatures() {
        ouvert ou ferme a la main le reste quand la fiche se redessine (un choix
        dans un menu ne replie plus le niveau sous la main du joueur). */
     const cleNiv = clName + ':' + lvl;
-    const aChoisir = [...baseFeats, ...subFeats].some(f => featureOptions(f.name, clName, clLvl) && !choixComplet(f.name, clName, clLvl));
+    const aChoisir = [...baseFeats, ...subFeats].some(f => choixAFaire(f.name, clName, clLvl));
     const startCollapsed = _cfNiveauxBascules.has(cleNiv) ? _cfNiveauxBascules.get(cleNiv) : (isPast && !aChoisir);
 
     const header = document.createElement('div');
@@ -7184,10 +7293,12 @@ function chargerSorts2024() {
 /* Charge la liste et complete la fiche. silencieux : l'appelant compose son message. */
 async function completerSortsAuto(c, opts = {}) {
   let ajoutes = [];
-  try { ajoutes = ajouterSortsAuto(c, await chargerSorts2024()); }
+  let choisis = false;
+  try { ajoutes = ajouterSortsAuto(c, await chargerSorts2024()); choisis = synchroniserSortsChoisis(c); }
   catch (e) { if (!opts.silencieux) showToast('Spell list unavailable — check your connection', 'warn'); return []; }
   if (ajoutes.length && c === C()) { renderSpells(); triggerSave(); }
-  else if (ajoutes.length) triggerSave();
+  else if (choisis && c === C()) { renderSpells(); triggerSave(); }
+  else if (ajoutes.length || choisis) triggerSave();
   if (!opts.silencieux)
     showToast(ajoutes.length ? resumeSortsAjoutes(ajoutes) : 'No new spells to add', '', ajoutes.length ? 5000 : 2800);
   return ajoutes;
@@ -7242,6 +7353,8 @@ function renderMulticlasses() {
       syncClassesToLegacy(c);
       const lame = syncRessourceLameEbene(c);
       if (completerRessources(c) || lame) renderResources();
+      if (synchroniserSortsChoisis(c)) renderSpells();
+      if (synchroniserCompetencesChoisies(c).length) { renderSkills(); renderPassiveSkills(); }
       renderMulticlasses(); renderClassFeatures(); updateCharSummary(); triggerSave();
     });
     niveauInp.addEventListener('input', () => {
@@ -10680,6 +10793,52 @@ function nbManoeuvres(niveau) {
 /* Sorts 2024 deja charges (Arcanes mystiques) ; null tant que le fichier n'est pas la. */
 let _sorts2024Cache = null;
 
+/* Menus d'une capacite : elle-meme, ou les choix separes qu'elle demande
+   (Magical Mastery : un sort de chaque niveau, de 6 a 9). */
+function nomsChoix(nom) {
+  const d = typeof FEATURE_CHOICES !== 'undefined' ? FEATURE_CHOICES[nom] : null;
+  return d && d.menus ? d.menus : [nom];
+}
+/* Nombre total de choix a ce niveau de classe, d'apres { niveau: nombre }.
+   Sans niveau : le maximum. */
+function choixAuPalier(paliers, niveau) {
+  const n = parseInt(niveau) || 20;
+  return Object.entries(paliers).reduce((max, [niv, nb]) => +niv <= n ? Math.max(max, nb) : max, 0);
+}
+/* Choix de sous-classe dont les options sont des competences ou des sorts.
+   Ce que la fiche a deja par ailleurs reste proposable, mais c'est signale. */
+function optionsSousClasse(featureName, def, className, niveau, perso) {
+  const desc = {}, libelle = {}, pick = def.paliers ? choixAuPalier(def.paliers, niveau) : def.pick || 1;
+  if (!pick) return null;
+  if (def.competences) {
+    if (typeof SKILLS === 'undefined') return null;
+    const options = def.competences === 'toutes' ? SKILLS.map(s => s.label).sort() : def.competences.slice();
+    options.forEach(l => {
+      const cle = SKILLS.find(s => s.label === l)?.key;
+      desc[l] = (def.expertise ? 'Proficiency and Expertise in ' : 'Proficiency in ') + l + '.';
+      if (perso && (parseInt(perso[cle]) || 0) >= 1 && !(perso.competencesChoisies || {})[cle]) libelle[l] = l + ' — already proficient';
+    });
+    (def.options || []).forEach(o => { options.push(o); desc[o] = def.desc[o]; });
+    return { pick, options, desc, libelle };
+  }
+  if (typeof _sorts2024Cache === 'undefined' || !_sorts2024Cache) {
+    if (typeof chargerSorts2024 === 'function') chargerSorts2024().then(() => { if (typeof renderClassFeatures === 'function' && playerData) renderClassFeatures(); }).catch(() => {});
+    return null;
+  }
+  const L = def.listeSorts;
+  const max = L.max ?? niveauSortMax(className, '', parseInt(niveau) || 20);
+  const deja = new Set(((perso && perso.spells) || []).filter(sp => !sp.choix).map(sp => normNomSort(sp.name)));
+  const sorts = _sorts2024Cache.filter(sp => !sp.ua && !sp.sousClasse && sp.level >= L.min && sp.level <= max
+      && (!L.ecole || sp.school === L.ecole) && (sp.classes || []).some(k => L.classes.includes(k)))
+    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  if (!sorts.length) return null;
+  sorts.forEach(sp => {
+    desc[sp.name] = [sp.level ? 'Level ' + sp.level : 'Cantrip', sp.school, sp.castingTime, sp.range].filter(Boolean).join(' · ') + ' — ' + String(sp.desc || '').split('\n')[0].slice(0, 200);
+    libelle[sp.name] = (sp.level ? 'Lv ' + sp.level : 'Cantrip') + ' · ' + sp.name + (deja.has(normNomSort(sp.name)) ? ' — already on the sheet' : '');
+  });
+  return { pick, options: sorts.map(sp => sp.name), desc, libelle };
+}
+
 function featureOptions(featureName, className, niveau, persoChoix) {
   if (typeof FEATURE_CHOICES === 'undefined') return null;
   /* Arcanes mystiques : un sort d'Occultiste du niveau de l'arcane. */
@@ -10698,6 +10857,8 @@ function featureOptions(featureName, className, niveau, persoChoix) {
   }
   let def = FEATURE_CHOICES[featureName];
   if (!def) return null;
+  if (def.classe && def.classe !== className) return null;
+  if (def.competences || def.listeSorts) return optionsSousClasse(featureName, def, className, niveau, persoChoix);
   if (def.donsOrigine || def.grimoire) {
     if (className !== 'Warlock') return null;
     const perso = persoChoix || (typeof C === 'function' && typeof playerData !== 'undefined' && playerData ? C() : null);
@@ -10758,7 +10919,7 @@ function featureOptions(featureName, className, niveau, persoChoix) {
     armes.forEach(a => { const p = ARMES_MAITRISE[a].maitrise; desc[a] = `${p} — ${PROPRIETES_MAITRISE[p] || ''}`; });
     return { pick, options: armes, desc };
   }
-  const pick = def.pick || 1;
+  const pick = def.paliers ? choixAuPalier(def.paliers, niveau) : def.pick || 1;
   // « Additional Fighting Style » (Champion 7) reutilise la liste de base
   const source = def.inherit ? FEATURE_CHOICES[def.inherit] : def;
   if (!source) return null;
@@ -10767,6 +10928,10 @@ function featureOptions(featureName, className, niveau, persoChoix) {
      (Paladin) et Druidic Warrior (Rodeur) leur sont reservees. */
   const options = [...(source.options || []),
                    ...((source.perClassExtra || {})[className] || [])];
+  /* Et ce qu'une sous-classe ajoute : Void Warrior, pour le Demon Hunter. */
+  if (source.perSubclassExtra && persoChoix)
+    getClasses(persoChoix).filter(cl => cl.classe === className)
+      .forEach(cl => options.push(...(source.perSubclassExtra[cl.sousClasse] || [])));
   if (!options.length) return null;
   return { pick, options, desc: source.desc || {} };
 }
@@ -10854,12 +11019,29 @@ function featureChoicesAt(className, subclassName, level, niveauClasse) {
     const nom = /^Weapon Mastery \(\d+ weapons\)$/.test(f.name || '') ? 'Weapon Mastery'
       : /^Eldritch Invocations \(\d+\)$/.test(f.name || '') ? 'Eldritch Invocations'
       : /^Maneuvers \(\d+\)$/.test(f.name || '') ? 'Maneuvers' : f.name;
-    const opt = featureOptions(nom, className, niveauClasse ?? level);
-    if (opt && !out.some(o => o.name === nom)) out.push({ name: nom, ...opt });
+    nomsChoix(nom).forEach(ajouter);
   });
+  const ajouter = (nom) => {
+    const opt = featureOptions(nom, className, niveauClasse ?? level);
+    if (!opt || out.some(o => o.name === nom)) return;
+    const def = FEATURE_CHOICES[nom];
+    const enPlus = (def && def.perSubclassExtra && def.perSubclassExtra[subclassName]) || [];
+    out.push({ name: nom, ...opt, options: [...opt.options, ...enPlus.filter(o => !opt.options.includes(o))] });
+  };
   if (typeof CLASS_DATA !== 'undefined') voir(CLASS_DATA[className]?.features?.[level]);
   if (typeof SUBCLASS_DATA !== 'undefined' && subclassName)
-    voir(SUBCLASS_DATA[className]?.[subclassName]?.[level]);
+  {
+    const paliers = SUBCLASS_DATA[className]?.[subclassName] || {};
+    voir(paliers[level]);
+    /* Une capacite prise plus tot qui s'agrandit a ce niveau (Arcane Shot,
+       les Savants du Magicien). */
+    Object.entries(paliers).forEach(([niv, liste]) => {
+      if (+niv >= level) return;
+      (liste || []).forEach(f => nomsChoix(f.name).forEach(nom => {
+        if (FEATURE_CHOICES[nom]?.paliers?.[level]) ajouter(nom);
+      }));
+    });
+  }
   return out;
 }
 
@@ -11000,6 +11182,7 @@ function mineursDesChoix(className, choix) {
   const style = o => a('Fighting Style', o) || a('Additional Fighting Style', o);
   if (style('Blessed Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Cleric', titre: 'Blessed Warrior — Cleric cantrips' });
   else if (style('Druidic Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Druid', titre: 'Druidic Warrior — Druid cantrips' });
+  else if (style('Void Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Warlock', titre: 'Void Warrior — Warlock cantrips' });
   else if (style('Arcane Warrior')) out.push({ cle: 'bonusMineurs', n: 2, classe: 'Wizard', titre: 'Arcane Warrior — Wizard cantrips' });
   return out;
 }
@@ -11296,6 +11479,7 @@ function applyLevelUp(c, plan, choices) {
   });
   synchroniserArcanes(c);
   synchroniserInvocations(c);
+  synchroniserSortsChoisis(c);
   synchroniserCompetencesChoisies(c);
 
   // ── Expertise ── uniquement sur des competences deja maitrisees

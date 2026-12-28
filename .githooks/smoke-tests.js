@@ -127,6 +127,11 @@ function ok(cond, label) {
     extract(J, 'function armesMaitrisables(className)'),
     extract(J, 'function nbMaitrises(className, niveau)'),
     extract(J, 'function nbManoeuvres(niveau)'),
+    extract(J, 'function nomsChoix(nom)'),
+    extract(J, 'function choixAuPalier(paliers, niveau)'),
+    extract(J, 'function optionsSousClasse(featureName, def, className, niveau, perso)'),
+    extract(J, 'function choixSousClasseActifs(c)'),
+    extract(J, 'function synchroniserSortsChoisis(c)'),
     extract(J, 'function featureOptions(featureName, className, niveau, persoChoix)'),
     extract(J, 'function synchroniserArcanes(c)'),
     extract(J, 'function synchroniserCompetencesChoisies(c)'),
@@ -2695,6 +2700,143 @@ function ok(cond, label) {
     ok(/if \(x\.value && vus\.has\(x\.value\)\) x\.value = '';/.test(J), 'createur : retour au tableau sans doublon');
     ok(/data-hpman="\$\{i\}"/.test(J) && /rows\[\+inp\.dataset\.hpman\]\.hp = /.test(J), 'plan : PV saisis a la main');
     ok(/✎ or enter/.test(J), 'montee : champ de PV manuel signale');
+  }
+
+  /* ── Textes des sous-classes publiees, releves sur deux sources 2024 ── */
+  {
+    const S = (cl, sc, niv) => (SUBCLASS_DATA[cl][sc][niv] || []);
+    const noms = (cl, sc) => Object.fromEntries(Object.keys(SUBCLASS_DATA[cl][sc]).map(n => [n, S(cl, sc, n).map(f => f.name).sort()]));
+    const txt = (cl, sc, niv, nom) => S(cl, sc, niv).find(f => f.name === nom)?.desc || '';
+    eq(noms('Bard', 'College of the Moon'), { 3: ["Moon's Inspiration", 'Primal Lore'], 6: ['Blessing of Moonlight'], 14: ["Eventide's Splendor"] }, 'College of the Moon');
+    eq(noms('Paladin', 'Oath of the Noble Genies'), { 3: ['Elemental Smite', 'Genie Spells', "Genie's Splendor"], 7: ['Aura of Elemental Shielding'], 15: ['Elemental Rebuke'], 20: ['Noble Scion'] }, 'Noble Genies');
+    eq(noms('Ranger', 'Winter Walker'), { 3: ['Frigid Explorer', "Hunter's Rime", 'Winter Walker Spells'], 7: ['Fortifying Soul'], 11: ['Chilling Retribution'], 15: ['Frozen Haunt'] }, 'Winter Walker');
+    eq(noms('Rogue', 'Scion of the Three'), { 3: ['Bloodthirst', 'Dread Allegiance'], 9: ['Strike Fear'], 13: ['Aura of Malevolence'], 17: ['Dread Incarnate'] }, 'Scion of the Three');
+    eq(noms('Sorcerer', 'Spellfire Sorcery'), { 3: ['Spellfire Burst', 'Spellfire Spells'], 6: ['Absorb Spells'], 14: ['Honed Spellfire'], 18: ['Crown of Spellfire'] }, 'Spellfire Sorcery');
+    eq(noms('Monk', 'Warrior of Shadow'), { 3: ['Shadow Arts'], 6: ['Shadow Step'], 11: ['Improved Shadow Step'], 17: ['Cloak of Shadows'] }, 'Warrior of Shadow');
+    eq(noms('Monk', 'Warrior of the Elements'), { 3: ['Elemental Attunement', 'Manipulate Elements'], 6: ['Elemental Burst'], 11: ['Stride of the Elements'], 17: ['Elemental Epitome'] }, 'Warrior of the Elements');
+    ['Alchemist', 'Artillerist', 'Battle Smith', 'Cartographer', 'Armorer'].forEach(a =>
+      eq([3, 5, 9, 15].filter(n => !S('Artificer', a, n).length), [], a + ' : une capacite a chaque palier, le niveau 5 compris'));
+    ok(!/Exhaustion/.test(txt('Barbarian', 'Path of the Berserker', 3, 'Frenzy')), 'Berserker : plus d epuisement (2014)');
+    ok(/Advantage on Initiative/.test(txt('Fighter', 'Champion', 3, 'Remarkable Athlete')), 'Champion : avantage a l initiative');
+    ok(/instead|replace/.test(txt('Fighter', 'Eldritch Knight', 7, 'War Magic')), 'Eldritch Knight : le sort mineur remplace une attaque');
+    ok(/10d12 Force/.test(txt('Monk', 'Warrior of the Open Hand', 17, 'Quivering Palm')), 'Open Hand : 10d12 Force');
+    ok(/level 7\+/.test(txt('Wizard', 'Transmuter', 14, 'Master Transmuter')), 'Transmuter : emplacement de niveau 7+');
+    ok(!/Modify Memory/.test(txt('Wizard', 'Enchanter', 14, 'Alter Memories')), 'Enchanter : texte du livre, pas du playtest');
+    const L = JSON.parse(staged('spells-2024.json').replace(/^\uFEFF/, '')), idx = indexSorts(L);
+    /* Chaque liste de sorts se lit en entier, au bon niveau de classe. */
+    const paliers = { Paladin: [3, 5, 9, 13, 17], Ranger: [3, 5, 9, 13, 17], Artificer: [3, 5, 9, 13, 17], Druid: [3, 5, 7, 9], Sorcerer: [3, 5, 7, 9] };
+    Object.entries(paliers).forEach(([cl, niv]) => Object.entries(SUBCLASS_DATA[cl]).forEach(([sc, pal]) => (pal[3] || [])
+      .filter(f => /^Always prepared — <strong>/.test(f.desc) && !FEATURE_CHOICES[f.name] && !/Also prepared/.test(f.desc)).forEach(f => {
+        const lus = sortsDansCapacite(f.name, f.desc, idx), ecrits = f.desc.split(/\.(?:\s|$)/)[0].replace(/^.*?—/, '').split(/[·,]/).length;
+        eq(lus.length, ecrits, sc + ' : tous les sorts de la liste sont reconnus');
+        eq([...new Set(lus.map(e => e.niveau))], niv, sc + ' : paliers de la liste');
+      })));
+    eq(sortsDansCapacite('Genie Spells', txt('Paladin', 'Oath of the Noble Genies', 3, 'Genie Spells'), idx).length, 11, 'Noble Genies : onze sorts');
+  }
+
+  /* ── Choix des sous-classes : competences, sorts, options ── */
+  {
+    globalThis.SKILLS = new Function(extract(J, 'const SKILLS = [').replace(/^const SKILLS = /, 'return ').replace(/;\s*$/, ''))();
+    globalThis._sorts2024Cache = JSON.parse(staged('spells-2024.json').replace(/^\uFEFF/, ''));
+    const L = globalThis._sorts2024Cache, idx = indexSorts(L);
+    try {
+      /* Chaque entree propre aux sous-classes tient a une vraie capacite de sa classe,
+         a des competences et a des sorts qui existent. */
+      const noms = new Set(), menus = new Set();
+      Object.entries(SUBCLASS_DATA).forEach(([cl, subs]) => Object.values(subs).forEach(pal => Object.values(pal).forEach(l => l.forEach(f => noms.add(cl + '::' + f.name)))));
+      Object.values(FEATURE_CHOICES).forEach(d => (d.menus || []).forEach(m => menus.add(m)));
+      const propres = Object.entries(FEATURE_CHOICES).filter(([, d]) => d.classe);
+      ok(propres.length >= 35, 'choix de sous-classe : au moins 35 entrees');
+      propres.forEach(([nom, d]) => {
+        ok(menus.has(nom) || noms.has(d.classe + '::' + nom), nom + ' : capacite de sous-classe introuvable');
+        (d.menus || []).forEach(m => ok(!!FEATURE_CHOICES[m], nom + ' : menu ' + m));
+        if (Array.isArray(d.competences)) d.competences.forEach(l => ok(SKILLS.some(s => s.label === l), nom + ' : competence ' + l));
+        Object.entries(d.sorts || {}).forEach(([o, t]) => {
+          ok(o === '*' || d.options.includes(o), nom + ' : option ' + o);
+          t.split('·').forEach(seg => { const m = /^\s*(\d+)\s*:\s*(.+)$/.exec(seg); ok(!!m, nom + ' : palier ' + seg);
+            m[2].split(',').forEach(n => eq(trouverSorts(n, idx).length, 1, nom + ' : sort ' + n.trim())); });
+        });
+        if (!d.menus) {
+          const o = featureOptions(nom, d.classe, 20);
+          ok(o && o.options.length >= o.pick && o.options.every(x => o.desc[x]), nom + ' : options et descriptions');
+          eq(featureOptions(nom, d.classe === 'Bard' ? 'Monk' : 'Bard', 20), null, nom + ' : une autre classe ne l a pas');
+        }
+      });
+      /* Le texte 2024 et le menu disent la meme chose. */
+      const at = (c, s, n) => featureChoicesAt(c, s, n).map(f => f.name + ' ' + f.pick);
+      eq(at('Ranger', 'Hunter', 3), ["Hunter's Prey 1"], 'Hunter 3');
+      eq(featureOptions("Hunter's Prey", 'Ranger').options, ['Colossus Slayer', 'Horde Breaker'], 'Hunter : deux proies en 2024');
+      eq(at('Ranger', 'Hunter', 7), ['Defensive Tactics 1'], 'Hunter 7');
+      eq([at('Ranger', 'Hunter', 11), at('Ranger', 'Hunter', 15)], [[], []], 'Hunter 11 et 15 : plus de choix en 2024');
+      eq(at('Sorcerer', 'Draconic Sorcery', 6), ['Elemental Affinity 1'], 'Draconic 6');
+      eq(at('Barbarian', 'Path of the Wild Heart', 6), ['Aspect of the Wilds 1'], 'Wild Heart 6');
+      eq(at('Bard', 'College of Lore', 3), ['Bonus Proficiencies 3'], 'Lore 3 : trois competences');
+      eq(at('Bard', 'College of Lore', 6), ['Magical Discoveries 2'], 'Lore 6 : deux sorts');
+      eq(at('Monk', 'Warrior of Mystic Brews', 3), [], 'Bonus Proficiencies du Moine : pas de menu');
+      eq([3, 7, 10, 15, 18].map(n => at('Fighter', 'Arcane Archer', n).filter(x => /^Arcane Shot/.test(x))), [['Arcane Shot 2'], ['Arcane Shot 3'], ['Arcane Shot 4'], ['Arcane Shot 5'], ['Arcane Shot 6']], 'Arcane Shot : un de plus a chaque palier');
+      eq([3, 4, 5, 7, 17].map(n => at('Wizard', 'Evoker', n).filter(x => /Savant/.test(x))), [['Evocation Savant 2'], [], ['Evocation Savant 3'], ['Evocation Savant 4'], ['Evocation Savant 9']], 'Savant : un sort par nouveau niveau d emplacements');
+      eq(at('Cleric', 'Arcana Domain', 17).filter(x => /Mastery/.test(x)).length, 4, 'Magical Mastery : quatre menus');
+      eq(at('Bard', 'College of the Moon', 3), ['Primal Lore — Skill 1', 'Primal Lore — Cantrip 1'], 'College of the Moon : deux menus');
+      eq(at('Paladin', 'Oath of the Noble Genies', 3), ["Genie's Splendor 1"], 'Noble Genies : une competence');
+      eq(at('Rogue', 'Scion of the Three', 3), ['Dread Allegiance 1'], 'Scion : un des Trois');
+      eq(at('Ranger', 'Beast Master', 3), ['Primal Companion 1'], 'Beast Master : un compagnon');
+      eq(at('Wizard', 'Bladesinger', 3), ['Training in War and Song 1'], 'Bladesinger : une competence');
+      const niv = (n, o) => o.options.map(x => L.find(s => s.name === x));
+      ok(niv(0, featureOptions('Evocation Savant', 'Wizard', 3)).every(s => s.school === 'Evocation' && s.level >= 1 && s.level <= 2), 'Savant niveau 3 : sorts de l ecole, niveau 2 au plus');
+      ok(niv(0, featureOptions('Magical Discoveries', 'Bard', 6)).every(s => s.level <= 3) && featureOptions('Magical Discoveries', 'Bard', 6).options.includes('Fireball'), 'Magical Discoveries niveau 6 : sorts de niveau 3 au plus');
+      ok(featureChoicesAt('Ranger', 'Demon Hunter', 2).find(f => f.name === 'Fighting Style').options.includes('Void Warrior')
+        && !featureChoicesAt('Ranger', 'Hunter', 2).find(f => f.name === 'Fighting Style').options.includes('Void Warrior'), 'Void Warrior : au Demon Hunter seulement');
+
+      /* Competences : cochees, puis remises comme avant quand le choix change. */
+      const b = { classes: [{ classe: 'Bard', sousClasse: 'College of Lore', niveau: 3 }], histoire: 1 };
+      setFeatureChoice(b, 'Bonus Proficiencies', 'Bard', ['Arcana', 'Nature', 'History']);
+      eq([synchroniserCompetencesChoisies(b).sort(), b.arcanes, b.nature, b.histoire], [['Arcana', 'Nature'], 1, 1, 1], 'Lore : competences cochees');
+      setFeatureChoice(b, 'Bonus Proficiencies', 'Bard', ['Arcana', 'Religion']);
+      synchroniserCompetencesChoisies(b);
+      eq([b.arcanes, b.nature, b.religion, b.histoire], [1, 0, 1, 1], 'Lore : competence laissee, decochee ; celle du joueur reste');
+      b.arcanes = 2;
+      b.classes[0].sousClasse = 'College of Valor';
+      synchroniserCompetencesChoisies(b);
+      eq([b.arcanes, b.religion, b.competencesChoisies], [2, 0, undefined], 'sous-classe changee : les competences partent, sauf une expertise posee depuis');
+      const k = { classes: [{ classe: 'Cleric', sousClasse: 'Knowledge Domain', niveau: 3 }], histoire: 1 };
+      setFeatureChoice(k, 'Blessings of Knowledge', 'Cleric', ['History', 'Arcana']);
+      synchroniserCompetencesChoisies(k);
+      eq([k.histoire, k.arcanes], [2, 2], 'Knowledge : expertise');
+
+      /* Sorts : le terrain du Druide, avec sa liste complete deja notee. */
+      const d = { classes: [{ classe: 'Druid', sousClasse: 'Circle of the Land', niveau: 5 }], spells: [] };
+      ajouterSortsAuto(d, L);
+      const avant = d.spells.length, sp = n => d.spells.find(s => s.name === n);
+      setFeatureChoice(d, 'Circle of the Land Spells', 'Druid', ['Polar']);
+      const prepAvant = sp('Sleet Storm').prepared;
+      ok(synchroniserSortsChoisis(d), 'terrain polaire : la liste bouge');
+      eq([sp('Sleet Storm').always, sp('Ray of Frost').choix, !!sp('Ice Storm') && !!sp('Ice Storm').always], [true, 'Circle of the Land Spells', false], 'terrain polaire : sorts du niveau atteint');
+      eq(synchroniserSortsChoisis(d), false, 'terrain : rien de plus au second passage');
+      setFeatureChoice(d, 'Circle of the Land Spells', 'Druid', ['Arid']);
+      synchroniserSortsChoisis(d);
+      eq([!!sp('Sleet Storm').always, sp('Sleet Storm').prepared, !!sp('Ray of Frost'), sp('Fireball').always], [false, prepAvant, false, true], 'terrain change : anciens sorts rendus, nouveaux poses');
+      delete d.featureChoices;
+      synchroniserSortsChoisis(d);
+      eq(d.spells.length, avant, 'terrain retire : la liste d origine');
+      const w = { classes: [{ classe: 'Warlock', sousClasse: 'Vestige Patron', niveau: 5 }], spells: [] };
+      setFeatureChoice(w, 'Vestige Spells', 'Warlock', ['Life']);
+      synchroniserSortsChoisis(w);
+      eq(w.spells.map(s => s.name).sort(), ['Aid', 'Bless', 'Cure Wounds', 'Lesser Restoration', 'Mass Healing Word', 'Revivify'], 'Vestige : table du domaine choisi');
+      const m = { classes: [{ classe: 'Wizard', sousClasse: 'Evoker', niveau: 3 }], spells: [] };
+      setFeatureChoice(m, 'Evocation Savant', 'Wizard', ['Magic Missile', 'Shatter']);
+      synchroniserSortsChoisis(m);
+      eq(m.spells.map(s => [s.name, !!s.always]), [['Magic Missile', false], ['Shatter', false]], 'Savant : au grimoire, pas toujours pret');
+      eq(pendingFeatureChoices({ classes: [{ classe: 'Wizard', sousClasse: 'Evoker', niveau: 5 }], featureChoices: m.featureChoices }).filter(x => /Savant/.test(x.name)).map(x => [x.pick, x.fait]), [[3, 2]], 'Savant niveau 5 : il en reste un');
+
+      /* La montee de niveau pose le choix et ses effets. */
+      const r = { classes: [{ classe: 'Ranger', sousClasse: 'Hunter', niveau: 2 }], con: 10, pvMax: 20, pvActuel: 20, spells: [] };
+      const plan = planLevelUp(r, 'Ranger');
+      ok(plan.ok && plan.featureChoices.some(f => f.name === "Hunter's Prey"), 'planificateur : Hunter 3 propose la proie');
+      applyLevelUp(r, plan, { hp: 6, featureChoices: { "Hunter's Prey": ['Horde Breaker'] } });
+      eq(getFeatureChoice(r, "Hunter's Prey", 'Ranger'), ['Horde Breaker'], 'planificateur : le choix est enregistre');
+    } finally { delete globalThis.SKILLS; delete globalThis._sorts2024Cache; }
+    eq((J.match(/competencesChoisies\?\.\[[kx]\]\?\.avant === 0/g) || []).length, 2, 'quota de competences de la classe : sans celles de la sous-classe');
+    ok(/titre: 'Class Options'/.test(staged('js/compendium-page.js')) && !/titre: '(Sorts|Objets|Bestiaire|Dons|Espèces|Historiques)'/.test(staged('js/compendium-page.js')), 'compendium : onglets en anglais');
   }
 
   /* ── Weapon Mastery : un choix, selon la classe et le niveau ── */
