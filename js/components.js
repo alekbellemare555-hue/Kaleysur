@@ -50,6 +50,7 @@
     <a href="${R}dm.html" class="sidebar-link"><span class="icon">${ic('eye')}</span> DM Screen</a>
     <a href="${R}campagne.html" class="sidebar-link"><span class="icon">${ic('flag')}</span> Campagne</a>
     <a href="${R}bastion.html" class="sidebar-link"><span class="icon">${ic('castle')}</span> Bastion</a>
+    <a href="${R}compendium.html" class="sidebar-link"><span class="icon">${ic('book')}</span> Compendium</a>
   </div>
   <hr class="sidebar-divider">
   <div class="sidebar-section">
