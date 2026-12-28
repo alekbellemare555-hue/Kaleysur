@@ -1375,6 +1375,435 @@ const SPECIES_DATA = {
 },
 
 /* ════════════════════════════════════════════════════════════
+   ESPÈCES DES AUTRES LIVRES 2024 — le livre est dans SOURCE_LIVRE.
+   `choix` : ce que l'espèce fait choisir à la création (n compétences).
+   `effects.skills` : maîtrises données d'office ; `effects.ac` : bonus de CA.
+   Warcraft : Human, Dwarf, Orc et Gnome y ont les traits du Manuel des joueurs,
+   ils ne sont donc pas répétés ; seul le Mechagnome est nouveau.
+   ════════════════════════════════════════════════════════════ */
+
+/* ── Eberron: Forge of the Artificer ── */
+'Changeling': {
+  type: 'Fey', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Changeling Instincts — two proficiencies', n: 2, options: ['duperie', 'perspicacite', 'intimidation', 'performance', 'persuasion'] } },
+  traits: {
+    1: [
+      { name:'Changeling Instincts', desc:'Proficiency in two of these skills: Deception, Insight, Intimidation, Performance, Persuasion.' },
+      { name:'Shape-Shifter', desc:'Action: change your looks and voice (coloring, hair, height, weight, sex, Medium or Small), or go back to your true form. You can pass for another playable species with the same limbs, but not for someone you have never seen; your statistics, clothes and gear stay the same. While changed, you have Advantage on Charisma checks.' }
+    ]
+  }
+},
+
+'Khoravar': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Skill Versatility — a skill, or a tool noted by hand', n: 1, facultatif: true, options: '*' } },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fey Ancestry', desc:'Advantage on saves to avoid or end the Charmed condition.' },
+      { name:'Fey Gift', desc:'You know the Friends cantrip; on a Long Rest you can swap it for another Cleric, Druid or Wizard cantrip. Spellcasting: INT, WIS or CHA (choose).' },
+      { name:'Lethargy Resilience', desc:'When you fail a save against the Unconscious condition, you can succeed instead. Comes back after 1d4 Long Rests.' },
+      { name:'Skill Versatility', desc:'Proficiency in one skill or tool of your choice; you can change it on each Long Rest.' }
+    ]
+  }
+},
+
+'Shifter': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Bestial Instincts — proficiency', n: 1, options: ['acrobaties', 'athletisme', 'intimidation', 'survie'] } },
+  traits: {
+    1: [
+      { name:'Bestial Instincts', desc:'Proficiency in Acrobatics, Athletics, Intimidation or Survival (choose one).' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Shifting', desc:'Bonus action (PB/Long Rest, 1 minute): take on a bestial look and gain Temp HP equal to twice your Proficiency Bonus, plus the benefit of your lineage. A Bonus action ends it early.' }
+    ]
+  },
+  lineages: {
+    'Beasthide': { 1: [{ name:'Beasthide', desc:'When you shift, gain 1d6 more Temp HP. While shifted, +1 AC.' }] },
+    'Longtooth': { 1: [{ name:'Longtooth', desc:'When you shift, then as a Bonus action on your other shifted turns, make an Unarmed Strike with your fangs: it can deal 1d6 + STR Piercing instead of its normal damage.' }] },
+    'Swiftstride': { 1: [{ name:'Swiftstride', desc:'While shifted, Speed +10 ft, and you can use your Reaction to move up to 10 ft without provoking Opportunity Attacks when a creature ends its turn within 5 ft of you.' }] },
+    'Wildhunt': { 1: [{ name:'Wildhunt', desc:"While shifted, Advantage on Wisdom checks, and creatures within 30 ft can't have Advantage on attacks against you unless you are Incapacitated." }] }
+  }
+},
+
+'Warforged': {
+  type: 'Construct', size: 'Medium or Small', speed: 30,
+  effects: { ac: 1 },
+  choix: { skill: { label: 'Specialized Design — proficiency in one skill', n: 1, options: '*' } },
+  traits: {
+    1: [
+      { name:'Construct Resilience', desc:'Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition.' },
+      { name:'Integrated Protection', desc:"+1 AC (already counted by the armor calculator). Armor you wear can't be taken off you against your will while you live." },
+      { name:"Sentry's Rest", desc:"You don't need sleep and magic can't put you to sleep. 6 hours motionless, but conscious, count as a Long Rest." },
+      { name:'Specialized Design', desc:'Proficiency in one skill and with one tool of your choice.' },
+      { name:'Tireless', desc:"Dehydration, malnutrition and suffocation don't give you Exhaustion." }
+    ]
+  }
+},
+
+/* ── Lorwyn: First Light ── */
+'Boggart': {
+  type: 'Humanoid', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Goblinoid', desc:'You also count as a goblinoid for anything that asks for one.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fey Ancestry', desc:'Advantage on saves to avoid or end the Charmed condition.' },
+      { name:'Fury of the Small', desc:'When your attack or spell damages a creature bigger than you, deal extra damage equal to your Proficiency Bonus. Once per turn, PB/Long Rest.' },
+      { name:'Nimble Escape', desc:'Bonus action: Disengage or Hide.' }
+    ]
+  }
+},
+
+'Faerie': {
+  type: 'Fey', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Fairy Magic', desc:'You know the Druidcraft cantrip. Spellcasting: INT, WIS or CHA (choose).' },
+      { name:'Flight', desc:'Fly Speed equal to your Speed, unless you wear Medium or Heavy armor.' },
+      { name:'Shadowmoor Sight', desc:'Only if you come from Shadowmoor: Darkvision 120 ft.' }
+    ],
+    3: [{ name:'Faerie Fire', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+    5: [{ name:'Enlarge/Reduce', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+  }
+},
+
+'Flamekin': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fire Resistance', desc:'Resistance to Fire damage.' },
+      { name:'Reach to the Blaze', desc:'You know the Produce Flame cantrip. Spellcasting: INT, WIS or CHA (choose).' }
+    ],
+    3: [{ name:'Burning Hands', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+    5: [{ name:'Flame Blade', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots), with no material component.' }]
+  }
+},
+
+'Lorwyn Changeling': {
+  type: 'Fey', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Delightful Imitator — proficiency', n: 1, options: ['duperie', 'performance'] } },
+  traits: {
+    1: [
+      { name:'Shape Self', desc:'Action: take a two-legged Humanoid shape or a four-legged Beast shape. In Humanoid shape you can wear clothes and armor of your size.' },
+      { name:'Darkvision', desc:'Darkvision 120 ft.' },
+      { name:'Delightful Imitator', desc:'Proficiency in Deception or Performance (choose one).' },
+      { name:'Unpredictable Movement', desc:'When you roll Initiative without Disadvantage, you can move up to half your Speed right away.' }
+    ]
+  }
+},
+
+'Rimekin': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Cold Fire Magic', desc:'You know the Ray of Frost cantrip. Spellcasting: INT, WIS or CHA (choose).' },
+      { name:'Cold Resistance', desc:'Resistance to Cold damage.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' }
+    ],
+    3: [{ name:'Ice Knife', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+    5: [{ name:'Flame Blade', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots). Yours deals Cold damage instead of Fire.' }]
+  }
+},
+
+/* ── Ravenloft: The Horrors Within ── */
+'Dhampir': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 35,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Spider Climb', desc:'Climb Speed equal to your Speed.' },
+      { name:'Trace of Undeath', desc:'Resistance to Necrotic damage.' },
+      { name:'Vampiric Bite', desc:"When your Unarmed Strike deals damage, you can bite: 1d4 + CON Piercing instead of its normal damage. If the target isn't a Construct or an Undead, you can also (PB/Long Rest) regain HP equal to that damage, or add that damage to your next ability check or attack roll within 1 minute." }
+    ],
+    3: [{ name:'Spider Climb (improved)', desc:'You can move on vertical surfaces and along ceilings with your hands free.' }]
+  }
+},
+
+'Hexblood': {
+  type: 'Fey', size: 'Medium or Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Eerie Token', desc:'Bonus action (1/Long Rest): turn a lock of hair, a nail or the like into a token that lasts until your next Long Rest. Within 10 miles of it, a Magic action lets you either send 25 words by telepathy to whoever carries it, or see and hear from it for 1 minute (which destroys it at the end).' },
+      { name:'Hex Magic', desc:'You always have Disguise Self and Hex prepared — cast each 1/Long Rest without a slot (or with your slots). Spellcasting: INT, WIS or CHA (choose).' }
+    ]
+  }
+},
+
+'Lupin': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Werewolf Instincts — proficiency', n: 1, options: ['perception', 'discret', 'survie'] } },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Feral Pounce', desc:'Your Unarmed Strikes deal Slashing damage. Once per turn, when one hits as part of the Attack action, you can both deal its damage and shove.' },
+      { name:'Howl', desc:'Bonus action (PB/Long Rest): creatures of your choice within 15 ft make a WIS save (DC 8 + CON mod + PB) or have Disadvantage on attack rolls and saves until the start of your next turn.' },
+      { name:'Werewolf Instincts', desc:'Proficiency in Perception, Stealth or Survival (choose one).' }
+    ]
+  }
+},
+
+'Reborn': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Knowledge from a Past Life — proficiency in one skill', n: 1, options: '*' } },
+  traits: {
+    1: [
+      { name:'Escaped Death', desc:'Advantage on Death Saving Throws.' },
+      { name:'Everlasting', desc:"Dehydration, malnutrition and suffocation don't give you Exhaustion. You don't need sleep and magic can't put you to sleep; 4 hours motionless, but conscious, count as a Long Rest." },
+      { name:'Knowledge from a Past Life', desc:'Proficiency in one skill of your choice. When you fail an ability check, you can add 1d6 to it, which may turn it into a success. PB/Long Rest.' },
+      { name:'Strange Endurance', desc:'Resistance to Cold, Necrotic or Poison damage (choose one).' }
+    ]
+  }
+},
+
+/* ── D&D Beyond Drops ── */
+'Bariaur': {
+  type: 'Celestial', size: 'Medium', speed: 35,
+  choix: { skill: { label: "Wanderer's Instincts — proficiency", n: 1, options: ['animaux', 'arcanes', 'nature', 'survie'] } },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Ram', desc:'If you move at least 10 ft straight toward a creature and then shove it with an Unarmed Strike on the same turn, it has Disadvantage on the save.' },
+      { name:'Stable Stance', desc:'Advantage on saves to avoid the Prone condition.' },
+      { name:"Wanderer's Instincts", desc:'Proficiency in Animal Handling, Arcana, Nature or Survival (choose one).' }
+    ]
+  }
+},
+
+'Duskling': {
+  type: 'Fey', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Enhanced Jump', desc:'With a running start, your High Jump gains 2 ft and your Long Jump 10 ft.' },
+      { name:'Inner Magic', desc:'On a Long Rest choose one benefit; a Bonus action changes it (PB/Long Rest). Ardor: Advantage on Charisma checks and on saves against the Frightened condition · Mobility: Speed +10 ft, and climbing or swimming costs no extra movement · Vigor: Temp HP equal to your Proficiency Bonus, and Advantage on Athletics and Acrobatics checks.' }
+    ]
+  }
+},
+
+/* ── D&D: World of Warcraft ── */
+'Dracthyr': {
+  type: 'Dragon', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Gliding Wings', desc:"In your natural form, unless Incapacitated, you ignore up to 100 ft of a fall when working out its damage, and you glide 2 ft sideways for each foot you drop." },
+      { name:'Natural Weaponry', desc:'In your natural form, Bonus action: shove a creature with an Unarmed Strike made with your wings or tail.' },
+      { name:'Visage', desc:'Magic action: change into your humanoid form (its looks are fixed when you choose this species) or back. Your gear and statistics stay the same.' }
+    ],
+    5: [{ name:'Draconic Flight', desc:'In your natural form, Bonus action (1/Long Rest): Fly Speed equal to your Speed for 10 minutes.' }]
+  }
+},
+
+'Draenei': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Heroic Presence', desc:"When you cast a spell from your lineage without having Heroic Inspiration, you gain it. 1/Short or Long Rest." }
+    ]
+  },
+  lineages: {
+    'Draenei': {
+      1: [{ name:'Draenei Lineage', desc:'Resistance to Necrotic damage. You know the Spare the Dying cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Healing Word', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Prayer of Healing', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Krokul': {
+      1: [{ name:'Krokul Lineage', desc:'Resistance to Poison damage. You know the Poison Spray cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Ray of Sickness', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Hold Person', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Lightforged': {
+      1: [{ name:'Lightforged Lineage', desc:'Resistance to Radiant damage. You know the Sacred Flame cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Guiding Bolt', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Aid', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    "Man'ari": {
+      1: [{ name:"Man'ari Lineage", desc:'Resistance to Fire damage. You know the Fire Bolt cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Hellish Rebuke', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Darkness', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    }
+  }
+},
+
+'Earthen': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Azerite Surge', desc:'Replace one attack of the Attack action (PB/Long Rest) with a 15-ft cone: creatures you choose regain 1d10 HP, the others make a DEX save (DC 8 + CON mod + PB) for 1d10 Radiant, half on success. Both grow to 2d10 at level 5, 3d10 at 11, 4d10 at 17.' },
+      { name:'Darkvision', desc:'Darkvision 120 ft.' },
+      { name:'Earthen Resilience', desc:'Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition.' },
+      { name:'Ingest Minerals', desc:"Malnutrition doesn't give you Exhaustion." },
+      { name:'Quiet Contemplation', desc:'On a Short Rest, regain 1 more HP for each Hit Die you spend.' }
+    ]
+  }
+},
+
+'Elf (Warcraft)': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  choix: { skill: { label: 'Keen Senses — proficiency', n: 1, options: ['perspicacite', 'perception', 'survie'] } },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fey Ancestry', desc:'Advantage on saves to avoid or end the Charmed condition.' },
+      { name:'Keen Senses', desc:'Proficiency in Insight, Perception or Survival (choose one).' },
+      { name:'Trance', desc:"You don't need sleep and magic can't put you to sleep: 4 hours of trance count as a Long Rest." }
+    ]
+  },
+  lineages: {
+    'Blood Elf': {
+      1: [{ name:'Blood Elf Lineage', desc:'You know the Prestidigitation cantrip; on a Long Rest you can swap it for another Wizard cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Detect Magic', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Arcane Vigor', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'High Elf': {
+      1: [{ name:'High Elf Lineage', desc:'You know the Prestidigitation cantrip; on a Long Rest you can swap it for another Wizard cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Detect Magic', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Misty Step', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Night Elf': {
+      effects: { skills: ['discret'] },
+      1: [{ name:'Night Elf Lineage', desc:'Proficiency in Stealth. In Dim Light or Darkness you can Hide as a Bonus action. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Longstrider', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Pass without Trace', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Nightborne': {
+      1: [{ name:'Nightborne Lineage', desc:'Darkvision 120 ft. You know the Arcane Pulse cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Faerie Fire', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Darkness', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Void Elf': {
+      1: [{ name:'Void Elf Lineage', desc:'Darkvision 120 ft. You know the Mind Sliver cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Entropic Embrace', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Misty Step', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    }
+  }
+},
+
+'Forsaken': {
+  type: 'Undead', size: 'Medium or Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Deathly Endurance', desc:'Resistance to Necrotic damage.' },
+      { name:'Everlasting', desc:"Dehydration, malnutrition and suffocation don't give you Exhaustion. You don't need sleep and magic can't put you to sleep; 4 hours motionless, but conscious, count as a Long Rest." },
+      { name:'Touch of the Grave', desc:'When you damage a creature (1/Long Rest), deal it extra Necrotic damage equal to your Proficiency Bonus in d4s, and regain as many HP.' },
+      { name:'Will of the Forsaken', desc:'Advantage on saves to avoid or end the Charmed or Frightened condition.' }
+    ]
+  }
+},
+
+'Goblin': {
+  type: 'Humanoid', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fey Ancestry', desc:'Advantage on saves to avoid or end the Charmed condition.' },
+      { name:'Fury of the Small', desc:'When your attack or spell damages a creature bigger than you, deal extra damage of the same type equal to your Proficiency Bonus. Once per turn, PB/Long Rest.' },
+      { name:'Nimble Escape', desc:'Bonus action: Disengage or Hide.' }
+    ]
+  }
+},
+
+'Haranir': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  effects: { skills: ['nature', 'survie'] },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 120 ft.' },
+      { name:'Gift of the World Trees', desc:'Proficiency in Nature and Survival.' },
+      { name:'Haranir Magic', desc:'You know the Druidcraft and Thorn Whip cantrips. Spellcasting: INT, WIS or CHA (choose).' }
+    ],
+    3: [{ name:'Entangle', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+    5: [{ name:'Spike Growth', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+  }
+},
+
+'Mechagnome': {
+  type: 'Construct', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Built for Success', desc:'Add 1d4 to a d20 Test after seeing the roll but before its outcome. PB/Long Rest.' },
+      { name:'Emergency Fail-Safe', desc:'Reaction when you become Bloodied (1/Short or Long Rest): spend a Hit Die and regain that roll + CON mod (at least 1).' },
+      { name:'Mechanical Nature', desc:"Resistance to Poison damage, and Advantage on saves to avoid or end the Paralyzed or Poisoned condition. Dehydration, malnutrition and suffocation don't give you Exhaustion." },
+      { name:"Sentry's Rest", desc:"You don't need sleep: 6 hours motionless, but conscious, count as a Long Rest." },
+      { name:'Specialized Design', desc:'Proficiency with two tools of your choice.' }
+    ]
+  }
+},
+
+'Pandaren': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Bouncy', desc:'Resistance to the Bludgeoning damage of a fall.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Inner Peace', desc:'On a Short Rest, regain 1 more HP for each Hit Die you spend.' },
+      { name:'Quaking Palm', desc:"When you hit a creature in melee on your turn, moving away from it doesn't provoke its Opportunity Attacks until the end of that turn." }
+    ]
+  }
+},
+
+'Tauren': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Horns', desc:'When your Unarmed Strike deals damage, it can deal 1d6 + STR Piercing instead of its normal damage.' },
+      { name:'Goring Rush', desc:'After you Dash and move at least 20 ft on your turn, Bonus action: one Unarmed Strike.' },
+      { name:'Hammering Horns', desc:'After a melee hit from your Attack action, Bonus action: shove that target if it is within 5 ft — you can push it 10 ft instead of 5.' }
+    ]
+  },
+  lineages: {
+    'Mulgore Tauren': { 1: [{ name:'War Stomp', desc:"Replace one attack of the Attack action: creatures of your choice within 5 ft make a CON save (DC 8 + STR, CON or WIS mod + PB) or are Stunned until the end of your turn. Not while Prone, flying, climbing or swimming." }] },
+    'Highmountain Tauren': { 1: [{ name:'Bull Rush', desc:'Action: move up to your Speed through other creatures without provoking Opportunity Attacks. Each Medium or smaller creature you cross makes a STR save (DC 8 + STR, CON or WIS mod + PB) or takes PB + STR damage (once per turn) and falls Prone.' }] },
+    'Taunka': { effects: { ac: 1 }, 1: [{ name:'Shaggy Hide', desc:'+1 AC (already counted by the armor calculator) and Resistance to Cold damage.' }] }
+  }
+},
+
+'Troll': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Bloodied Frenzy', desc:'While Bloodied, you have Advantage on attack rolls.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Troll Healing', desc:'Hit Dice you spend on a Short Rest give their maximum, plus your CON modifier.' }
+    ]
+  },
+  lineages: {
+    'Amani Troll': { 1: [{ name:'Amani Troll', desc:'Each time you spend Heroic Inspiration, you regain one spent Hit Die.' }] },
+    'Darkspear Troll': { 1: [{ name:'Darkspear Troll', desc:'When you Dash, ice, rubble, snow and undergrowth cost you no extra movement until the end of your turn.' }] },
+    'Zandalari Troll': { 1: [{ name:'Zandalari Troll', desc:'If you roll a 1 on a d20 Test, you gain Heroic Inspiration at the end of that turn.' }] }
+  }
+},
+
+'Vulpera': {
+  type: 'Humanoid', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fire Resistance', desc:'Resistance to Fire damage.' },
+      { name:'Nose for Trouble', desc:'The first damage you take after rolling Initiative is reduced by your level.' },
+      { name:'Vulpera Nimbleness', desc:"You can move through the space of a creature bigger than you, but you can't stop there." }
+    ]
+  }
+},
+
+'Worgen': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkflight', desc:'Bonus action (PB/Long Rest, 1 minute): take your bestial form and gain Temp HP equal to twice your Proficiency Bonus. In that form, Speed +10 ft, and you can use your Reaction to move 10 ft without provoking Opportunity Attacks when a creature ends its turn within 5 ft of you. A Bonus action ends it early.' },
+      { name:'Necrotic Resistance', desc:'Resistance to Necrotic damage.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Instinctual Shift', desc:'When you roll Initiative with a use of Darkflight left, you can shift at once, without an action.' }
+    ]
+  }
+},
+
+/* ════════════════════════════════════════════════════════════
    ESPÈCES UNEARTHED ARCANA — matériel de playtest, pas encore officiel.
    Sources : UA « Underdark Options 2 » (10 septembre 2026) pour cinq d'entre
    elles, playtest du PHB (2022) pour l'Ardling.
@@ -4233,6 +4662,17 @@ const SOURCE_LIVRE = {};
 ['College of Spirits', 'Grave Domain', 'Hollow Warden', 'Phantom', 'Shadow Sorcery', 'Undead Patron', 'Reanimator',
 ].forEach(nom => { SOURCE_LIVRE[nom] = 'Ravenloft: The Horrors Within (2026)'; });
 SOURCE_LIVRE['Sorrow Knight'] = 'D&D Beyond Drops (Oct. 2026)';
+['Kalashtar', 'Changeling', 'Khoravar', 'Shifter', 'Warforged',
+].forEach(nom => { SOURCE_LIVRE[nom] = 'Eberron: Forge of the Artificer (2025)'; });
+['Boggart', 'Faerie', 'Flamekin', 'Lorwyn Changeling', 'Rimekin',
+].forEach(nom => { SOURCE_LIVRE[nom] = 'Lorwyn: First Light'; });
+['Dhampir', 'Hexblood', 'Lupin', 'Reborn',
+].forEach(nom => { SOURCE_LIVRE[nom] = 'Ravenloft: The Horrors Within (2026)'; });
+['Dracthyr', 'Draenei', 'Earthen', 'Elf (Warcraft)', 'Forsaken', 'Goblin', 'Haranir', 'Mechagnome',
+ 'Pandaren', 'Tauren', 'Troll', 'Vulpera', 'Worgen',
+].forEach(nom => { SOURCE_LIVRE[nom] = 'D&D: World of Warcraft (2026)'; });
+SOURCE_LIVRE['Bariaur'] = 'D&D Beyond Drops (Nov. 2026)';
+SOURCE_LIVRE['Duskling'] = 'D&D Beyond Drops (Sept. 2026)';
 
 /** Livre dont vient cette option, vide si elle est dans le PHB. */
 function livreSource(nom) {
@@ -4260,6 +4700,27 @@ function sourceUA(nom) {
 function infoUA(nom) {
   const src = sourceUA(nom);
   return src ? `Unearthed Arcana — ${src} · playtest material, not official yet` : '';
+}
+
+/** Options d'une liste de choix, groupées par livre : le Manuel des joueurs
+    d'abord, les autres livres ensuite, le playtest à la fin. `rendu(nom)` donne
+    l'<option>. Avec quatre-vingts historiques, une liste à plat ne se lit plus. */
+function optionsParLivre(noms, rendu) {
+  const groupes = new Map();
+  noms.forEach(n => {
+    const g = estUA(n) ? 'Unearthed Arcana (playtest)' : livreSource(n) || "Player's Handbook (2024)";
+    if (!groupes.has(g)) groupes.set(g, []);
+    groupes.get(g).push(n);
+  });
+  const rang = g => g.startsWith("Player's") ? 0 : g.startsWith('Unearthed') ? 2 : 1;
+  return [...groupes.entries()].sort((a, b) => rang(a[0]) - rang(b[0]) || a[0].localeCompare(b[0]))
+    .map(([g, l]) => `<optgroup label="${g}">${l.map(rendu).join('')}</optgroup>`).join('');
+}
+
+/** Effets chiffrés de l'espèce, complétés par ceux de la lignée. */
+function effetsEspece(c) {
+  const d = SPECIES_DATA[c?.species];
+  return Object.assign({}, d?.effects, d?.lineages?.[c?.lineage]?.effects || {});
 }
 
 /** Le même, prêt à coller comme attribut dans une <option>.

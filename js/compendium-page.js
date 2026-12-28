@@ -23,14 +23,14 @@ const CP_PHB = "Player's Handbook (2024)";
 const CP_UA = 'Unearthed Arcana';
 const CP_SRD = 'SRD 2024';
 /* livreSource() de js/rules-2024.js renvoie '' pour le Manuel des joueurs ; il
-   ne connaît pas le livre de l'Artificer ni du Kalashtar, que ses commentaires
-   rangent dans Eberron: Forge of the Artificer. */
+   ne connaît pas le livre de l'Artificer, que ses commentaires rangent dans
+   Eberron: Forge of the Artificer. */
 const CP_EBERRON = 'Eberron: Forge of the Artificer';
 function cpLivreRegle(R, nom, classe) {
   const l = R.livreSource && R.livreSource(nom);
   if (l) return l;
   if (R.estUA && R.estUA(nom)) return CP_UA;
-  if (nom === 'Artificer' || classe === 'Artificer' || nom === 'Kalashtar') return CP_EBERRON;
+  if (nom === 'Artificer' || classe === 'Artificer') return CP_EBERRON;
   return CP_PHB;
 }
 /* Un même livre est écrit de plusieurs façons selon le fichier (« World of

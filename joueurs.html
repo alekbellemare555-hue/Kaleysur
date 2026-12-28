@@ -5599,38 +5599,6 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', flushPendingSave);
 
-/* ── Populate sous-classe dropdown ── */
-function populateSubclassSelect(classe) {
-  const sel = document.getElementById('sousclasse-select');
-  const wrap = document.getElementById('sousclasse-custom-wrap');
-  const inp = document.getElementById('sousclasse-custom-input');
-  if (!sel) return;
-  const subs = (SUBCLASS_DATA[classe]) ? Object.keys(SUBCLASS_DATA[classe]) : [];
-  const current = C().sousClasse || '';
-  sel.innerHTML = '<option value="">— None —</option>';
-  subs.forEach(s => {
-    const opt = document.createElement('option');
-    opt.value = s; opt.textContent = nomUA(s);
-    const info = infoUA(s); if (info) opt.title = info;
-    if (s === current) opt.selected = true;
-    sel.appendChild(opt);
-  });
-  // Custom option
-  const customOpt = document.createElement('option');
-  customOpt.value = '__custom__'; customOpt.textContent = 'Custom…';
-  sel.appendChild(customOpt);
-  // If current subclass is not in known list, it's a custom one
-  const isCustom = current && !subs.includes(current);
-  if (isCustom) {
-    sel.value = '__custom__';
-    if (wrap) wrap.style.display = 'block';
-    if (inp) inp.value = current;
-  } else {
-    if (wrap) wrap.style.display = 'none';
-    if (inp) inp.value = '';
-  }
-}
-
 /* ── Auto-remplissage classe ── */
 function autoFillClass(classe) {
   // Legacy: called when data-f="classe" changes — now handled per-row in renderMulticlasses
@@ -6198,6 +6166,9 @@ function renderSpeciesTraits() {
       ${fx.hpPerLevel ? `<div class="cf-prof-item"><span class="cf-prof-label">Bonus HP:</span>
         +${fx.hpPerLevel}/level — that is <strong>+${fx.hpPerLevel * totalLvl}</strong> PV max at level ${totalLvl}
         <span style="color:var(--text-dim);font-size:0.9em;">(applied at creation — add it yourself on each level up)</span></div>` : ''}
+      ${fx.ac ? `<div class="cf-prof-item"><span class="cf-prof-label">Armor Class:</span> +${fx.ac} <span style="color:var(--text-dim);font-size:0.9em;">(counted by the armor calculator)</span></div>` : ''}
+      ${fx.skills ? `<div class="cf-prof-item"><span class="cf-prof-label">Skills:</span> ${fx.skills.map(k => SKILLS.find(x => x.key === k)?.label || k).join(', ')}
+        ${fx.skills.every(k => (parseInt(c[k]) || 0) >= 1) ? `<span class="apply-done">✓ proficiencies marked</span>` : `<button class="apply-btn" id="sp-apply-skills">✓ Mark proficiencies</button>`}</div>` : ''}
       ${data.lineages && !lineage ? `<div class="cf-prof-item" style="color:var(--gold-text);">${ic('warn')} Choose a lineage (Identity tab)</div>` : ''}
     </div>
   `;
@@ -6206,6 +6177,12 @@ function renderSpeciesTraits() {
     c.vitesse = speedTarget;
     fillFields(); renderHero(); renderSpeciesTraits(); triggerSave();
     showToast(`✓ Speed set to ${speedTarget} ft.`);
+  });
+
+  document.getElementById('sp-apply-skills')?.addEventListener('click', () => {
+    fx.skills.forEach(k => { if ((parseInt(c[k]) || 0) < 1) c[k] = 1; });
+    renderSkills(); renderPassiveSkills(); renderSpeciesTraits(); triggerSave();
+    showToast('✓ Species proficiencies marked');
   });
 
   const lineageTraits = (data.lineages && data.lineages[lineage]) || {};
@@ -6264,7 +6241,7 @@ function populateSpeciesUI() {
   const isKnown = names.includes(c.species);
 
   sel.innerHTML = '<option value="">— Species —</option>'
-    + names.map(n => `<option value="${n}"${titreUA(n)}${c.species === n ? ' selected' : ''}>${nomUA(n)}</option>`).join('')
+    + optionsParLivre(names, n => `<option value="${n}"${titreUA(n)}${c.species === n ? ' selected' : ''}>${nomUA(n)}</option>`)
     + `<option value="__custom__"${c.species && !isKnown ? ' selected' : ''}>Custom…</option>`;
   custom.style.display = (c.species && !isKnown) ? '' : 'none';
 
@@ -6279,6 +6256,11 @@ function populateSpeciesUI() {
   } else {
     linGrp.style.display = 'none';
   }
+}
+/* La CA suit l'espece (Warforged, Taunka) quand elle est calculee. */
+function caSuitEspece() {
+  const m = C().armorConfig?.mode;
+  if (m && m !== 'custom') calcAndSetAC();
 }
 document.getElementById('species-select')?.addEventListener('change', () => {
   const sel = document.getElementById('species-select');
@@ -6300,6 +6282,7 @@ document.getElementById('species-select')?.addEventListener('change', () => {
   c.species = sel.value;
   // lignée invalide pour la nouvelle espèce → reset
   if (!SPECIES_DATA[c.species]?.lineages?.[c.lineage]) c.lineage = '';
+  caSuitEspece();
   populateSpeciesUI();
   renderSpeciesTraits();
   updateCharSummary();
@@ -6309,6 +6292,7 @@ document.getElementById('species-select')?.addEventListener('change', () => {
 });
 document.getElementById('lineage-select')?.addEventListener('change', () => {
   C().lineage = document.getElementById('lineage-select').value;
+  caSuitEspece();
   renderSpeciesTraits();
   triggerSave();
   if (C().lineage) completerSortsAuto(C(), { silencieux: true }).then(aj => { if (aj.length) showToast(resumeSortsAjoutes(aj), '', 5000); });
@@ -6390,7 +6374,7 @@ function populateBackgroundUI() {
   const names = Object.keys(BACKGROUND_DATA);
   const isKnown = names.includes(c.background);
   sel.innerHTML = '<option value="">— Background —</option>'
-    + names.map(n => `<option value="${n}"${c.background === n ? ' selected' : ''}>${n}</option>`).join('')
+    + optionsParLivre(names, n => `<option value="${n}"${titreUA(n)}${c.background === n ? ' selected' : ''}>${n}</option>`)
     + `<option value="__custom__"${c.background && !isKnown ? ' selected' : ''}>Custom…</option>`;
   custom.style.display = (c.background && !isKnown) ? '' : 'none';
 }
@@ -12038,7 +12022,10 @@ function calculerCA(c) {
   if (shield) formula += ` + 2 (Shield)`;
   if (defense) formula += ` + 1 (Defense)`;
   if (other)  formula += ` + ${other>=0?'+':''}${other} (Bonus)`;
-  base += shield + other + defense;
+  /* Bonus d'espece (Warforged, Taunka). Une CA tapee a la main le contient deja. */
+  const espece = mode !== 'custom' && typeof effetsEspece === 'function' ? parseInt(effetsEspece(c).ac) || 0 : 0;
+  if (espece) formula += ` + ${espece} (${c.species})`;
+  base += shield + other + defense + espece;
   return { ca: base, formula };
 }
 
@@ -16414,11 +16401,11 @@ ${car} characters of notes.
     const selLang1   = document.getElementById('wiz-lang1');
     const selLang2   = document.getElementById('wiz-lang2');
     selSpecies.innerHTML = '<option value="">— Choose —</option>'
-      + Object.keys(SPECIES_DATA).map(n => `<option value="${n}"${titreUA(n)}>${nomUA(n)}</option>`).join('');
+      + optionsParLivre(Object.keys(SPECIES_DATA), n => `<option value="${n}"${titreUA(n)}>${nomUA(n)}</option>`);
     selClass.innerHTML   = '<option value="">— Choose —</option>'
       + Object.keys(CLASS_DATA).map(n => `<option value="${n}"${titreUA(n)}>${nomUA(n)}</option>`).join('');
     selBg.innerHTML      = '<option value="">— Choose —</option>'
-      + Object.keys(BACKGROUND_DATA).map(n => `<option>${n}</option>`).join('');
+      + optionsParLivre(Object.keys(BACKGROUND_DATA), n => `<option value="${n}"${titreUA(n)}>${n}</option>`);
 
     /* ── Grille de caractéristiques (tableau standard) ── */
     const abilBox = document.getElementById('wiz-abils');
@@ -16602,11 +16589,13 @@ ${car} characters of notes.
     /* Traits d'espece qui demandent un choix au niveau 1. Ils n'etaient jamais
        proposes : l'Elfe perdait sa competence de Keen Senses, l'Humain sa
        competence de Skillful et son don de Versatile. */
-    let wizEspece = {};   // { skill, feat }
+    let wizEspece = {};   // { skills: [], feat }
     function choixEspece(espece) {
-      if (espece === 'Elf') return { skill: { label: 'Keen Senses — proficiency', options: ['perspicacite', 'perception', 'survie'] } };
+      const ch = SPECIES_DATA[espece]?.choix;
+      if (ch?.skill) return { skill: { ...ch.skill, options: ch.skill.options === '*' ? SKILLS.map(sk => sk.key) : ch.skill.options } };
+      if (espece === 'Elf') return { skill: { label: 'Keen Senses — proficiency', n: 1, options: ['perspicacite', 'perception', 'survie'] } };
       if (espece === 'Human') return {
-        skill: { label: 'Skillful — proficiency in one skill', options: SKILLS.map(sk => sk.key) },
+        skill: { label: 'Skillful — proficiency in one skill', n: 1, options: SKILLS.map(sk => sk.key) },
         feat: { label: 'Versatile — Origin feat', options: Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {}), defaut: 'Skilled' },
       };
       return null;
@@ -16618,14 +16607,21 @@ ${car} characters of notes.
       if (!ch) { box.innerHTML = ''; wizEspece = {}; return; }
       if (ch.feat && !wizEspece.feat) wizEspece.feat = ch.feat.defaut;
       const nomSk = k => (SKILLS.find(x => x.key === k) || {}).label || k;
+      wizEspece.skills = wizEspece.skills || [];
+      /* Une competence deja prise dans une des listes n'est plus offerte dans l'autre. */
+      const liste = i => `<select class="auth-input" id="wiz-sp-skill${i || ''}" data-sp-skill="${i}"${i ? ` aria-label="${esc(ch.skill.label)} (${i + 1})"` : ''}><option value="">— Choose —</option>${ch.skill.options
+        .filter(k => wizEspece.skills[i] === k || !wizEspece.skills.includes(k)).map(k =>
+            `<option value="${k}"${wizEspece.skills[i] === k ? ' selected' : ''}>${esc(nomSk(k))}</option>`).join('')}</select>`;
       box.innerHTML = (ch.skill ? `<div class="auth-field"><label class="auth-label" for="wiz-sp-skill">${ch.skill.label}</label>
-          <select class="auth-input" id="wiz-sp-skill"><option value="">— Choose —</option>${ch.skill.options.map(k =>
-            `<option value="${k}"${wizEspece.skill === k ? ' selected' : ''}>${esc(nomSk(k))}</option>`).join('')}</select></div>` : '')
+          ${Array.from({ length: ch.skill.n || 1 }, (_, i) => liste(i)).join('')}</div>` : '')
         + (ch.feat ? `<div class="auth-field"><label class="auth-label" for="wiz-sp-feat">${ch.feat.label}</label>
           <select class="auth-input" id="wiz-sp-feat">${ch.feat.options.map(f =>
             `<option${wizEspece.feat === f ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select>
           <div class="wiz-fc-note" id="wiz-sp-feat-desc">${esc((ORIGIN_FEATS || {})[wizEspece.feat] || '')}</div></div>` : '');
-      box.querySelector('#wiz-sp-skill')?.addEventListener('change', e => { wizEspece.skill = e.target.value; });
+      box.querySelectorAll('[data-sp-skill]').forEach(s => s.addEventListener('change', e => {
+        wizEspece.skills[+e.target.dataset.spSkill] = e.target.value;
+        if ((ch.skill.n || 1) > 1) { const id = e.target.id; renderWizSpeciesChoices(); document.getElementById(id)?.focus(); }
+      }));
       box.querySelector('#wiz-sp-feat')?.addEventListener('change', e => {
         wizEspece.feat = e.target.value;
         renderWizFeatChoices();
@@ -17027,7 +17023,7 @@ ${car} characters of notes.
       if (nExp && wizExp.size < nExp) out.push('Expertise (step 4)');
       if (SPECIES_DATA[selSpecies.value]?.lineages && !selLineage.value) out.push('lineage (step 2)');
       const ce = choixEspece(selSpecies.value);
-      if (ce?.skill && !wizEspece.skill) out.push(ce.skill.label.split(' — ')[0] + ' skill (step 2)');
+      if (ce?.skill && !ce.skill.facultatif && (wizEspece.skills || []).filter(Boolean).length < (ce.skill.n || 1)) out.push(ce.skill.label.split(' — ')[0] + ' skill (step 2)');
       if (selBg.value && !wizBgOk) out.push('background ability bonuses (step 5)');
       return out;
     }
@@ -17145,6 +17141,8 @@ ${car} characters of notes.
         const sd = SPECIES_DATA[c.species];
         if (selLineage.value) c.lineage = selLineage.value;
         fx = Object.assign({}, sd.effects, sd.lineages?.[c.lineage]?.effects || {});
+        /* Keen Senses, Skillful, maitrises d'office : meme si aucune classe n'est choisie. */
+        [...(wizEspece.skills || []), ...(fx.skills || [])].filter(Boolean).forEach(k => { c[k] = 1; });
         c.vitesse = fx.speed || sd.speed;
       }
 
@@ -17159,7 +17157,6 @@ ${car} characters of notes.
         const saveMap = { for:'saveFor', dex:'saveDex', con:'saveCon', int:'saveInt', sag:'saveSag', cha:'saveCha' };
         Object.entries(saveMap).forEach(([a, k]) => { c[k] = cd.saves.includes(a); });
         wizSkills.forEach(k => { c[k] = 1; });   // compétences de classe choisies à l'étape 3
-        if (wizEspece.skill) c[wizEspece.skill] = 1;   // Keen Senses, Skillful
         Object.entries(wizFc).forEach(([nom, sel]) =>
           setFeatureChoice(c, nom, selClass.value, sel));
         const info = DND_CLASSES[selClass.value] || {};

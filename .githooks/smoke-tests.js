@@ -436,7 +436,7 @@ function ok(cond, label) {
   });
 
   // Espèces : vitesse et traits de base présents ; lignées non vides
-  const CREATURE_TYPES = ['Humanoid','Aberration','Construct','Elemental','Fey','Giant','Monstrosity','Plant','Undead'];
+  const CREATURE_TYPES = ['Humanoid','Aberration','Celestial','Construct','Dragon','Elemental','Fey','Giant','Monstrosity','Plant','Undead'];
   Object.entries(SPECIES_DATA).forEach(([sp, d]) => {
     ok(typeof d.speed === 'number' && d.speed > 0, `${sp} : vitesse définie`);
     ok(typeof d.size === 'string' && d.size.length > 0, `${sp} : taille définie`);
@@ -460,8 +460,10 @@ function ok(cond, label) {
     eq(k.traits[1].length, 4, 'Kalashtar : 4 traits, pas un de plus');
     ok(!k.lineages, 'Kalashtar : aucune lignée');
   }
-  eq(Object.values(SPECIES_DATA).filter(d => d.type !== 'Humanoid').length, 3,
-     'trois espèces non-Humanoïdes : Kalashtar, Drider, Myconid');
+  eq(Object.keys(SPECIES_DATA).filter(n => SPECIES_DATA[n].type !== 'Humanoid').map(n => n + ':' + SPECIES_DATA[n].type).sort(),
+     ['Bariaur:Celestial', 'Changeling:Fey', 'Dracthyr:Dragon', 'Drider:Monstrosity', 'Duskling:Fey', 'Faerie:Fey', 'Forsaken:Undead',
+      'Hexblood:Fey', 'Kalashtar:Aberration', 'Lorwyn Changeling:Fey', 'Mechagnome:Construct', 'Myconid:Plant', 'Warforged:Construct'],
+     'espèces non-Humanoïdes : hors de portée de Charm Person et Hold Person');
 
   /* ── Étiquetage Unearthed Arcana ──
      Une option de playtest doit s'annoncer au moment du choix, sinon le joueur
@@ -492,7 +494,7 @@ function ok(cond, label) {
     ['Human', 'Elf', 'Kalashtar', 'Wizard', 'Artificer'].forEach(n => {
       ok(!estUA(n), `${n} : officiel, pas de drapeau UA`);
       eq(nomUA(n), n, `${n} : nom inchangé`);
-      eq(titreUA(n), '', `${n} : aucune infobulle de playtest`);
+      ok(!/playtest|Unearthed/i.test(titreUA(n)), `${n} : aucune infobulle de playtest`);
     });
     eq(nomUA(''), '', 'nom vide : pas de préfixe');
     ok(!estUA('EspeceInconnue'), 'espèce inconnue : pas UA');
@@ -6879,6 +6881,44 @@ function ok(cond, label) {
   });
   visite(racine);
   eq(casses, [], 'aucun lien interne casse');
+}
+
+/* ══════════ Espèces des autres livres ══════════ */
+{
+  const R = staged('js/rules-2024.js'), J = staged('joueurs.html').replace(/\r\n/g, '\n');
+  const X = new Function(R + '; return { SPECIES_DATA, livreSource, estUA, optionsParLivre, effetsEspece, SOURCE_LIVRE };')();
+  const cles = [...extract(J, 'const SKILLS').matchAll(/key:'([a-z]+)'/g)].map(m => m[1]);
+  eq(cles.length, 18, 'les 18 compétences');
+  const PHB = ['Aasimar', 'Dragonborn', 'Dwarf', 'Elf', 'Gnome', 'Goliath', 'Halfling', 'Human', 'Orc', 'Tiefling'];
+  eq(Object.keys(X.SPECIES_DATA).filter(n => !X.livreSource(n) && !X.estUA(n)).sort(), PHB, 'espèces : hors PHB, le livre est indiqué');
+  eq(Object.keys(X.SPECIES_DATA).length, 45, 'espèces : 45');
+  Object.entries(X.SPECIES_DATA).forEach(([n, d]) => {
+    const ch = d.choix?.skill;
+    if (ch) {
+      ok(ch.options === '*' || (ch.options.every(k => cles.includes(k)) && ch.options.length > ch.n), n + ' : compétences au choix valides');
+      ok(ch.n >= 1 && ch.label.length > 10, n + ' : nombre et libellé du choix');
+    }
+    [d.effects, ...Object.values(d.lineages || {}).map(l => l.effects)].filter(Boolean).forEach(fx =>
+      (fx.skills || []).forEach(k => ok(cles.includes(k), n + ' : maîtrise ' + k)));
+  });
+  /* Chaque sort d'espèce existe et la fiche sait l'ajouter. */
+  const sorts = JSON.parse(staged('spells-2024.json').replace(/^\uFEFF/, ''));
+  const noms = new Set((Array.isArray(sorts) ? sorts : sorts.spells).map(x => x.name));
+  Object.entries(X.SPECIES_DATA).forEach(([n, d]) => [d.traits, ...Object.values(d.lineages || {})].forEach(t =>
+    Object.entries(t).filter(([k]) => /^\d+$/.test(k)).forEach(([, l]) => l.forEach(x => {
+      if (/^Always prepared/.test(x.desc)) ok(noms.has(x.name), n + ' : sort « ' + x.name + ' » connu');
+      const m = /You know the ([A-Z][^.;]*?) cantrips?/.exec(x.desc);
+      if (m) m[1].split(' and ').forEach(z => ok(noms.has(z), n + ' : tour de magie « ' + z + ' » connu'));
+    }))));
+  eq([X.effetsEspece({ species: 'Warforged' }).ac, X.effetsEspece({ species: 'Tauren', lineage: 'Taunka' }).ac, X.effetsEspece({ species: 'Tauren', lineage: 'Mulgore Tauren' }).ac, X.effetsEspece({}).ac],
+     [1, 1, undefined, undefined], 'espèces : bonus de CA');
+  const og = X.optionsParLivre(['Myconid', 'Warforged', 'Elf', 'Troll'], n => '<option>' + n + '</option>');
+  eq([...og.matchAll(/label="([^"]+)"/g)].map(m => m[1]), ["Player's Handbook (2024)", 'D&D: World of Warcraft (2026)', 'Eberron: Forge of the Artificer (2025)', 'Unearthed Arcana (playtest)'], 'listes groupées : PHB, livres, playtest');
+  ok(J.indexOf('[...(wizEspece.skills || []), ...(fx.skills || [])]') > 0 && J.indexOf('[...(wizEspece.skills || []), ...(fx.skills || [])]') < J.indexOf('wizSkills.forEach(k => { c[k] = 1; });   // comp'),
+     'création : les compétences d’espèce sont posées avec l’espèce, même sans classe');
+  /* CA : bonus de l'espèce, jamais deux fois sur une CA tapée à la main. */
+  const ca = new Function('effetsEspece', 'getFeatureChoice', 'aLeStyle', extract(J, 'function calculerCA(c)') + ' return calculerCA;')(X.effetsEspece, () => [], () => false);
+  eq([ca({ species: 'Warforged', dex: 14, armorConfig: { mode: 'unarmored' } }).ca, ca({ species: 'Elf', dex: 14, armorConfig: { mode: 'unarmored' } }).ca, ca({ species: 'Warforged', armorConfig: { mode: 'custom', baseAC: 17 } }).ca], [13, 12, 17], 'CA : Warforged +1');
 }
 
 /* ══════════ Verdict ══════════
