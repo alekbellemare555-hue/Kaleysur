@@ -429,7 +429,7 @@ function ok(cond, label) {
   // Backgrounds : clés de compétences valides + origin feat documenté
   Object.entries(BACKGROUND_DATA).forEach(([bg, d]) => {
     eq(d.abilities.length, 3, `${bg} : 3 caractéristiques`);
-    ok(!!ORIGIN_FEATS[d.feat], `${bg} : origin feat « ${d.feat} » documenté`);
+    ok(!!ficheDon(d.feat)?.desc && !GENERAL_FEATS[d.feat], `${bg} : origin feat « ${d.feat} » documenté`);
     (d.skillKeys || []).forEach(k =>
       ok(SKILL_KEYS.includes(k), `${bg} : clé de compétence « ${k} » inconnue`));
     eq((d.skillKeys || []).length, 2, `${bg} : 2 compétences`);
@@ -1763,7 +1763,7 @@ function ok(cond, label) {
        'montee : un groupe « Origin feats »');
     ok(/Origin feats/.test(J.slice(J.indexOf('const featOpts ='), J.indexOf('const featOpts =') + 500)), 'onglet plan : aussi');
     /* Robuste comme don d origine a la creation : +2. */
-    ok(/const pv = pvBonusAcquisition\(bg\.feat, 1\);/.test(J), 'creation : Robuste d historique donne +2');
+    ok(/const pv = pvBonusAcquisition\(donBg, 1\);/.test(J), 'creation : Robuste d historique donne +2');
   }
 
   /* ── Les ordres Protecteur et Gardien accordent leurs maitrises ── */
@@ -2495,7 +2495,7 @@ function ok(cond, label) {
     ok(/const f = ficheDon\(sel\.value\) \|\| \{\};/.test(J), 'plan : un don d origine ne leve plus d erreur');
     ok(/function renderWizSpells\(\)/.test(J) && /wizSorts\.sorts\.forEach\(n => ajouter\(n, \{ prepared: !livre \}\)\);/.test(J), 'createur : sorts du niveau 1 choisis');
     ok(/if \(d\.don === 'Skilled'\) d\.comp\.forEach/.test(J) && /if \(d\.don === 'Magic Initiate'\)/.test(J), 'createur : choix de Skilled et Magic Initiate appliques');
-    ok(/if \(bg\.feat === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
+    ok(/if \(donBg === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
   }
 
   /* ── Bilan 2 : regles de classe 2024 (dnd2024.wikidot.com, relu le 6 dec.) ── */
@@ -3500,10 +3500,10 @@ function ok(cond, label) {
     });
     /* Blessed Warrior et Druidic Warrior ne sont PAS des dons : ce sont les
        options exclusives de la capacite de classe. Le Guerrier n'en a aucune. */
-    eq(featureOptions('Fighting Style', 'Fighter').options.length, 11,
-       'Guerrier : les dix styles du PHB plus Arcane Warrior, rien d exclusif');
-    eq(featureOptions('Fighting Style', 'Paladin').options.length, 12, 'Paladin : plus Blessed Warrior');
-    eq(featureOptions('Fighting Style', 'Ranger').options.length, 12, 'Rodeur : plus Druidic Warrior');
+    eq(featureOptions('Fighting Style', 'Fighter').options.length, 13,
+       'Guerrier : les dix styles du PHB plus Arcane Warrior, Pack et Prone Fighting, rien d exclusif');
+    eq(featureOptions('Fighting Style', 'Paladin').options.length, 14, 'Paladin : plus Blessed Warrior');
+    eq(featureOptions('Fighting Style', 'Ranger').options.length, 14, 'Rodeur : plus Druidic Warrior');
     ok(featureOptions('Fighting Style', 'Paladin').options.includes('Archery'),
        'Archery est desormais ouvert au Paladin');
     ok(featureOptions('Fighting Style', 'Ranger').options.includes('Dueling'),
@@ -3531,7 +3531,7 @@ function ok(cond, label) {
     }
     eq(featureOptions('Metamagic', 'Sorcerer').pick, 2, 'Metamagie : deux options a retenir');
     eq(featureOptions('Second Wind', 'Fighter'), null, 'une capacite sans choix ne propose rien');
-    eq(featureOptions('Additional Fighting Style', 'Fighter').options.length, 11,
+    eq(featureOptions('Additional Fighting Style', 'Fighter').options.length, 13,
        'Champion : herite de la liste du Guerrier');
 
     // Chaque option a une description : sans elle l'infobulle serait vide
@@ -5225,7 +5225,7 @@ function ok(cond, label) {
   /* Les dons du DM screen = ceux du compendium des joueurs. */
   const Rx = staged('js/rules-2024.js');
   const Cp = staged('js/compendium.js');
-  const R = new Function(Rx + ';return { ORIGIN_FEATS, GENERAL_FEATS, FEATURE_CHOICES, livreSource };')();
+  const R = new Function(Rx + ';return { ORIGIN_FEATS, AUTRES_DONS, GENERAL_FEATS, FEATURE_CHOICES, livreSource };')();
   const { _dons } = new Function(Rx + ';' + extract(Cp, 'const CATS_DONS') + extract(Cp, 'function _dons()') + ' return { _dons };')();
   eq(JSON.stringify(P.donsDepuisRegles(R)), JSON.stringify(_dons()), 'dons : même liste dans l éditeur du MJ et chez les joueurs');
   const listeObj = (Cp.match(/const ITEMS_LOCAUX = (\[[^\]]*\])/) || [])[1];
@@ -5864,7 +5864,7 @@ function ok(cond, label) {
     {
       const wow = sorts.filter(sp => sp.source === 'World of Warcraft');
       eq(wow.length, 69, 'World of Warcraft : 69 sorts');
-      eq(sorts.filter(sp => /^D&D Beyond Drops/.test(sp.source || '')).length, 7, 'Drops de juin et septembre 2026 : 7 sorts');
+      eq(sorts.filter(sp => /^D&D Beyond Drops/.test(sp.source || '')).length, 10, 'Drops de juin, septembre et décembre 2026 : 10 sorts');
       /* Les sorts que citent les nouvelles sous-classes existent. */
       ['Rune Strike', 'Death Grip', 'Chains of Ice', 'Throw Glaive', 'Sigil of Flame', 'Metamorphosis',
        'Shadow Word: Pain', 'Void Eruption', 'Prayer of Mending', 'Guardian of Faith', 'Psychic Horror']
@@ -5909,9 +5909,9 @@ function ok(cond, label) {
   const dons = _dons();
   const cat = c => dons.filter(d => d.cat === c);
   const nom = n => dons.find(d => d.name === n) || {};
-  eq(cat('Origin').length, 20, 'dons : 20 dons d origine');
-  eq(cat('Epic Boon').length, 15, 'dons : 15 dons epiques');
-  eq(cat('General').length, 57, 'dons : 57 dons generaux');
+  eq(cat('Origin').length, 38, 'dons : 38 dons d origine');
+  eq(cat('Epic Boon').length, 32, 'dons : 32 dons epiques');
+  eq(cat('General').length, 113, 'dons : 113 dons generaux');
   ok(cat('Fighting Style').length >= 11, 'dons : styles de combat');
   ok(dons.every(d => d.name && d.desc && d.source), 'dons : nom, description et livre partout');
   eq(nom('Alert').prereq, '', 'Alert : sans prerequis');
@@ -5922,7 +5922,9 @@ function ok(cond, label) {
   eq(nom('Boon of the Iron Mind').source, livreSource('Boon of the Iron Mind'), 'don d Arcana Unleashed : son livre');
   eq(nom('Defense').cat, 'Fighting Style', 'Defense : style de combat');
   ok(/Paladin/.test(nom('Blessed Warrior').prereq), 'Blessed Warrior : reserve au Paladin');
-  ok(dons.every((d, i) => !i || ['Origin','General','Fighting Style','Epic Boon'].indexOf(dons[i-1].cat) <= ['Origin','General','Fighting Style','Epic Boon'].indexOf(d.cat)), 'dons : groupes par categorie');
+  eq([cat('Dragonmark').length, cat('Dark Gift').length, cat('Planar Pact').length], [13, 9, 4], 'dons : marques, dons sombres et pactes');
+  const ORDRE = ['Origin', 'Dragonmark', 'Dark Gift', 'Planar Pact', 'General', 'Fighting Style', 'Epic Boon'];
+  ok(dons.every((d, i) => ORDRE.includes(d.cat) && (!i || ORDRE.indexOf(dons[i-1].cat) <= ORDRE.indexOf(d.cat))), 'dons : groupes par categorie');
   ok(Jx.includes('data-comp-tab="feats"') && Jx.includes('id="comp-filter-feat"'), 'compendium : onglet et filtre des dons');
   ok(/if \(e\.target\.id === 'btn-open-compendium-feat'\)\s+openCompendium\('feats'\);/.test(Jx), 'fiche : bouton des dons pres de Features & Traits');
   ok(/if \(type === 'feat'\) \{ if \(!_addFeat\(item\)\) return; \}/.test(Cp), 'compendium : + Add d un don');
@@ -6334,7 +6336,13 @@ function ok(cond, label) {
        dire maintenant que la liste melange deux livres. */
     const EPIQUES_AU = ['Boon of Erupting Spellpower', 'Boon of Magic School Mastery',
                         'Boon of the Iron Mind'];
-    const EPIQUES = [...EPIQUES_PHB, ...EPIQUES_AU];
+    /* Heroes of Faerûn, Astarion's Book of Hungers, Forge of the Artificer. */
+    const EPIQUES_AUTRES = ['Boon of Bloodshed', 'Boon of Bountiful Health', 'Boon of Communication',
+      'Boon of Desperate Resilience', 'Boon of Exquisite Radiance', 'Boon of Fluid Forms', "Boon of Fortune's Favor",
+      'Boon of Poison Mastery', 'Boon of Revelry', 'Boon of Terror', 'Boon of the Bright Sun', 'Boon of the Furious Storm',
+      'Boon of the Soul Drinker', 'Boon of Blazing Dawn', 'Boon of Looming Shadows', 'Boon of Misty Escape', 'Boon of Siberys'];
+    EPIQUES_AUTRES.forEach(d => ok(!!R2.livreSource(d), d + ' : livre indique'));
+    const EPIQUES = [...EPIQUES_PHB, ...EPIQUES_AU, ...EPIQUES_AUTRES];
     EPIQUES.forEach(d => {
       ok(R2.GENERAL_FEATS[d] && R2.GENERAL_FEATS[d].epic === true, d + ' : marque epique');
       ok(R2.GENERAL_FEATS[d] && R2.GENERAL_FEATS[d].asi === true, d + ' : porte un +1');
@@ -6352,7 +6360,7 @@ function ok(cond, label) {
     eq(Object.keys(R2.GENERAL_FEATS).filter(d => R2.GENERAL_FEATS[d].epic).sort(),
        [...EPIQUES].sort(), 'la liste des dons epiques est exactement celle-la');
     eq(R2.donsDisponibles(19).length - R2.donsDisponibles(4).length, EPIQUES.length,
-       'les quinze dons epiques s\'ajoutent au niveau 19, et rien d\'autre');
+       'les dons epiques s\'ajoutent au niveau 19, et rien d\'autre');
     /* Un appel sans niveau ne doit pas ouvrir les dons epiques par accident. */
     ok(!R2.donsDisponibles().some(d => EPIQUES.includes(d)),
        'sans niveau connu, pas de don epique');
@@ -6919,6 +6927,64 @@ function ok(cond, label) {
   /* CA : bonus de l'espèce, jamais deux fois sur une CA tapée à la main. */
   const ca = new Function('effetsEspece', 'getFeatureChoice', 'aLeStyle', extract(J, 'function calculerCA(c)') + ' return calculerCA;')(X.effetsEspece, () => [], () => false);
   eq([ca({ species: 'Warforged', dex: 14, armorConfig: { mode: 'unarmored' } }).ca, ca({ species: 'Elf', dex: 14, armorConfig: { mode: 'unarmored' } }).ca, ca({ species: 'Warforged', armorConfig: { mode: 'custom', baseAC: 17 } }).ca], [13, 12, 17], 'CA : Warforged +1');
+}
+
+/* ══════════ Historiques et dons des autres livres ══════════ */
+{
+  const R = staged('js/rules-2024.js'), J = staged('joueurs.html').replace(/\r\n/g, '\n');
+  const X = new Function(R + '; return { BACKGROUND_DATA, BACKGROUND_EQUIP, AUTRES_DONS, ORIGIN_FEATS, GENERAL_FEATS, FEATURE_CHOICES, TOOL_CHOICES, livreSource, ficheDon, descDon, donsHistorique, donDeHistorique, optionsAutresDons, donsParCategorie };')();
+  const PHB = ['Acolyte', 'Artisan', 'Charlatan', 'Criminal', 'Entertainer', 'Farmer', 'Guard', 'Guide', 'Hermit', 'Merchant', 'Noble', 'Sage', 'Sailor', 'Scribe', 'Soldier', 'Wayfarer'];
+  eq(Object.keys(X.BACKGROUND_DATA).length, 77, 'historiques : 77');
+  eq(Object.keys(X.BACKGROUND_DATA).filter(n => !X.livreSource(n)).sort(), PHB, 'historiques : hors PHB, le livre est indiqué');
+  eq(Object.keys(X.BACKGROUND_EQUIP).sort(), Object.keys(X.BACKGROUND_DATA).sort(), 'historiques : tous ont leur équipement');
+  Object.entries(X.BACKGROUND_DATA).forEach(([n, b]) => {
+    eq(new Set(b.abilities).size, 3, n + ' : trois caractéristiques distinctes');
+    const e = X.BACKGROUND_EQUIP[n];
+    ok(e.items.length >= 1 && e.items.every(i => i.qty >= 1 && i.name && !/same as above|GP$/.test(i.name)), n + ' : équipement lisible');
+    eq(e.items.some(i => i.outil), !!X.TOOL_CHOICES[b.tool] , n + ' : outil au choix repris dans l’équipement');
+    if (b.featCat) ok(X.donsParCategorie()[b.featCat].length > 1, n + ' : catégorie de don ouverte');
+    eq(b.feat === 'Magic Initiate', !!b.featListe, n + ' : Magic Initiate a sa liste');
+  });
+  eq(['Acolyte', 'Guide', 'Sage', 'Genie Touched', 'Moonwell Pilgrim'].map(n => X.BACKGROUND_DATA[n].featListe), ['Cleric', 'Druid', 'Wizard', 'Wizard', 'Druid'], 'Magic Initiate : liste de l’historique');
+  /* « House Agent » est aussi une sous-classe de playtest. */
+  ok(!/Unearthed/.test(new Function(R + '; return optionsParLivre(Object.keys(BACKGROUND_DATA), n => n, true);')()), 'historiques : aucun classé playtest');
+  ok(/if \(classe && R\.estUA && R\.estUA\(nom\)\) return CP_UA;/.test(staged('js/compendium-page.js')), 'compendium : la sous-classe House Agent reste du playtest');
+  /* Le don au choix. */
+  eq(X.donsHistorique('Haunted One').length, 10, 'Haunted One : Survivor ou un des neuf Dark Gifts');
+  eq(X.donsHistorique('Mist Wanderer').length, 9, 'Mist Wanderer : les neuf Dark Gifts, sans doublon');
+  eq(X.donsHistorique('Soldier'), ['Savage Attacker'], 'Soldier : un seul don');
+  eq([X.donDeHistorique('Haunted One', 'Watchers'), X.donDeHistorique('Haunted One', 'Tough'), X.donDeHistorique('Soldier', 'Watchers'), X.donDeHistorique('', '')],
+     ['Watchers', 'Survivor', 'Savage Attacker', ''], 'don d’historique : un choix non permis est ignoré');
+  /* Dons : chacun dans une seule table, avec son livre. */
+  const tables = [X.ORIGIN_FEATS, X.AUTRES_DONS, X.GENERAL_FEATS].map(o => Object.keys(o)).concat([X.FEATURE_CHOICES['Fighting Style'].options]);
+  const tous = tables.flat();
+  eq(tous.length, new Set(tous).size, 'dons : aucun nom en double');
+  eq(tous.length, 222, 'dons : les 222 du catalogue 2024');
+  Object.entries(X.AUTRES_DONS).forEach(([n, d]) => ok(d.desc.length > 60 && X.livreSource(n) && X.descDon(n) === d.desc && !X.ficheDon(n).origine, n + ' : décrit, avec son livre, hors dons d’origine'));
+  Object.entries(X.GENERAL_FEATS).filter(([n]) => X.livreSource(n) && !/Arcana/.test(X.livreSource(n))).forEach(([n, d]) =>
+    ok(d.asi && /^Level (4|19)\+/.test(d.prereq), n + ' : +1 et prérequis de niveau'));
+  /* Un prérequis qui nomme un don nomme un don qui existe. */
+  Object.entries(X.GENERAL_FEATS).forEach(([n, d]) => (/^Level 4\+, (Mark of [A-Za-z]+|[A-Z][a-z]+ Pact|Aberrant Dragonmark|Harper Agent|Zhentarim Ruffian|Purple Dragon Rook|Tyro of the Gauntlet|Lords' Alliance Agent)/.exec(d.prereq || '') || []).slice(1).forEach(p =>
+    ok(!!X.ficheDon(p), n + ' : prérequis « ' + p + ' » connu')));
+  const og = X.optionsAutresDons(n => '<option>' + n + '</option>');
+  eq([...og.matchAll(/label="([^"]+)"/g)].map(m => m[1]), ['Dragonmark feats', 'Dark Gift feats', 'Planar Pact feats'], 'listes de dons : trois groupes');
+  eq((J.match(/optionsAutresDons\(/g) || []).length, 3, 'dons : proposés dans la montée, le plan et le plan futur');
+  ok(!/ORIGIN_FEATS\[(data|d|bg)\.feat\]/.test(J), 'historique : la description passe par descDon');
+}
+
+/* ══════════ Circle of Vermin et ses sorts (D&D Beyond Drops, déc. 2026) ══════════ */
+{
+  const X = new Function(staged('js/rules-2024.js') + '; return { SUBCLASS_DATA, livreSource };')();
+  const sorts = JSON.parse(staged('spells-2024.json').replace(/^\uFEFF/, ''));
+  const v = X.SUBCLASS_DATA.Druid['Circle of Vermin'];
+  eq(Object.keys(v).map(Number), [3, 6, 10, 14], 'Circle of Vermin : quatre paliers');
+  eq(X.livreSource('Circle of Vermin'), 'D&D Beyond Drops (Dec. 2026)', 'Circle of Vermin : livre');
+  /* Tous les sorts du cercle existent : la fiche les ajoute d'après cette ligne. */
+  const noms = new Set(sorts.map(x => x.name.toLowerCase()));
+  v[3][0].desc.replace(/<[^>]+>/g, '').replace(/^Always prepared — /, '').replace(/\.$/, '').split(' · ').flatMap(l => l.replace(/^\d+: /, '').split(', '))
+    .forEach(n => ok(noms.has(n.toLowerCase()), 'Circle of Vermin : sort « ' + n + ' » connu'));
+  eq(sorts.filter(x => x.source === 'D&D Beyond Drops (Dec. 2026)').map(x => [x.name, x.level, x.school, x.classes.length, x.concentration]),
+     [['Bolster from Death', 3, 'Necromancy', 4, false], ['Chilling Fog', 3, 'Conjuration', 3, true], ['Conjure Vermin', 4, 'Conjuration', 2, true]], 'trois sorts de décembre 2026');
 }
 
 /* ══════════ Verdict ══════════

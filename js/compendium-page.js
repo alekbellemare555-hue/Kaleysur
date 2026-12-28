@@ -27,6 +27,8 @@ const CP_SRD = 'SRD 2024';
    Eberron: Forge of the Artificer. */
 const CP_EBERRON = 'Eberron: Forge of the Artificer';
 function cpLivreRegle(R, nom, classe) {
+  /* La sous-classe « House Agent » (playtest) partage son nom avec un historique. */
+  if (classe && R.estUA && R.estUA(nom)) return CP_UA;
   const l = R.livreSource && R.livreSource(nom);
   if (l) return l;
   if (R.estUA && R.estUA(nom)) return CP_UA;
@@ -245,11 +247,11 @@ function fichesBestiaire(liste) {
 }
 
 function fichesDons(liste) {
-  const ordre = ['Origin', 'General', 'Fighting Style', 'Epic Boon'];
+  const ordre = ['Origin', 'Dragonmark', 'Dark Gift', 'Planar Pact', 'General', 'Fighting Style', 'Epic Boon'];
   return cpIdsUniques((liste || []).filter(d => d && d.name).map(d => {
     const cat = d.cat || 'General';
     const f = cpFiche('dons', d.name, d.source || CP_PHB, {
-      badge: { Origin: 'O', General: 'G', 'Fighting Style': 'FS', 'Epic Boon': 'E' }[cat] || '·',
+      badge: { Origin: 'O', General: 'G', 'Fighting Style': 'FS', 'Epic Boon': 'E', Dragonmark: 'DM', 'Dark Gift': 'DG', 'Planar Pact': 'PP' }[cat] || '·',
       ligne: [cat === 'Fighting Style' ? 'Fighting Style feat' : cat === 'Epic Boon' ? 'Epic Boon' : cat + ' feat', d.prereq ? 'Prerequisite: ' + d.prereq : ''].filter(Boolean).join(' · '),
       filtres: { categorie: cat },
       texte: cpPlier([d.name, cat, d.prereq].join(' ')),
@@ -346,7 +348,7 @@ const CP_FILTRES = {
       garde: (f, v) => typeof Bestiaire === 'undefined' || Bestiaire.dansTrancheCr(f.filtres.fp, v) },
     { id: 'type', titre: 'Type', garde: (f, v) => cpPlier(f.filtres.type) === cpPlier(v) },
   ],
-  dons: [{ id: 'categorie', titre: 'Catégorie', valeurs: () => [['Origin', 'Origin'], ['General', 'General'], ['Fighting Style', 'Fighting Style'], ['Epic Boon', 'Epic Boon']] }],
+  dons: [{ id: 'categorie', titre: 'Catégorie', valeurs: () => [['Origin', 'Origin'], ['Dragonmark', 'Dragonmark'], ['Dark Gift', 'Dark Gift'], ['Planar Pact', 'Planar Pact'], ['General', 'General'], ['Fighting Style', 'Fighting Style'], ['Epic Boon', 'Epic Boon']] }],
   classes: [
     { id: 'type', titre: 'Type', valeurs: () => [['Classe', 'Classes'], ['Sous-classe', 'Sous-classes']] },
     { id: 'classe', titre: 'Classe' },
@@ -483,10 +485,10 @@ function detailEspece(src) {
 function detailHistorique(src, R) {
   const { b, equip } = src;
   const objets = equip ? (equip.items || []).map(i => (i.qty > 1 ? i.qty + ' × ' : '') + i.name).join(', ') + (equip.gold ? `, ${equip.gold} GP` : '') : '';
-  const donConnu = R.ORIGIN_FEATS && b.feat && Object.keys(R.ORIGIN_FEATS).includes(b.feat);
+  const donConnu = b.feat && [R.ORIGIN_FEATS, R.AUTRES_DONS].some(t => t && Object.keys(t).includes(b.feat));
   return '<div class="cp-sous">Background</div>' + cpLignes([
     ['Ability Scores', cpEsc((b.abilities || []).map(cpCarac).join(', '))],
-    ['Feat', b.feat ? (donConnu ? cpLien('dons', b.feat) : cpEsc(b.feat)) : ''],
+    ['Feat', b.feat ? (donConnu ? cpLien('dons', b.feat) : cpEsc(b.feat)) + cpEsc((b.featListe ? ' (' + b.featListe + ')' : '') + (b.featCat ? (((R.AUTRES_DONS || {})[b.feat] || {}).cat === b.featCat ? ', or another ' : ', or a ') + b.featCat + ' feat' : '')) : ''],
     ['Skill Proficiencies', cpEsc(b.skills || '')], ['Tool Proficiency', cpEsc(b.tool || '')],
     ['Equipment', objets ? cpEsc('Choose A or B: (A) ' + objets + '; or (B) 50 GP') : '']]);
 }
@@ -520,6 +522,7 @@ function cpRegles() {
     MANOEUVRES: typeof MANOEUVRES !== 'undefined' ? MANOEUVRES : {},
     FEATURE_CHOICES: typeof FEATURE_CHOICES !== 'undefined' ? FEATURE_CHOICES : {},
     ORIGIN_FEATS: typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {},
+    AUTRES_DONS: typeof AUTRES_DONS !== 'undefined' ? AUTRES_DONS : {},
     GENERAL_FEATS: typeof GENERAL_FEATS !== 'undefined' ? GENERAL_FEATS : {},
     livreSource: typeof livreSource === 'function' ? livreSource : null,
     estUA: typeof estUA === 'function' ? estUA : null,

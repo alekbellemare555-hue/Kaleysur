@@ -6324,6 +6324,7 @@ function renderBackground() {
   section.style.display = '';
   document.getElementById('bg-title').textContent = c.background + ' — Background';
   const abils = data.abilities.map(a => ABIL_LABEL[a]).join(' · ');
+  const donsBg = donsHistorique(c.background), donBg = donDeHistorique(c.background, c.backgroundFeat);
 
   // Les maîtrises de compétences sont-elles déjà cochées dans la fiche ?
   const skillsDone = (data.skillKeys || []).every(k => (parseInt(c[k]) || 0) >= 1);
@@ -6341,13 +6342,15 @@ function renderBackground() {
     <div class="cf-level-group">
       <div class="cf-level-header cf-current">
         <span class="cf-level-title">Origin Feat</span>
-        <span class="cf-level-preview">${data.feat}</span>
+        <span class="cf-level-preview">${esc(donBg)}</span>
         <span class="cf-chevron">▼</span>
       </div>
       <div class="cf-level-body">
         <div class="cf-feature">
-          <div class="cf-feature-row"><span class="cf-feature-name">${data.feat}</span></div>
-          <div class="cf-feature-desc">${ORIGIN_FEATS[data.feat] || ''}</div>
+          ${donsBg.length > 1
+            ? `<select class="cf-fc-select" id="bg-feat-select" aria-label="Background feat">${donsBg.map(n => `<option${n === donBg ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`
+            : `<div class="cf-feature-row"><span class="cf-feature-name">${esc(donBg)}</span></div>`}
+          <div class="cf-feature-desc">${esc(descDon(donBg))}</div>
         </div>
       </div>
     </div>
@@ -6356,6 +6359,17 @@ function renderBackground() {
   const bod = body.querySelector('.cf-level-body');
   hdr.addEventListener('click', () => {
     bod.classList.toggle('cf-hidden', hdr.classList.toggle('cf-collapsed'));
+  });
+
+  /* L'historique laisse choisir son don : le choix est garde, et la capacite
+     correspondante suit si la creation l'avait ajoutee a la fiche. */
+  document.getElementById('bg-feat-select')?.addEventListener('change', e => {
+    const source = `Origin feat — ${c.background}`;
+    const f = (c.customFeatures || []).find(x => x.source === source && x.name === donBg);
+    c.backgroundFeat = e.target.value;
+    if (f) { f.name = c.backgroundFeat; f.desc = descDon(c.backgroundFeat); }
+    if (f && typeof renderCustomFeatures === 'function') renderCustomFeatures();
+    renderBackground(); triggerSave();
   });
 
   // Cocher les maîtrises de compétences du background dans la fiche
@@ -6374,7 +6388,7 @@ function populateBackgroundUI() {
   const names = Object.keys(BACKGROUND_DATA);
   const isKnown = names.includes(c.background);
   sel.innerHTML = '<option value="">— Background —</option>'
-    + optionsParLivre(names, n => `<option value="${n}"${titreUA(n)}${c.background === n ? ' selected' : ''}>${n}</option>`)
+    + optionsParLivre(names, n => `<option value="${n}"${titreLivre(n)}${c.background === n ? ' selected' : ''}>${n}</option>`, true)
     + `<option value="__custom__"${c.background && !isKnown ? ' selected' : ''}>Custom…</option>`;
   custom.style.display = (c.background && !isKnown) ? '' : 'none';
 }
@@ -10045,6 +10059,7 @@ function renderLvlupTab() {
         corps = `<select class="lvlrow-feat-select" data-pfeat="${i}" aria-label="Level ${i + 1} feat"><option value="">— Choose a feat —</option>
             <optgroup label="General feats">${generaux.map(opt).join('')}</optgroup>
             <optgroup label="Origin feats">${origines.map(opt).join('')}</optgroup>
+            ${optionsAutresDons(opt)}
             ${styles.length ? `<optgroup label="Fighting Style feats">${styles.map(opt).join('')}</optgroup>` : ''}</select>
           ${abil ? `<div class="lvlrow-feat-abil"><span>+1 in</span><select class="lvlrow-feat-select" data-pfeatabil="${i}"><option value="">— Choose —</option>${abil}</select></div>` : ''}
           ${f ? `<div class="lvlrow-feat-desc">${f.prereq ? `<div class="feat-tags"><span class="feat-tag prereq">Prerequisite: ${esc(f.prereq)}</span></div>` : ''}${esc(f.desc || '')}</div>` : ''}`;
@@ -10273,6 +10288,7 @@ function renderLvlupTab() {
         ? donsStyleDisponibles(Object.entries(d.clsCnt || {}).map(([classe, niveau]) => ({ classe, niveau })), stylesDejaPris(C())) : [];
       const featOpts = `<optgroup label="General feats">${donsDisponibles(d.totalLv).map(opt).join('')}</optgroup>`
         + `<optgroup label="Origin feats">${Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {}).map(opt).join('')}</optgroup>`
+        + optionsAutresDons(opt)
         + (stylesPlan.length ? `<optgroup label="Fighting Style feats">${stylesPlan.map(opt).join('')}</optgroup>` : '');
       bodyHtml += `<div class="lvlrow-section">
         <div class="lvlrow-sec-title">⬆ ASI / Feat Decision</div>
@@ -10436,7 +10452,7 @@ function renderLvlupTab() {
     const desc = document.getElementById('featdesc-' + i);
     const ta   = rowsCont.querySelector(`[data-asi="${i}"]`);
     // Re-sélectionner le feat déjà noté (persistance à travers les re-renders)
-    const noted = [...Object.keys(GENERAL_FEATS), ...Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {})]
+    const noted = [...Object.keys(GENERAL_FEATS), ...Object.keys(typeof ORIGIN_FEATS !== 'undefined' ? ORIGIN_FEATS : {}), ...Object.keys(typeof AUTRES_DONS !== 'undefined' ? AUTRES_DONS : {})]
       .find(fn => (rows[i].asi || '').includes(fn));
     if (noted) sel.value = noted;
     const paint = fn => {
@@ -16405,7 +16421,7 @@ ${car} characters of notes.
     selClass.innerHTML   = '<option value="">— Choose —</option>'
       + Object.keys(CLASS_DATA).map(n => `<option value="${n}"${titreUA(n)}>${nomUA(n)}</option>`).join('');
     selBg.innerHTML      = '<option value="">— Choose —</option>'
-      + optionsParLivre(Object.keys(BACKGROUND_DATA), n => `<option value="${n}"${titreUA(n)}>${n}</option>`);
+      + optionsParLivre(Object.keys(BACKGROUND_DATA), n => `<option value="${n}"${titreLivre(n)}>${n}</option>`, true);
 
     /* ── Grille de caractéristiques (tableau standard) ── */
     const abilBox = document.getElementById('wiz-abils');
@@ -16772,10 +16788,12 @@ ${car} characters of notes.
        (liste, 2 sorts mineurs, 1 sort de niveau 1). Ils etaient poses sans
        leurs choix. ── */
     let wizDons = {};   // { 'bg': {...}, 'versatile': {...} }
+    let wizBgDon = '';
+    function donBgChoisi() { return donDeHistorique(selBg.value, wizBgDon); }
     function donsOrigineChoisis() {
       const out = [];
-      const bf = BACKGROUND_DATA[selBg.value]?.feat;
-      if (bf) out.push({ cle: 'bg', don: bf, source: selBg.value });
+      const bf = donBgChoisi();
+      if (bf) out.push({ cle: 'bg', don: bf, source: selBg.value, liste: BACKGROUND_DATA[selBg.value].featListe });
       if (selSpecies.value === 'Human' && wizEspece.feat) out.push({ cle: 'versatile', don: wizEspece.feat, source: 'Versatile' });
       return out.filter(d => d.don === 'Skilled' || d.don === 'Magic Initiate');
     }
@@ -16790,14 +16808,16 @@ ${car} characters of notes.
       }
       const nomSk = k => (SKILLS.find(x => x.key === k) || {}).label || k;
       box.innerHTML = dons.map(d => {
-        const etat = wizDons[d.cle] = Object.assign({ don: d.don, comp: [], liste: 'Wizard', mineurs: [], sort: [] }, wizDons[d.cle]?.don === d.don ? wizDons[d.cle] : {});
+        const etat = wizDons[d.cle] = Object.assign({ don: d.don, comp: [], liste: d.liste || 'Wizard', mineurs: [], sort: [], source: d.source }, wizDons[d.cle]?.don === d.don && wizDons[d.cle]?.source === d.source ? wizDons[d.cle] : {});
+        /* L'historique impose la liste (Acolyte : Cleric). */
+        if (d.liste) etat.liste = d.liste;
         const titre = `${d.don} (${esc(d.source)})`;
         if (d.don === 'Skilled') {
           const opt = { pick: 3, options: SKILLS.map(x => x.key), desc: {}, libelle: Object.fromEntries(SKILLS.map(x => [x.key, x.label])) };
           return `<div class="wiz-fc"><div class="field-label">${titre} — 3 skills</div><div class="cf-fc-selects">${menusChoixHtml(titre, opt, etat.comp, `data-wdon="${d.cle}" data-wdk="comp"`)}</div></div>`;
         }
         /* Magic Initiate : liste, puis 2 sorts mineurs et 1 sort de niveau 1. */
-        const listeSel = `<select class="cf-fc-select" data-wdliste="${d.cle}">${['Cleric', 'Druid', 'Wizard'].map(l => `<option${etat.liste === l ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+        const listeSel = `<select class="cf-fc-select" data-wdliste="${d.cle}">${(d.liste ? [d.liste] : ['Cleric', 'Druid', 'Wizard']).map(l => `<option${etat.liste === l ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
         if (!wizListeSorts) return `<div class="wiz-fc"><div class="field-label">${titre}</div>${listeSel}<div class="wiz-fc-note">Loading the spell list…</div></div>`;
         const mins = sortsProposables({ spells: [] }, etat.liste, '', 1, wizListeSorts, true);
         const uns = sortsProposables({ spells: [] }, etat.liste, '', 1, wizListeSorts, false);
@@ -16916,8 +16936,14 @@ ${car} characters of notes.
         + `<div>Skills <strong>${d.skills}</strong> <span style="color:var(--text-dim);">(checked automatically)</span></div>`
         // Si l'outil est au choix, le select ci-dessus fait foi — pas de « (choice) » en double
         + (TOOL_CHOICES[d.tool] ? '' : `<div>Tool: ${d.tool}</div>`)
-        + `<div class="wiz-trait"><span class="wiz-trait-name">${d.feat}</span> — ${ORIGIN_FEATS[d.feat] || ''}</div>`
+        + (donsHistorique(selBg.value).length > 1
+          ? `<div class="auth-field"><label class="auth-label" for="wiz-bg-feat">Feat of your choice</label><select class="auth-input" id="wiz-bg-feat">${donsHistorique(selBg.value).map(n =>
+              `<option${n === donBgChoisi() ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : '')
+        + `<div class="wiz-trait"><span class="wiz-trait-name">${esc(donBgChoisi())}</span> — ${esc(descDon(donBgChoisi()))}</div>`
         + avertir;
+      document.getElementById('wiz-bg-feat')?.addEventListener('change', e => {
+        wizBgDon = e.target.value; previewBg(); renderWizFeatChoices(); document.getElementById('wiz-bg-feat')?.focus();
+      });
     }
     selBg.addEventListener('change', previewBg);
     selBg.addEventListener('change', () => renderWizExpertise());
@@ -17076,6 +17102,7 @@ ${car} characters of notes.
       wizEspece = {};
       wizSorts = { mineurs: [], sorts: [] };
       wizDons = {};
+      wizBgDon = '';
       document.getElementById('wiz-class-spells').innerHTML = '';
       document.getElementById('wiz-feat-choices').innerHTML = '';
       selLevel.value = '1';
@@ -17191,18 +17218,20 @@ ${car} characters of notes.
             if (pvV) { c.pvMax = (parseInt(c.pvMax) || 0) + pvV; c.pvActuel = c.pvMax; }
           }
         }
-        if (bg.feat) {
+        const donBg = donBgChoisi();
+        if (bg.featCat) c.backgroundFeat = donBg;
+        if (donBg) {
           c.customFeatures = c.customFeatures || [];
-          if (bg.feat === 'Skilled' || !c.customFeatures.some(f => f.name === bg.feat)) {
+          if (donBg === 'Skilled' || !c.customFeatures.some(f => f.name === donBg)) {
             c.customFeatures.push({
-              name: bg.feat,
+              name: donBg,
               source: `Origin feat — ${selBg.value}`,
-              desc: (typeof ORIGIN_FEATS !== 'undefined' && ORIGIN_FEATS[bg.feat]) || '',
+              desc: (typeof descDon === 'function' && descDon(donBg)) || '',
               _open: false,
             });
             /* Robuste comme don d'origine : +2 au niveau 1. Les PV etaient deja
                calcules plus haut, sans lui. */
-            const pv = pvBonusAcquisition(bg.feat, 1);
+            const pv = pvBonusAcquisition(donBg, 1);
             if (pv) { c.pvMax = (parseInt(c.pvMax) || 0) + pv; c.pvActuel = c.pvMax; }
           }
         }
@@ -17612,6 +17641,7 @@ document.addEventListener('DOMContentLoaded', function initLevelUpModal() {
       $('lvlup-feat').innerHTML = '<option value="">— Choose a feat —</option>'
         + `<optgroup label="General feats">${generaux.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`
         + `<optgroup label="Origin feats">${origines.map(f => `<option${titreUA(f)}>${esc(f)}</option>`).join('')}</optgroup>`
+        + optionsAutresDons(f => `<option${titreUA(f)}>${esc(f)}</option>`)
         + (styles.length ? `<optgroup label="Fighting Style feats">${styles.map(f => `<option>${esc(f)}</option>`).join('')}</optgroup>` : '');
       $('lvlup-feat-desc').innerHTML = '';
       $('lvlup-feat-abil').innerHTML = '';

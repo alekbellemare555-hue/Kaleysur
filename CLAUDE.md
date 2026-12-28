@@ -32,7 +32,9 @@ Site statique (PWA) d'une campagne D&D 5e, **règles 2024**, monde de Kaleysur. 
 Tout nouveau fichier servi doit entrer dans `ASSETS` de `service-worker.js`.
 
 ### Règles D&D
-Sources 2024 seulement, recoupées ; jamais les pages 2014. Les descriptions sont des **résumés dans nos mots**, pas le texte des livres, avec le livre indiqué (`SOURCE_LIVRE`).
+Sources 2024 seulement, recoupées ; jamais les pages 2014. Les descriptions sont des **résumés dans nos mots**, pas le texte des livres, avec le livre indiqué (`SOURCE_LIVRE`). Une nouvelle option (espèce, historique, don, sous-classe) doit avoir son livre dans `SOURCE_LIVRE` : c'est lui qui la range dans les listes.
+
+Dons : `ORIGIN_FEATS`, `GENERAL_FEATS` (généraux et epic boons), `AUTRES_DONS` (Dragonmark, Dark Gift, Planar Pact) et les styles de combat dans `FEATURE_CHOICES`. Un historique peut laisser choisir son don (`featCat`) ou imposer la liste de Magic Initiate (`featListe`) ; une espèce peut offrir des choix (`choix`).
 
 ---
 
