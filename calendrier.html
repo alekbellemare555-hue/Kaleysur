@@ -47,9 +47,10 @@
         <div class="cal-current-sub" id="display-sub">—</div>
       </div>
       <div class="year-group">
-        <label>Année EdT</label>
+        <label for="year-input">Année affichée</label>
         <input class="year-input" type="number" id="year-input" value="1" min="0" max="9999">
         <span class="year-era">EdT</span>
+        <button type="button" class="month-nav-btn" id="btn-aujourdhui" hidden>Jour actuel</button>
       </div>
       <div id="sync-badge" class="sync-badge">⟳ Connexion…</div>
     </div>
@@ -141,7 +142,7 @@
       <span><svg class="ic" aria-hidden="true"><use href="#i-pin"></use></svg></span> <span id="modal-today-text">Marquer comme jour actuel des joueurs</span>
     </button>
     <div class="modal-label">Note de session</div>
-    <textarea class="modal-input" id="modal-note" rows="3" placeholder="Que s'est-il passé ce jour ? (combat, voyage, repos…)"></textarea>
+    <textarea class="modal-input" id="modal-note" aria-label="Note de session" rows="3" placeholder="Que s'est-il passé ce jour ? (combat, voyage, repos…)"></textarea>
     <div class="modal-label" style="margin-top:.5rem">Étiquette</div>
     <div class="modal-tags" id="modal-tags">
       <button class="tag-btn" data-tag="">Aucune</button>
@@ -237,11 +238,19 @@ let lastServerHash = null;
    autre ajoutee entre deux sondages disparaissait), et chaque sondage
    remplacait la copie locale (une note ajoutee hors ligne disparaissait). */
 const CAL_BASE_KEY = 'kaleysur-calendrier-base';
-function lireBaseCal() {
-  try { return JSON.parse(localStorage.getItem(CAL_BASE_KEY) || 'null'); } catch { return null; }
-}
-function poserBaseCal(data) {
-  try { localStorage.setItem(CAL_BASE_KEY, JSON.stringify(data)); } catch {}
+/* La base vit dans l'onglet : partagee par localStorage, l'onglet reste ouvert
+   en arriere-plan comparait sa vieille copie a la base fraiche d'un autre, y
+   voyait des « changements » et remettait l'ancienne date en effacant une note.
+   Copie et base sont donc toujours ecrites ensemble (garderLocal), pour le
+   prochain demarrage seulement. */
+let _baseCal = (() => { try { return JSON.parse(localStorage.getItem(CAL_BASE_KEY) || 'null'); } catch { return null; } })();
+function lireBaseCal() { return _baseCal; }
+function poserBaseCal(data) { _baseCal = JSON.parse(JSON.stringify(data)); }
+function garderLocal() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (_baseCal) localStorage.setItem(CAL_BASE_KEY, JSON.stringify(_baseCal));
+  } catch {}
 }
 function donneesLocales() {
   return { currentDay: state.currentDay, currentYear: state.currentYear, events: state.events };
@@ -318,7 +327,7 @@ async function saveToServer() {
       state.currentDay = data.currentDay ?? state.currentDay;
       state.currentYear = data.currentYear ?? state.currentYear;
       state.events = data.events ?? state.events;
-      localStorage.setItem('kaleysur-calendrier', JSON.stringify(state));
+      garderLocal();
       if (!document.getElementById('modal-backdrop')?.classList.contains('open')) render();
       setSyncBadge('', '✓ Synchronisé');
       setTimeout(() => setSyncBadge('', '✓ En ligne'), 2000);
@@ -341,14 +350,16 @@ function applyServerData(data) {
      puis repartent vers le serveur. */
   const attente = calEnAttente();
   const fusion = attente ? fusionCal(lireBaseCal(), donneesLocales(), data) : data;
+  const avant = eventKey(state.currentYear, state.currentDay);
   poserBaseCal(data);
   state.currentDay  = fusion.currentDay  ?? state.currentDay;
   state.currentYear = fusion.currentYear ?? state.currentYear;
   state.events      = fusion.events      ?? state.events;
-  localStorage.setItem('kaleysur-calendrier', JSON.stringify(state));
+  garderLocal();
   if (attente) { clearTimeout(syncTimer); syncTimer = setTimeout(saveToServer, 600); }
   if (!modalOpen) {
-    viewMonth = monthOfDay(state.currentDay);
+    /* La vue ne saute que si le jour actuel a change. */
+    if (eventKey(state.currentYear, state.currentDay) !== avant) allerAuJourActuel();
     render();
   }
 }
@@ -372,7 +383,7 @@ function loadLocalState() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; }
 }
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  garderLocal();
   clearTimeout(syncTimer);
   syncTimer = setTimeout(saveToServer, 600); // debounce 600ms
 }
@@ -384,7 +395,19 @@ const state = {
   events:      saved.events      ?? {},
 };
 
+/* Ce qu'on regarde, distinct du jour actuel des joueurs : feuilleter les annees
+   ne change la date de personne. Seul « Marquer comme jour actuel » le fait. */
 let viewMonth = 0; // 0-8
+let viewYear = state.currentYear;
+function allerAuJourActuel() { viewMonth = monthOfDay(state.currentDay); viewYear = state.currentYear; }
+function decalerMois(d) {
+  let m = viewMonth + d, y = viewYear;
+  if (m < 0) { m = MONTHS.length - 1; y--; }
+  if (m >= MONTHS.length) { m = 0; y++; }
+  if (y < 0) return;
+  viewMonth = m; viewYear = y; render();
+}
+const escCal = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 // ════════════════════════════════════════════════════════
 //  HELPERS
@@ -463,7 +486,8 @@ function renderHeader() {
   document.getElementById('display-date').textContent = formatDate(d, y);
   document.getElementById('display-sub').innerHTML =
     `${weekdayName(d)} · ${saison(mIdx)} · ${m.trinite} ${ic(m.icon)}`;
-  document.getElementById('year-input').value = y;
+  document.getElementById('year-input').value = viewYear;
+  document.getElementById('btn-aujourdhui').hidden = viewYear === y && viewMonth === mIdx;
 }
 
 function renderMoons() {
@@ -490,17 +514,16 @@ function renderMonth() {
   const m = MONTHS[viewMonth];
   const offset = MONTH_STARTS[viewMonth];
   const firstAbsDay = MONTH_FIRST_DAY[viewMonth];
-  const y = state.currentYear;
+  const y = viewYear;
 
   // Title
   document.getElementById('month-title').innerHTML =
-    `${ic(m.icon)} ${m.name} <span class="season-badge saison-${m.saison}">${saison(viewMonth)}</span>`;
+    `${ic(m.icon)} ${m.name}${y === state.currentYear ? '' : ' ' + y} <span class="season-badge saison-${m.saison}">${saison(viewMonth)}</span>`;
   document.getElementById('month-meta').textContent =
     `${m.days} jours · ${m.trinite} · Jours ${firstAbsDay}–${firstAbsDay + m.days - 1}`;
 
   // Prev/next
-  document.getElementById('btn-prev').disabled = viewMonth === 0;
-  document.getElementById('btn-next').disabled = viewMonth === 8;
+  document.getElementById('btn-prev').disabled = viewMonth === 0 && viewYear <= 0;
 
   // Grid: remove old day cells
   const grid = document.getElementById('cal-grid');
@@ -519,7 +542,7 @@ function renderMonth() {
     const absDay = firstAbsDay + d - 1;
     const key = eventKey(y, absDay);
     const ev = state.events[key];
-    const isToday = absDay === state.currentDay;
+    const isToday = absDay === state.currentDay && y === state.currentYear;
     const isSpecial = !!SPECIAL_DAYS[absDay];
 
     const cell = document.createElement('div');
@@ -529,6 +552,9 @@ function renderMonth() {
       (isSpecial ? ' special' : '');
     cell.dataset.absDay = absDay;
     cell.title = isSpecial ? SPECIAL_DAYS[absDay].desc : '';
+    cell.tabIndex = 0;
+    cell.setAttribute('role', 'button');
+    cell.setAttribute('aria-label', `${d} ${m.name}, ${weekdayName(absDay)}${isToday ? ', jour actuel' : ''}${isSpecial ? ', ' + SPECIAL_DAYS[absDay].label : ''}${ev?.note ? ', note : ' + ev.note : ''}`);
 
     if (isToday) {
       const marker = document.createElement('div');
@@ -607,11 +633,13 @@ function renderYearOverview() {
     div.className = 'mini-month' + (i === viewMonth ? ' active-month' : '');
     const fd = MONTH_FIRST_DAY[i];
     const ld = fd + m.days - 1;
-    const isCurrentMonth = state.currentDay >= fd && state.currentDay <= ld;
+    const isCurrentMonth = viewYear === state.currentYear && state.currentDay >= fd && state.currentDay <= ld;
     div.innerHTML = `
       <div class="mini-month-name">${ic(m.icon)} ${m.name}${isCurrentMonth ? ' <span style="color:var(--gold);font-size:.6rem">◀ ici</span>' : ''}</div>
       <div class="mini-month-meta">${m.days} jours · ${saison(i)} · J.${fd}–${ld}</div>
     `;
+    div.tabIndex = 0;
+    div.setAttribute('role', 'button');
     div.addEventListener('click', () => { viewMonth = i; render(); });
     ov.appendChild(div);
   });
@@ -619,7 +647,7 @@ function renderYearOverview() {
 
 function renderEvents() {
   const list = document.getElementById('events-list');
-  const y = state.currentYear;
+  const y = viewYear;
   const entries = Object.entries(state.events)
     .filter(([k, v]) => k.startsWith(y + '-') && v.note)
     .map(([k, v]) => ({ absDay: parseInt(k.split('-')[1]), ...v }))
@@ -635,14 +663,14 @@ function renderEvents() {
     const dim  = dayInMonth(ev.absDay, mIdx);
     const m    = MONTHS[mIdx];
     return `
-      <div class="event-item" onclick="openModal(${ev.absDay})" title="Cliquer pour modifier">
+      <div class="event-item" role="button" tabindex="0" onclick="openModal(${ev.absDay})" title="Cliquer pour modifier">
         <div class="event-dot"></div>
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap">
             <span class="event-date">${dim} ${m.name}</span>
-            ${ev.tag ? `<span class="event-tag">${ev.tag}</span>` : ''}
+            ${ev.tag ? `<span class="event-tag">${escCal(ev.tag)}</span>` : ''}
           </div>
-          <div class="event-note">${ev.note}</div>
+          <div class="event-note">${escCal(ev.note)}</div>
         </div>
       </div>`;
   }).join('');
@@ -658,10 +686,10 @@ function openModal(absDay) {
   const mIdx = monthOfDay(absDay);
   const dim  = dayInMonth(absDay, mIdx);
   const m    = MONTHS[mIdx];
-  const y    = state.currentYear;
+  const y    = viewYear;
   const key  = eventKey(y, absDay);
   const ev   = state.events[key] || {};
-  const isToday = absDay === state.currentDay;
+  const isToday = absDay === state.currentDay && y === state.currentYear;
   const special = SPECIAL_DAYS[absDay];
 
   document.getElementById('modal-title').innerHTML =
@@ -698,8 +726,8 @@ function closeModalIfBackdrop(e) {
 function setAsToday() {
   if (!modalDay) return;
   state.currentDay = modalDay;
-  // Jump to that month
-  viewMonth = monthOfDay(modalDay);
+  state.currentYear = viewYear;
+  allerAuJourActuel();
   saveState();
   render();
   // Update the button
@@ -712,7 +740,7 @@ function saveModal() {
   if (!modalDay) return;
   const note = document.getElementById('modal-note').value.trim();
   const tag  = document.querySelector('.tag-btn.active')?.dataset.tag || '';
-  const key  = eventKey(state.currentYear, modalDay);
+  const key  = eventKey(viewYear, modalDay);
 
   if (note) {
     state.events[key] = { note, tag };
@@ -726,7 +754,7 @@ function saveModal() {
 
 function deleteEvent() {
   if (!modalDay) return;
-  const key = eventKey(state.currentYear, modalDay);
+  const key = eventKey(viewYear, modalDay);
   delete state.events[key];
   saveState();
   render();
@@ -736,14 +764,15 @@ function deleteEvent() {
 // ════════════════════════════════════════════════════════
 //  INIT & EVENTS
 // ════════════════════════════════════════════════════════
-document.getElementById('btn-prev').addEventListener('click', () => { if (viewMonth > 0) { viewMonth--; render(); } });
-document.getElementById('btn-next').addEventListener('click', () => { if (viewMonth < 8) { viewMonth++; render(); } });
+document.getElementById('btn-prev').addEventListener('click', () => decalerMois(-1));
+document.getElementById('btn-next').addEventListener('click', () => decalerMois(1));
 
 document.getElementById('year-input').addEventListener('change', () => {
-  state.currentYear = parseInt(document.getElementById('year-input').value) || 1;
-  saveState();
+  const y = parseInt(document.getElementById('year-input').value);
+  if (Number.isFinite(y) && y >= 0) viewYear = y;
   render();
 });
+document.getElementById('btn-aujourdhui').addEventListener('click', () => { allerAuJourActuel(); render(); });
 
 document.querySelectorAll('.tag-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -755,12 +784,15 @@ document.querySelectorAll('.tag-btn').forEach(btn => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeModal();
   if (document.getElementById('modal-backdrop').classList.contains('open')) return;
-  if (e.key === 'ArrowLeft'  && viewMonth > 0) { viewMonth--; render(); }
-  if (e.key === 'ArrowRight' && viewMonth < 8) { viewMonth++; render(); }
+  if (e.target.closest?.('input, textarea, select')) return;
+  if (e.key === 'ArrowLeft')  decalerMois(-1);
+  if (e.key === 'ArrowRight') decalerMois(1);
+  /* Jours, mois et evenements : cliquables aussi au clavier. */
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"][tabindex]')) { e.preventDefault(); e.target.click(); }
 });
 
 // Start on current month
-viewMonth = monthOfDay(state.currentDay);
+allerAuJourActuel();
 render();
 
 // ── Synchronisation Supabase ──

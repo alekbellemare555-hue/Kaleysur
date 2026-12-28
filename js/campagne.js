@@ -71,7 +71,7 @@ function partageNormal(d) {
   if (!p.resume || typeof p.resume !== 'object') p.resume = { texte: '' };
   p.droits = Object.assign({}, DROITS_DEFAUT, p.droits || {});
   const b = p.bastion && typeof p.bastion === 'object' ? p.bastion : {};
-  p.bastion = Object.assign({ nom: '', lieu: '', description: '', tour: 0, defenseurs: 0, murs: 0, tresor: '' }, b);
+  p.bastion = Object.assign({ nom: '', lieu: '', description: '', tour: 0, defenseurs: 0, murs: 0, tresor: '', enceinte: false, gardien: false, hantises: false }, b);
   ['basiques', 'speciales', 'journal'].forEach(k => { if (!Array.isArray(p.bastion[k])) p.bastion[k] = []; });
   return p;
 }
@@ -114,6 +114,7 @@ const etat = {
   onglet: PAGE === 'bastion' ? 'bastion' : (localStorage.getItem('kaleysur_campagne_onglet') || 'resume'),
   calendrier: null,   // { jour, annee } : le « jour actuel » du calendrier du site
   edition: null, recherche: '', tourEnPreparation: null, aRendre: false,
+  ouverts: new Set(), catalogue: { texte: '', livre: '', niveau: '' },   // volets et filtres de la page Bastion
 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -387,29 +388,52 @@ function rendreBastion() {
   const membres = membresInfos();
   const cles = new Set(membres.map(p => p.cle));
   const tailles = Object.keys(BASTION_ESPACES);
-  const ligneBase = f => `<tr><td>${esc(f.type)}</td><td><select data-bbase="${esc(f.id)}"${dis}>${tailles.map(t => `<option${t === f.taille ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
+  const ligneBase = f => `<tr><td>${esc(f.type)}</td><td><select data-bbase="${esc(f.id)}" aria-label="Taille : ${esc(f.type)}"${dis}>${tailles.map(t => `<option${t === f.taille ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
     <td class="bast-meta">${BASTION_ESPACES[f.taille]?.cases || '?'} cases</td>
-    <td>${ecrire ? `<button type="button" class="bast-x" title="Retirer" data-bretire-base="${esc(f.id)}">✕</button>` : ''}</td></tr>`;
+    <td>${ecrire ? `<button type="button" class="bast-x" title="Retirer" aria-label="Retirer ${esc(f.type)}" data-bretire-base="${esc(f.id)}">✕</button>` : ''}</td></tr>`;
+  const prochain = b.tour + 1;
+  const niveaux = Object.fromEntries(membres.map(p => [p.cle, p.niveau]));
   const ligneSpe = s => {
-    const f = bastionSpeciale(s.type) || { niveau: '?', espace: '?', employes: '?', ordre: '', prerequis: '' };
-    return `<tr><td><strong>${esc(s.type)}</strong><div class="bast-meta">Niv. ${f.niveau} · ${esc(f.espace)} · ${f.employes} employé${f.employes > 1 ? 's' : ''}${f.prerequis ? ' · ' + esc(f.prerequis) : ''}</div></td>
-      <td><select data-bordre="${esc(s.id)}"${dis}><option value="">— aucun —</option>${f.ordre ? `<option${s.ordre === f.ordre ? ' selected' : ''}>${esc(f.ordre)}</option>` : ''}</select></td>
-      <td><input class="notes" data-bnote="${esc(s.id)}" value="${esc(s.notes || '')}" placeholder="Ce qu'elle produit, ses employés…"${dis}></td>
-      <td>${ecrire ? `<button type="button" class="bast-x" title="Retirer" data-bretire-spe="${esc(s.id)}">✕</button>` : ''}</td></tr>`;
+    const f = bastionSpeciale(s.type) || { niveau: '?', employes: '?', ordre: '', prerequis: '', livre: '' }, r = bastionFiche(s.type);
+    const options = bastionOptions(s.type, niveaux[s.proprietaire]), choisie = options.find(o => o.nom === s.option);
+    const fermee = bastionFermee(s, prochain), occupee = bastionOccupee(s, prochain), nom = esc(s.type);
+    const nbChoix = r.c ? (s.agrandie && r.c.n2 ? r.c.n2 : r.c.n) : 0, choix = Array.isArray(s.choix) ? s.choix : [];
+    const etats = [s.agrandie ? 'Agrandie' : '', fermee ? 'Fermée ce tour' : '', occupee ? `En cours : ${esc(s.encours.option)} (fin au tour ${s.encours.fin})` : '',
+      s.garnie ? 'Garnie' : '', b.hantises && bastionHantee(s) ? 'Hantée' : ''].filter(Boolean).map(x => `<span class="camp-etiq${x === 'Fermée ce tour' || x === 'Hantée' ? ' hostile' : ''}">${x}</span>`).join('');
+    return `<article class="bast-inst">
+      <div class="bast-inst-tete"><strong>${nom}</strong>${etats}${ecrire ? `<button type="button" class="bast-x" title="Retirer" aria-label="Retirer ${nom}" data-bretire-spe="${esc(s.id)}">✕</button>` : ''}</div>
+      <div class="bast-meta">Niv. ${f.niveau} · ${esc(bastionEspace(s))} (${BASTION_ESPACES[bastionEspace(s)]?.cases || '?'} cases) · ${f.employes} employé${f.employes > 1 ? 's' : ''} · ordre ${esc(f.ordre)}${f.prerequis ? ' · prérequis : ' + esc(f.prerequis) : ''}</div>
+      <div class="bast-inst-champs">
+        <label class="camp-champ">Ordre ce tour<select data-bordre="${esc(s.id)}"${dis || (fermee || occupee ? ' disabled' : '')}><option value="">— aucun —</option>
+          ${options.map(o => `<option value="${esc(o.nom)}"${s.ordre && s.option === o.nom ? ' selected' : ''}>${esc(o.nom)}${o.jours ? ` — ${o.jours} j` : ''}</option>`).join('')}
+          ${s.ordre && !choisie ? `<option value="${esc(s.option || s.ordre)}" selected>${esc(s.option || s.ordre)}</option>` : ''}</select></label>
+        ${Array.from({ length: nbChoix }, (_, i) => `<label class="camp-champ">${esc(r.c.l)}${nbChoix > 1 ? ' ' + (i + 1) : ''}<select data-bopt="${esc(s.id)}:${i}"${dis}><option value="">— à choisir —</option>${r.c.o.map(([n, t]) => `<option value="${esc(n)}"${choix[i] === n ? ' selected' : ''}>${esc(n)}${t && nbChoix < 3 ? ' — ' + esc(t) : ''}</option>`).join('')}</select></label>`).join('')}
+        ${r.nb ? `<label class="camp-champ">${esc(r.nb.l)} (${r.nb.max} au plus)<input type="number" min="0" max="${r.nb.max}" data-bnb="${esc(s.id)}" value="${bastionCompteur(s)}"${dis}></label>` : ''}
+        <label class="camp-champ bast-note">Notes<input data-bnote="${esc(s.id)}" value="${esc(s.notes || '')}" placeholder="Employés, stock, créatures…"${dis}></label>
+      </div>
+      ${choisie ? `<div class="bast-choisi"><strong>${esc(choisie.nom)}</strong> · ${choisie.jours ? choisie.jours + ' jours' : 'délai selon le cas'} · coût : ${esc(choisie.cout)}<br>${esc(choisie.texte)}</div>` : ''}
+      <details class="bast-details" data-volet="i:${esc(s.id)}"${etat.ouverts.has('i:' + s.id) ? ' open' : ''}><summary>Ce qu'elle fait</summary>${detailsFiche(s.type)}</details>
+      ${ecrire && (r.a || (b.hantises && !r.hante) || s.type === 'Armory' || s.encours || s.ferme) ? `<div class="bast-inst-pied">
+        ${r.a ? `<label><input type="checkbox" data-bcase="${esc(s.id)}:agrandie"${s.agrandie ? ' checked' : ''}> Agrandie en ${r.a[0]} (${r.a[1].toLocaleString('fr-CA')} po)</label>` : ''}
+        ${s.type === 'Armory' ? `<label><input type="checkbox" data-bcase="${esc(s.id)}:garnie"${s.garnie ? ' checked' : ''}> Garnie</label>` : ''}
+        ${b.hantises && !r.hante ? `<label><input type="checkbox" data-bcase="${esc(s.id)}:hantee"${s.hantee ? ' checked' : ''}> Hantée</label>` : ''}
+        ${fermee ? `<button type="button" class="camp-btn discret" data-blibere="${esc(s.id)}">Rouvrir</button>` : occupee ? `<button type="button" class="camp-btn discret" data-blibere="${esc(s.id)}">Arrêter le travail</button>` : ''}</div>` : ''}
+    </article>`;
   };
   const blocsProprio = membres.map(p => {
     const siennes = b.speciales.filter(s => s.proprietaire === p.cle);
     const max = bastionNbSpeciales(p.niveau);
     if (!max && !siennes.length) return `<div class="bast-proprio"><div class="bast-proprio-tete"><strong>${esc(p.nom)}</strong><span class="bast-meta">niveau ${p.niveau || '?'} — un bastion s'ouvre au niveau 5</span></div></div>`;
     const prises = new Set(siennes.map(s => s.type));
-    const dispo = bastionSpecialesPour(p.niveau).filter(f => !prises.has(f.nom));
+    const dispo = bastionSpecialesPour(p.niveau).filter(f => !prises.has(f.nom) || bastionFiche(f.nom).m);
     const quota = siennes.length > max ? 'trop' : siennes.length === max ? 'plein' : '';
     return `<div class="bast-proprio"><div class="bast-proprio-tete"><strong>${esc(p.nom)}</strong>
         <span class="bast-quota ${quota}">${siennes.length} / ${max} installations spéciales</span><span class="bast-meta">niveau ${p.niveau}</span></div>
-      ${siennes.length ? `<div class="bast-scroll"><table class="bast-table"><thead><tr><th>Installation</th><th>Ordre ce tour</th><th>Notes</th><th></th></tr></thead><tbody>${siennes.map(ligneSpe).join('')}</tbody></table></div>` : ''}
-      ${ecrire && siennes.length < max && dispo.length ? `<div class="bast-ajout"><select data-bchoix="${esc(p.cle)}"><option value="">Ajouter une installation…</option>${[5, 9, 13, 17].map(n => {
-        const g = dispo.filter(f => f.niveau === n);
-        return g.length ? `<optgroup label="Niveau ${n}">${g.map(f => `<option value="${esc(f.nom)}">${esc(f.nom)} — ${esc(f.ordre)}, ${esc(f.espace)}${f.prerequis ? ' (prérequis)' : ''}</option>`).join('')}</optgroup>` : '';
+      ${siennes.length ? `<div class="bast-insts">${siennes.map(ligneSpe).join('')}</div>` : ''}
+      ${ecrire && siennes.length < max && dispo.length ? `<div class="bast-ajout"><select data-bchoix="${esc(p.cle)}" aria-label="Installation à ajouter pour ${esc(p.nom)}"><option value="">Ajouter une installation…</option>${[5, 9, 13, 17].map(n => {
+        const opt = f => `<option value="${esc(f.nom)}">${esc(f.nom)} — ${esc(f.ordre)}, ${esc(f.espace)}${f.prerequis ? ' (prérequis)' : ''}</option>`;
+        const g = dispo.filter(f => f.niveau === n), dmg = g.filter(f => f.livre === BASTION_LIVRE_BASE), autres = g.filter(f => f.livre !== BASTION_LIVRE_BASE);
+        return (dmg.length ? `<optgroup label="Niveau ${n}">${dmg.map(opt).join('')}</optgroup>` : '') + (autres.length ? `<optgroup label="Niveau ${n} — autres livres">${autres.map(opt).join('')}</optgroup>` : '');
       }).join('')}</select><button type="button" class="camp-btn" data-bajout-spe="${esc(p.cle)}">Ajouter</button></div>` : ''}
     </div>`;
   }).join('');
@@ -418,9 +442,15 @@ function rendreBastion() {
   return `<div class="camp-barre"><h2>${esc(b.nom || 'Le bastion du groupe')}</h2>${mentionDroit('bastion')}
       ${ecrire && !tour ? '<button type="button" class="camp-btn" data-action="tour">▶ Tour de bastion</button>' : ''}</div>
     ${tour ? `<div class="bast-tour"><strong>Tour ${b.tour + 1} — ${BASTION_JOURS_PAR_TOUR} jours</strong>
-      <ul>${tour.map(t => `<li><strong>${esc(t.nom)}</strong> : ${t.maintain ? `Maintain — événement : <span class="bast-evt">${esc(t.evenement)}</span> (d100 = ${t.d100})` : t.ordres.map(o => esc(o.installation) + ' → ' + esc(o.ordre)).join(', ')}</li>`).join('') || '<li>Personne n’a encore de bastion.</li>'}</ul>
+      ${tour.map((t, i) => `<div class="bast-tour-perso"><strong>${esc(t.nom)}</strong><ul>
+        ${t.encours.map(e => `<li>${esc(e.installation)} : ${esc(e.option)}, ${e.fin <= prochain ? 'terminé ce tour' : 'fin au tour ' + e.fin}</li>`).join('')}
+        ${t.ordres.map(o => `<li>${esc(o.installation)} → ${esc(o.ordre)}${o.option ? ' : ' + esc(o.option) : ''}${o.jet ? ` — <span class="bast-evt">${esc(o.jet.texte)}</span>` : ''}</li>`).join('')}
+        ${t.maintain ? '<li>Maintain pour tout son bastion</li>' : ''}
+        ${t.evenements.map((e, j) => `<li><span class="bast-evt">${esc(e.nom)}</span> (d100 = ${e.d100}) — ${esc(e.texte)}
+          ${j === t.evenements.length - 1 ? `<span class="bast-relance"><button type="button" class="camp-btn discret" data-brelance="${i}">Relancer</button>${e.nom === 'Extraordinary Opportunity' ? `<button type="button" class="camp-btn discret" data-baccepte="${i}">Accepter (500 po)</button>` : ''}</span>` : ''}</li>`).join('')}
+        ${t.hantise ? `<li><span class="bast-evt">Hantise : ${esc(t.hantise.nom)}</span> (d100 = ${t.hantise.d100}) — ${esc(t.hantise.attaque ? t.hantise.attaque.texte : t.hantise.texte)}</li>` : ''}</ul></div>`).join('') || '<div>Personne n’a encore de bastion.</div>'}
       <label class="bast-meta" style="display:flex;gap:0.4rem;align-items:center"><input type="checkbox" id="bast-avancer" checked> Avancer la date de la campagne de ${BASTION_JOURS_PAR_TOUR} jours (→ ${esc((() => { const c = dateCourante(), n = kalAjouter(c.jour, c.annee, BASTION_JOURS_PAR_TOUR); return kalFormat(n.jour, n.annee); })())})</label>
-      <div class="bast-meta">Un personnage sans ordre donné fait Maintain pour tout son bastion, et le MJ tire un événement. Les ordres sont remis à zéro après le tour.</div>
+      <div class="bast-meta">Un personnage sans ordre donné fait Maintain pour tout son bastion et subit un événement. À la validation, les défenseurs, les fermetures et les travaux longs sont mis à jour ; l’or reste à noter à la main. Avec une Meditation Chamber, « Relancer » sert de second jet.</div>
       <div class="camp-form-actions"><span style="margin-right:auto"></span><button type="button" class="camp-btn discret" data-action="tour-annuler">Annuler</button><button type="button" class="camp-btn" data-action="tour-valider">Valider le tour</button></div></div>` : ''}
     <div class="bast-grille">
       <section class="bast-bloc"><h3>${icone('castle')} Le bastion</h3>
@@ -429,15 +459,19 @@ function rendreBastion() {
           <label class="camp-champ">Lieu<input class="camp-input" data-bchamp="lieu" value="${esc(b.lieu)}"${dis}></label></div>
         <div class="bast-chiffres" style="margin-top:0.8rem">
           <div class="bast-chiffre"><span class="v">${b.tour}</span><span class="l">Tours joués</span></div>
-          <div class="bast-chiffre"><span class="v">${ecrire ? '<button type="button" class="bast-pm" data-bpm="defenseurs:-1" aria-label="Retirer un défenseur">−</button>' : ''}${b.defenseurs}${ecrire ? '<button type="button" class="bast-pm" data-bpm="defenseurs:1" aria-label="Ajouter un défenseur">+</button>' : ''}</span><span class="l">Défenseurs</span></div>
+          <div class="bast-chiffre"><span class="v">${ecrire ? '<button type="button" class="bast-pm" data-bpm="defenseurs:-1" aria-label="Retirer un défenseur">−</button>' : ''}${b.defenseurs}${ecrire ? '<button type="button" class="bast-pm" data-bpm="defenseurs:1" aria-label="Ajouter un défenseur">+</button>' : ''}</span><span class="l">Défenseurs${bastionCapacite(b.speciales) ? ` · ${bastionCapacite(b.speciales)} places` : ''}</span></div>
           <div class="bast-chiffre"><span class="v">${ecrire ? '<button type="button" class="bast-pm" data-bpm="murs:-1" aria-label="Retirer une case de mur">−</button>' : ''}${b.murs}${ecrire ? '<button type="button" class="bast-pm" data-bpm="murs:1" aria-label="Ajouter une case de mur">+</button>' : ''}</span><span class="l">Cases de mur défensif</span></div>
         </div>
+        <div class="bast-inst-pied" style="margin-top:0.8rem">
+          <label><input type="checkbox" data-bbascule="enceinte"${b.enceinte ? ' checked' : ''}${dis}> Entièrement entouré de murs</label>
+          <label><input type="checkbox" data-bbascule="gardien"${b.gardien ? ' checked' : ''}${dis}> Monstre invité qui défend le bastion</label>
+          <label><input type="checkbox" data-bbascule="hantises"${b.hantises ? ' checked' : ''}${dis}> Règles de hantise (Ravenloft)</label></div>
         <label class="camp-champ" style="margin-top:0.8rem">Trésor, réserves, notes<textarea class="camp-input" data-bchamp="tresor" style="min-height:5rem"${dis}>${esc(b.tresor)}</textarea></label>
       </section>
       <section class="bast-bloc"><h3>${icone('bricks')} Installations de base</h3>
         ${b.basiques.length ? `<table class="bast-table"><tbody>${b.basiques.map(ligneBase).join('')}</tbody></table>` : '<div class="camp-vide">Aucune pour l’instant.</div>'}
-        ${ecrire ? `<div class="bast-ajout"><select id="bbase-type">${BASTION_BASIQUES.map(t => `<option>${t}</option>`).join('')}</select>
-          <select id="bbase-taille">${tailles.map(t => `<option${t === 'Roomy' ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        ${ecrire ? `<div class="bast-ajout"><select id="bbase-type" aria-label="Installation de base">${BASTION_BASIQUES.map(t => `<option>${t}</option>`).join('')}</select>
+          <select id="bbase-taille" aria-label="Taille">${tailles.map(t => `<option${t === 'Roomy' ? ' selected' : ''}>${t}</option>`).join('')}</select>
           <button type="button" class="camp-btn" data-action="ajout-base">Ajouter</button></div>` : ''}
         <div class="bast-meta" style="margin-top:0.6rem">Chaque personnage arrive avec deux installations de base gratuites : une Cramped et une Roomy.</div>
       </section>
@@ -445,7 +479,7 @@ function rendreBastion() {
     <section class="bast-bloc" style="margin-bottom:1rem"><h3>${icone('star')} Installations spéciales — par personnage</h3>
       ${blocsProprio || '<div class="camp-vide">Aucun personnage dans la campagne.</div>'}
       ${orphelines.length ? `<div class="bast-proprio"><div class="bast-proprio-tete"><strong>Hors du groupe</strong><span class="bast-meta">leur propriétaire n'est plus dans la campagne</span></div>
-        <div class="bast-scroll"><table class="bast-table"><tbody>${orphelines.map(ligneSpe).join('')}</tbody></table></div></div>` : ''}
+        <div class="bast-insts">${orphelines.map(ligneSpe).join('')}</div></div>` : ''}
     </section>
     <div class="bast-grille">
       <section class="bast-bloc bast-journal"><h3>${icone('scroll')} Journal des tours</h3>
@@ -459,8 +493,45 @@ function rendreBastion() {
           ${tailles.map(t => `<tr><td>${t}</td><td>${BASTION_ESPACES[t].cases}</td><td>${BASTION_ESPACES[t].cout.toLocaleString('fr-CA')} po · ${BASTION_ESPACES[t].jours} j</td><td>${BASTION_AGRANDIR[t] ? `→ ${BASTION_AGRANDIR[t].vers} : ${BASTION_AGRANDIR[t].cout.toLocaleString('fr-CA')} po · ${BASTION_AGRANDIR[t].jours} j` : '—'}</td></tr>`).join('')}
         </tbody></table>
         <div style="margin-top:0.4rem">Mur défensif : ${BASTION_MUR.cout} po et ${BASTION_MUR.jours} jours par case de 5 pi.</div>
+        ${volet('r:ordres', 'Les ordres', listeRef(BASTION_ORDRES.map(o => [o, BASTION_ORDRES_TEXTE[o]])))}
+        ${BASTION_REGLES.map(([t, l]) => volet('r:' + t, t, `<ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`)).join('')}
+        ${volet('r:evts', 'Événements (d100)', listeRef(BASTION_EVENEMENTS.map(([max, n], i) => [`${plage(i ? BASTION_EVENEMENTS[i - 1][0] + 1 : 1, max)} · ${n}`, BASTION_EVENEMENTS_TEXTE[n]])))}
+        ${volet('r:hantises', 'Hantises (Ravenloft, d100)', '<p>La première installation spéciale d’un personnage est hantée. Tant qu’il en reste une, chaque nouvelle installation l’est aussi sur un dé pair. Une installation hantée ne se remplace pas. Quand elle reçoit un ordre, ou au Maintain du bastion, on lance 1d6 : sur un 1, on tire ici. Une seule hantise par tour.</p>' + listeRef(BASTION_HANTISES.map(([max, n, t], i) => [`${plage(i ? BASTION_HANTISES[i - 1][0] + 1 : 1, max)} · ${n}`, t])))}
       </section>
-    </div>`;
+    </div>
+    <section class="bast-bloc" style="margin-bottom:1rem"><h3>${icone('book')} Catalogue des installations</h3>
+      <div class="bast-ajout" style="margin:0 0 0.8rem"><input class="camp-recherche" id="bcat-texte" value="${esc(etat.catalogue.texte)}" placeholder="Chercher un nom, un effet…" aria-label="Chercher dans le catalogue">
+        <select id="bcat-niveau" aria-label="Niveau"><option value="">Tous les niveaux</option>${[5, 9, 13, 17].map(n => `<option value="${n}"${String(n) === etat.catalogue.niveau ? ' selected' : ''}>Niveau ${n}</option>`).join('')}</select>
+        <select id="bcat-livre" aria-label="Livre"><option value="">Tous les livres</option>${[...new Set(BASTION_SPECIALES.map(f => f.livre))].map(l => `<option${l === etat.catalogue.livre ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      <div id="bcat-liste">${rendreCatalogue()}</div>
+    </section>`;
+}
+const plage = (a, b) => a === b ? deuxChiffres(a) : `${deuxChiffres(a)}–${deuxChiffres(b)}`;
+/* Un volet garde son etat ouvert quand la page se redessine. */
+function volet(cle, titre, contenu) {
+  return `<details class="bast-details" data-volet="${esc(cle)}"${etat.ouverts.has(cle) ? ' open' : ''}><summary>${esc(titre)}</summary>${contenu}</details>`;
+}
+function listeRef(l) { return `<dl class="bast-dl">${l.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>`; }
+/** Ce que fait une installation : effets, ordres, agrandissement, choix, table. */
+function detailsFiche(nom) {
+  const r = bastionFiche(nom);
+  return `<div class="bast-fiche">
+    ${r.e ? `<ul>${r.e.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${(r.o || []).map(([n, j, cout, t, x]) => `<p><strong>${esc(n)}</strong> <span class="bast-meta">${j ? j + ' jours' : 'délai selon le cas'} · ${esc(cout)}${x?.min ? ` · niveau ${x.min}` : ''}</span><br>${esc(t)}</p>`).join('')}
+    ${r.a ? `<p><strong>Agrandir en ${r.a[0]}</strong> <span class="bast-meta">${r.a[1].toLocaleString('fr-CA')} po</span><br>${esc(r.a[2])}</p>` : ''}
+    ${r.c ? `<p><strong>${esc(r.c.l)}</strong>${r.c.n > 1 ? ` <span class="bast-meta">${r.c.n} à choisir</span>` : ''}</p>${r.c.o[0][1] ? listeRef(r.c.o) : `<p>${r.c.o.map(x => esc(x[0])).join(', ')}.</p>`}` : ''}
+    ${r.t ? `<div class="bast-scroll"><table class="bast-table"><caption>${esc(r.t.titre)}</caption><thead><tr>${r.t.col.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${r.t.l.map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+  </div>`;
+}
+function rendreCatalogue() {
+  const c = etat.catalogue, q = c.texte.trim().toLowerCase();
+  const l = BASTION_SPECIALES.filter(f => (!c.niveau || f.niveau === +c.niveau) && (!c.livre || f.livre === c.livre)
+    && (!q || (f.nom + ' ' + f.ordre + ' ' + f.prerequis + ' ' + JSON.stringify(bastionFiche(f.nom))).toLowerCase().includes(q)));
+  return `<div class="bast-meta" style="margin-bottom:0.4rem">${l.length} installation${l.length > 1 ? 's' : ''}</div>` + (l.map(f => {
+    const cle = 'c:' + f.nom;
+    return `<details class="bast-details" data-volet="${esc(cle)}"${etat.ouverts.has(cle) ? ' open' : ''}><summary>${esc(f.nom)} <span class="bast-meta">niv. ${f.niveau} · ${esc(f.ordre)} · ${esc(f.espace)}${f.livre === BASTION_LIVRE_BASE ? '' : ' · ' + esc(f.livre.split(':')[0])}</span></summary>
+      <div class="bast-meta">${f.employes} employé${f.employes > 1 ? 's' : ''}${f.prerequis ? ' · prérequis : ' + esc(f.prerequis) : ''} · ${esc(f.livre)}</div>${detailsFiche(f.nom)}</details>`;
+  }).join('') || '<div class="camp-vide">Rien ne correspond.</div>');
 }
 
 function rendreDroits() {
@@ -554,25 +625,34 @@ document.addEventListener('click', async e => {
        conflit garde les memes resultats. */
     const noms = Object.fromEntries(membresInfos().map(p => [p.cle, p.nom]));
     const proprios = [...new Set(etat.partage.bastion.speciales.map(s => s.proprietaire))].filter(k => noms[k]);
-    etat.tourEnPreparation = bastionResumeTour(etat.partage.bastion.speciales, proprios).map(x => {
-      const d100 = Math.floor(Math.random() * 100) + 1;
-      return { ...x, nom: noms[x.proprietaire], d100, evenement: x.maintain ? bastionEvenement(d100) : '' };
-    });
+    etat.tourEnPreparation = bastionPreparerTour(etat.partage.bastion, proprios).map(x => ({ ...x, nom: noms[x.proprietaire] }));
     etat.forcer = true; rendre(); return;
+  }
+  if (t.dataset.brelance !== undefined || t.dataset.baccepte !== undefined) {
+    const accepte = t.dataset.baccepte !== undefined;
+    const x = etat.tourEnPreparation?.[+(accepte ? t.dataset.baccepte : t.dataset.brelance)]; if (!x) return;
+    const b = etat.partage.bastion, ctx = { bastion: b, siennes: b.speciales.filter(s => s.proprietaire === x.proprietaire), numero: b.tour + 1 };
+    /* Accepter garde l'occasion et en tire un autre ; elle ne peut pas ressortir. */
+    if (accepte) { const e = x.evenements[x.evenements.length - 1]; e.texte = 'Acceptée : 500 po à payer.'; e.accepte = true; x.evenements.push(bastionTirerEvenement(ctx, Math.random, 'Extraordinary Opportunity')); }
+    else x.evenements[x.evenements.length - 1] = bastionTirerEvenement(ctx, Math.random, x.evenements.length > 1 ? 'Extraordinary Opportunity' : '');
+    etat.forcer = true; rendre(); return;
+  }
+  if (t.dataset.blibere) {
+    await ecrireEtRendre(d => { const s = d.bastion.speciales.find(x => x.id === t.dataset.blibere); if (s) { delete s.ferme; delete s.encours; } });
+    return;
   }
   if (a === 'tour-annuler') { etat.tourEnPreparation = null; etat.forcer = true; rendre(); return; }
   if (a === 'tour-valider') {
     const tour = etat.tourEnPreparation; if (!tour) return;
     const avancer = !!$('bast-avancer')?.checked, base = dateCourante();
-    const lignes = tour.map(x => x.nom + ' : ' + (x.maintain ? `Maintain — événement ${x.evenement} (d100 = ${x.d100})` : x.ordres.map(o => o.installation + ' → ' + o.ordre).join(', ')));
     const ok = await modifierPartage(d => {
-      d.bastion.tour = (parseInt(d.bastion.tour) || 0) + 1;
+      const parPersonne = bastionAppliquerTour(d.bastion, JSON.parse(JSON.stringify(tour)));
+      const lignes = tour.map(x => x.nom + ' : ' + (parPersonne[x.proprietaire] || []).join(' · '));
       const c = d.date || base;
       if (avancer) d.date = kalAjouter(c.jour, c.annee, BASTION_JOURS_PAR_TOUR);
       const fin = avancer ? d.date : c;
       d.bastion.journal.unshift({ id: nouvelId(), tour: d.bastion.tour, date: Date.now(), par: moiNom(), lignes, jour: fin.jour, annee: fin.annee });
       d.bastion.journal = d.bastion.journal.slice(0, 200);
-      d.bastion.speciales.forEach(s => { s.ordre = ''; });
     });
     if (ok) { etat.tourEnPreparation = null; etat.forcer = true; rendre(); }
   }
@@ -612,7 +692,12 @@ document.addEventListener('submit', async e => {
   });
   if (ok) { etat.edition = null; etat.forcer = true; rendre(); }
 });
+document.addEventListener('toggle', e => {
+  const k = e.target.dataset?.volet; if (!k || !e.target.isConnected) return;
+  if (e.target.open) etat.ouverts.add(k); else etat.ouverts.delete(k);
+}, true);
 document.addEventListener('input', e => {
+  if (e.target.id === 'bcat-texte') { etat.catalogue.texte = e.target.value; $('bcat-liste').innerHTML = rendreCatalogue(); return; }
   if (e.target.id === 'camp-recherche') {
     etat.recherche = e.target.value;
     const pos = e.target.selectionStart;
@@ -625,7 +710,21 @@ document.addEventListener('change', async e => {
   if (t.dataset.droit) { await ecrireEtRendre(d => { d.droits[t.dataset.droit] = t.value; }); return; }
   if (t.dataset.bchamp) { const k = t.dataset.bchamp, v = t.value; t.blur(); await ecrireEtRendre(d => { d.bastion[k] = v; }); return; }
   if (t.dataset.bbase) { const id = t.dataset.bbase, v = t.value; t.blur(); await ecrireEtRendre(d => { const f = d.bastion.basiques.find(x => x.id === id); if (f) f.taille = v; }); return; }
-  if (t.dataset.bordre !== undefined) { const id = t.dataset.bordre, v = t.value; t.blur(); await ecrireEtRendre(d => { const s = d.bastion.speciales.find(x => x.id === id); if (s) s.ordre = v; }); return; }
+  if (t.dataset.bordre !== undefined) {
+    const id = t.dataset.bordre, v = t.value; t.blur();
+    await ecrireEtRendre(d => {
+      const s = d.bastion.speciales.find(x => x.id === id); if (!s) return;
+      s.ordre = v ? (bastionSpeciale(s.type)?.ordre || v) : '';
+      if (v) s.option = v; else delete s.option;
+    });
+    return;
+  }
+  const surInstallation = async (id, f) => { t.blur(); await ecrireEtRendre(d => { const s = d.bastion.speciales.find(x => x.id === id); if (s) f(s); }); };
+  if (t.dataset.bopt) { const [id, i] = t.dataset.bopt.split(':'), v = t.value; await surInstallation(id, s => { s.choix = Array.isArray(s.choix) ? s.choix.map(x => x || '') : []; while (s.choix.length <= +i) s.choix.push(''); s.choix[+i] = v; }); return; }
+  if (t.dataset.bnb) { const v = Math.max(0, parseInt(t.value) || 0); await surInstallation(t.dataset.bnb, s => { s.nb = Math.min(bastionFiche(s.type).nb.max, v); }); return; }
+  if (t.dataset.bcase) { const [id, k] = t.dataset.bcase.split(':'), v = t.checked; await surInstallation(id, s => { s[k] = v; }); return; }
+  if (t.dataset.bbascule) { const k = t.dataset.bbascule, v = t.checked; t.blur(); await ecrireEtRendre(d => { d.bastion[k] = v; }); return; }
+  if (t.id === 'bcat-niveau' || t.id === 'bcat-livre') { etat.catalogue[t.id.slice(5)] = t.value; $('bcat-liste').innerHTML = rendreCatalogue(); return; }
   if (t.dataset.bnote) { const id = t.dataset.bnote, v = t.value; t.blur(); await ecrireEtRendre(d => { const s = d.bastion.speciales.find(x => x.id === id); if (s) s.notes = v; }); }
 });
 document.addEventListener('focusout', () => setTimeout(() => { if (etat.aRendre) rendre(); }, 0));
