@@ -3750,6 +3750,13 @@ const SOURCE_LIVRE = {};
  'Ward of the Sheltering Hands',
   'Boon of Erupting Spellpower', 'Boon of Magic School Mastery', 'Boon of the Iron Mind',
  'Arcane Warrior',
+ /* Dons d'origine et dons generaux du livre (ORIGIN_FEATS, GENERAL_FEATS). */
+ 'Arcane Artist', 'Arcane Eloquence', 'Arcane Infiltrator', 'Arcane Omens', 'Arcane Overload',
+ 'Arcane Safeguard', 'Arcane Undertaker', 'Familiar Friend', 'Portal Jumper', 'Transmuted Anatomy',
+ 'Abjuration Adept', 'Conjuration Adept', 'Divination Adept', 'Enchantment Adept', 'Evocation Adept',
+ 'Illusion Adept', 'Necromancy Adept', 'Transmutation Adept',
+ 'Elemental Familiar', 'Otherworldly Familiar', 'Soothing Familiar', 'Warlike Familiar',
+ 'Magic Connoisseur', 'Spell Resistant', 'Spell Subterfuge',
 ].forEach(nom => { SOURCE_LIVRE[nom] = 'Arcana Unleashed (2026)'; });
 ['Path of the Elements', 'Path of the Spiritual Guardian', 'Discipline Domain', 'Shadow Domain',
  'Warrior of Mystic Brews', 'Oath of the Ebon Blade', 'Oath of the Holy', 'Demon Hunter', 'Swashbuckler',

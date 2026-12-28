@@ -23,9 +23,9 @@
      d'homonyme : une version locale corrigée doit gagner. */
   const LOCAUX = [
     ['monsters-arcana-unleashed.json',  'Arcana Unleashed'],
-    ['monsters-eberron.json',           'Eberron'],
-    ['monsters-faerun-heroes.json',     'Faerûn'],
-    ['monsters-faerun-adventures.json', 'Faerûn'],
+    ['monsters-eberron.json',           'Eberron: Forge of the Artificer'],
+    ['monsters-faerun-heroes.json',     'Forgotten Realms: Heroes of Faerûn'],
+    ['monsters-faerun-adventures.json', 'Forgotten Realms: Adventures in Faerûn'],
     ['monsters-mm2024.json',            'Monster Manual 2024']
   ];
 

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <!-- Couleur du thème : posée avant le rendu, sinon l'or par défaut clignote -->
+  <script src="js/theme.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compendium — Kaleysur Wiki</title>
+  <meta name="description" content="Tous les compendiums D&amp;D 2024 du site au même endroit : sorts, objets, bestiaire, dons, classes et sous-classes, espèces, historiques et options de classe, filtrables par livre.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d0d12">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kaleysur">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="css/compendium.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<nav class="top-nav" id="main-nav"></nav>
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+<aside class="sidebar" id="sidebar"></aside>
+
+<div class="page-wrapper">
+  <main class="main-content cp-main">
+    <nav class="breadcrumb">
+      <a href="index.html">Accueil</a><span class="breadcrumb-sep">›</span>
+      <span class="breadcrumb-current">Compendium</span>
+    </nav>
+
+    <div class="page-header">
+      <div class="page-category">Table de jeu</div>
+      <h1 class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-book"></use></svg> Compendium</h1>
+      <p class="page-subtitle">Les règles D&amp;D 2024 du site au même endroit : sorts, objets, bestiaire, dons, classes, espèces, historiques et options de classe. Le filtre « Livre » passe d'un compendium à l'autre.</p>
+    </div>
+
+    <div class="cp-barre">
+      <input type="search" id="cp-recherche" class="cp-recherche" placeholder="Chercher dans tous les compendiums…" aria-label="Chercher dans tous les compendiums" autocomplete="off">
+      <span class="cp-session" id="cp-session"></span>
+    </div>
+    <div class="cp-onglets" id="cp-onglets" role="tablist"></div>
+    <div class="cp-app" id="cp-app">
+      <section class="cp-col-liste">
+        <div class="cp-filtres" id="cp-filtres"></div>
+        <div class="cp-liste" id="cp-liste"></div>
+      </section>
+      <section class="cp-col-detail" id="cp-detail" aria-live="polite"></section>
+    </div>
+  </main>
+</div>
+
+<script src="js/components.js"></script>
+<script src="js/wiki.js"></script>
+<script src="js/rules-2024.js"></script>
+<script src="js/monsters.js"></script>
+<script src="js/compendium-perso.js"></script>
+<script src="js/compendium-page.js"></script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js')
+          .catch(e => console.warn('[SW] Erreur:', e));
+      });
+    }
+  </script>
+</body>
+</html>
