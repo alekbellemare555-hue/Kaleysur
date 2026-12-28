@@ -48,13 +48,17 @@ const LISTES = {
     sous: e => estDatee(e) ? kalFormat(e.jour, e.annee) : (e.date || ''),
     ordre: (a, b) => ((cleDate(b) ?? -1) - (cleDate(a) ?? -1)) || ((b.cree || 0) - (a.cree || 0)) },
   pnj: { titre: 'Personnages non joueurs', un: 'un PNJ', principal: 'nom',
-    champs: [{ k: 'nom', l: 'Nom' }, { k: 'role', l: 'Rôle / affiliation' }, { k: 'lieu', l: 'Où le trouver' },
+    famille: 'perso',
+    champs: [{ k: 'nom', l: 'Nom', noms: 'perso' }, { k: 'role', l: 'Rôle / affiliation' }, { k: 'lieu', l: 'Où le trouver', noms: 'lieu' },
       { k: 'attitude', l: 'Attitude', choix: ['', 'Allié', 'Neutre', 'Hostile', 'Inconnu'] },
-      { k: 'statut', l: 'Statut', choix: ['', 'Vivant', 'Mort', 'Disparu'] }],
-    sous: e => [e.role, e.lieu].filter(Boolean).join(' · '), etiquettes: e => [e.attitude, e.statut] },
+      { k: 'statut', l: 'Statut', choix: ['', 'Vivant', 'Mort', 'Disparu'] },
+      { k: 'wiki', l: 'Page du wiki', wiki: true }],
+    sous: e => [e.role, e.lieu].filter(Boolean).join(' · '),
+    sousHtml: e => [esc(e.role || ''), nomLie(e.lieu, 'lieu')].filter(Boolean).join(' · '), etiquettes: e => [e.attitude, e.statut] },
   lieux: { titre: 'Lieux', un: 'un lieu', principal: 'nom',
-    champs: [{ k: 'nom', l: 'Nom' }, { k: 'region', l: 'Région' }],
-    sous: e => e.region || '' },
+    famille: 'lieu',
+    champs: [{ k: 'nom', l: 'Nom', noms: 'lieu' }, { k: 'region', l: 'Région', noms: 'lieu' }, { k: 'wiki', l: 'Page du wiki', wiki: true }],
+    sous: e => e.region || '', sousHtml: e => nomLie(e.region, 'lieu') },
   quetes: { titre: 'Quêtes', un: 'une quête', principal: 'titre',
     champs: [{ k: 'titre', l: 'Titre' }, { k: 'donneur', l: 'Donnée par' },
       { k: 'statut', l: 'Statut', choix: ['Active', 'En pause', 'Terminée', 'Échouée'] }],
@@ -63,6 +67,36 @@ const LISTES = {
 };
 
 /* ── Pur : sans DOM ni reseau, teste par les smoke-tests ── */
+/* ── Liens vers le wiki ──
+   Un PNJ ou un lieu qui porte le nom d'une page du wiki y mene tout seul. Le
+   champ « Page du wiki » sert quand le nom differe ; « aucune » coupe le lien. */
+function cleNom(t) {
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(les?|la|l) /, '');
+}
+function familleWiki(cat) {
+  if (/^(Personnage|Divinité)/.test(cat || '')) return 'perso';
+  if (/^(Organisation|Chronologie|Document|Page|Lune|Mois|Fête|Groupe|Clan)\b/.test(cat || '')) return 'autre';
+  return 'lieu';
+}
+function pageWiki(nom, famille, index) {
+  const n = cleNom(nom);
+  if (!n || !Array.isArray(index)) return null;
+  const pages = index.filter(p => !famille || familleWiki(p.category) === famille);
+  const exact = pages.find(p => cleNom(p.title) === n);
+  if (exact || famille !== 'perso') return exact || null;
+  /* Un personnage se note souvent par son seul prenom (« Morwen » pour Morwen
+     la Tatouee). Seulement si une seule page convient. L'inverse n'est pas
+     devine : « Rupert le marchand » n'est peut-etre pas Rupert. */
+  const proches = n.length >= 4 ? pages.filter(p => cleNom(p.title).startsWith(n + ' ')) : [];
+  return proches.length === 1 ? proches[0] : null;
+}
+function pageDe(e, famille, index) {
+  const choix = String(e.wiki || '').trim();
+  if (!choix) return pageWiki(e.nom, famille, index);
+  if (/^(aucune?|non|-)$/i.test(choix)) return null;
+  return pageWiki(choix, famille, index) || pageWiki(choix, '', index);
+}
 function idPartage(mj, campId) { return '__campagne__' + mj + '__' + campId; }
 function partageNormal(d) {
   const p = d && typeof d === 'object' ? d : {};
@@ -117,6 +151,17 @@ const etat = {
   ouverts: new Set(), catalogue: { texte: '', livre: '', niveau: '' },   // volets et filtres de la page Bastion
 };
 const $ = id => document.getElementById(id);
+const indexWiki = () => (typeof SEARCH_INDEX !== 'undefined' && Array.isArray(SEARCH_INDEX) ? SEARCH_INDEX : []);
+document.addEventListener('index-wiki', () => { if (etat.active) rendre(); });
+function nomLie(nom, famille) {
+  const p = nom ? pageWiki(nom, famille, indexWiki()) : null;
+  return p ? `<a href="${esc(p.url)}" title="${esc(p.title + ' — ' + p.category)}">${esc(nom)}</a>` : esc(nom || '');
+}
+/* Les noms du wiki proposes pendant la saisie. */
+function listesWikiHtml() {
+  const opt = f => [...new Set(indexWiki().filter(p => !f || familleWiki(p.category) === f).map(p => p.title))].map(t => `<option value="${esc(t)}">`).join('');
+  return `<datalist id="wiki-perso">${opt('perso')}</datalist><datalist id="wiki-lieu">${opt('lieu')}</datalist><datalist id="wiki-tout">${opt('')}</datalist>`;
+}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const texteHtml = s => esc(s).replace(/\n/g, '<br>');
 const icone = n => (typeof ic === 'function' ? ic(n) : '');
@@ -163,14 +208,22 @@ async function chargerCalendrier() {
 /* Met le « jour actuel » du calendrier du site a la date de la campagne (MJ).
    On ne touche qu'a currentDay et currentYear : les notes du calendrier restent. */
 async function envoyerAuCalendrier(date) {
-  const r = await sb(`/rest/v1/players?username=eq.${CAL_ID}&select=data`);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const ligne = (await r.json())[0];
-  if (!ligne) throw new Error('calendrier introuvable');
-  const data = Object.assign({}, ligne.data || {}, { currentDay: date.jour, currentYear: date.annee });
-  const p = await sb(`/rest/v1/players?username=eq.${CAL_ID}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ data }) });
-  if (!p.ok) throw new Error('HTTP ' + p.status);
-  etat.calendrier = { jour: date.jour, annee: date.annee };
+  for (let essai = 0; essai < 4; essai++) {
+    const r = await sb(`/rest/v1/players?username=eq.${CAL_ID}&select=data`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const ligne = (await r.json())[0];
+    if (!ligne) throw new Error('calendrier introuvable');
+    const rev = (ligne.data || {})._rev;
+    const data = Object.assign({}, ligne.data || {}, { currentDay: date.jour, currentYear: date.annee, _rev: (parseInt(rev) || 0) + 1 });
+    /* Une note ajoutee au calendrier pendant l'envoi serait effacee : on n'ecrit
+       que si rien n'a bouge depuis la lecture. */
+    const cond = (rev === undefined || rev === null) ? 'is.null' : 'eq.' + rev;
+    const p = await sb(`/rest/v1/players?username=eq.${CAL_ID}&data->>_rev=${cond}&select=username`,
+      { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ data }) });
+    if (!p.ok) throw new Error('HTTP ' + p.status);
+    if ((await p.json()).length) { etat.calendrier = { jour: date.jour, annee: date.annee }; return; }
+  }
+  throw new Error('calendrier modifié en même temps ailleurs, réessaie');
 }
 async function chargerFiches() {
   const c = etat.active; if (!c) return;
@@ -342,7 +395,8 @@ function rendreListe(section) {
         ? champsDateHtml('kd', e ? (estDatee(v) ? v : null) : dateCourante(), true)
         : ch.choix
         ? `<label class="camp-champ">${esc(ch.l)}<select name="${ch.k}">${ch.choix.map(o => `<option value="${esc(o)}"${(v[ch.k] || '') === o ? ' selected' : ''}>${esc(o || '—')}</option>`).join('')}</select></label>`
-        : `<label class="camp-champ">${esc(ch.l)}<input name="${ch.k}" value="${esc(v[ch.k] || '')}"${ch.k === cfg.principal ? ' required' : ''}></label>`).join('')}</div>
+        : `<label class="camp-champ">${esc(ch.l)}<input name="${ch.k}" value="${esc(v[ch.k] || '')}"${ch.k === cfg.principal ? ' required' : ''}${ch.wiki ? ' list="wiki-tout" placeholder="Trouvée par le nom" title="Laisse vide : la page est trouvée par le nom. « aucune » : pas de lien."' : ch.noms ? ` list="wiki-${ch.noms}" autocomplete="off"` : ''}></label>`).join('')}</div>
+      ${cfg.famille ? listesWikiHtml() : ''}
       <label class="camp-champ">Notes<textarea name="texte">${esc(v.texte || '')}</textarea></label>
       <div class="camp-form-actions">
         ${mj ? `<label><input type="checkbox" name="secret"${v.secret ? ' checked' : ''}> Secret (MJ seulement)</label>` : '<span style="margin-right:auto"></span>'}
@@ -354,9 +408,11 @@ function rendreListe(section) {
     if (ed && ed.id === e.id) return form(e);
     const etiq = (cfg.etiquettes ? cfg.etiquettes(e) : []).filter(Boolean).map(t =>
       `<span class="camp-etiq ${esc(t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace('active', 'active-q'))}">${esc(t)}</span>`).join('');
+    const page = cfg.famille ? pageDe(e, cfg.famille, indexWiki()) : null;
     return `<article class="camp-carte${e.secret ? ' secret' : ''}">
       <div class="camp-carte-tete"><span class="camp-carte-titre">${esc(e[cfg.principal] || '(sans nom)')}</span>${etiq}${e.secret ? '<span class="camp-etiq secret">Secret</span>' : ''}</div>
-      ${cfg.sous(e) ? `<div class="camp-carte-sous">${esc(cfg.sous(e))}</div>` : ''}
+      ${cfg.sous(e) ? `<div class="camp-carte-sous">${cfg.sousHtml ? cfg.sousHtml(e) : esc(cfg.sous(e))}</div>` : ''}
+      ${page ? `<a class="camp-lien-wiki" href="${esc(page.url)}">${icone('book')} Page du wiki${cleNom(page.title) !== cleNom(e.nom) ? ' : ' + esc(page.title) : ''}</a>` : ''}
       ${e.texte ? `<div class="camp-carte-texte">${texteHtml(e.texte)}</div>` : ''}
       <div class="camp-carte-pied"><span class="auteur">${esc(e.auteur || '')}${e.modifie ? ' · modifié ' + dateCourte(e.modifie) : e.cree ? ' · ' + dateCourte(e.cree) : ''}</span>
         ${ecrire ? `<button type="button" class="camp-btn discret" data-action="editer" data-id="${esc(e.id)}">Modifier</button>

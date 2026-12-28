@@ -155,7 +155,7 @@
   }
 
   /* ── Dons : la liste du compendium, à partir des tables de règles ── */
-  const CATS_DONS = ['Origin', 'General', 'Fighting Style', 'Epic Boon'];
+  const CATS_DONS = ['Origin', 'Dragonmark', 'Dark Gift', 'Planar Pact', 'General', 'Fighting Style', 'Epic Boon'];
   /** R = { ORIGIN_FEATS, GENERAL_FEATS, FEATURE_CHOICES, livreSource } */
   function donsDepuisRegles(R) {
     const out = [];
@@ -163,6 +163,9 @@
     if (R.ORIGIN_FEATS)
       Object.entries(R.ORIGIN_FEATS).forEach(([name, desc]) =>
         out.push({ name, cat: 'Origin', prereq: '', abil: '', desc: desc || '', source: livre(name) }));
+    if (R.AUTRES_DONS)
+      Object.entries(R.AUTRES_DONS).forEach(([name, f]) =>
+        out.push({ name, cat: f.cat, prereq: f.prereq || '', abil: '', desc: f.desc || '', source: livre(name) }));
     if (R.GENERAL_FEATS)
       Object.entries(R.GENERAL_FEATS).forEach(([name, f]) => {
         const niv = f.epic ? 'Level 19+' : 'Level 4+';
@@ -214,7 +217,7 @@
     const r = await fetch('js/rules-2024.js');
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const R = new Function(await r.text() + '\n;return {'
-      + ['ORIGIN_FEATS', 'GENERAL_FEATS', 'FEATURE_CHOICES', 'livreSource']
+      + ['ORIGIN_FEATS', 'AUTRES_DONS', 'GENERAL_FEATS', 'FEATURE_CHOICES', 'livreSource']
           .map(n => n + ': typeof ' + n + " !== 'undefined' ? " + n + ' : null').join(', ')
       + '};')();
     return donsDepuisRegles(R);

@@ -7,8 +7,12 @@
    de fonctions faites dans eval() fuient vers la portée du module. */
 const { execSync } = require('child_process');
 
+/* Chaque fichier n'est lu qu'une fois : relancer git pour chaque test prenait
+   presque tout le temps de la suite. */
+const _lus = new Map();
 function staged(file) {
-  return execSync(`git show :"${file}"`, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  if (!_lus.has(file)) _lus.set(file, execSync(`git show :"${file}"`, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+  return _lus.get(file);
 }
 
 /* Extrait un bloc depuis `marker` jusqu'à la fermeture équilibrée de la première
@@ -425,14 +429,14 @@ function ok(cond, label) {
   // Backgrounds : clés de compétences valides + origin feat documenté
   Object.entries(BACKGROUND_DATA).forEach(([bg, d]) => {
     eq(d.abilities.length, 3, `${bg} : 3 caractéristiques`);
-    ok(!!ORIGIN_FEATS[d.feat], `${bg} : origin feat « ${d.feat} » documenté`);
+    ok(!!ficheDon(d.feat)?.desc && !GENERAL_FEATS[d.feat], `${bg} : origin feat « ${d.feat} » documenté`);
     (d.skillKeys || []).forEach(k =>
       ok(SKILL_KEYS.includes(k), `${bg} : clé de compétence « ${k} » inconnue`));
     eq((d.skillKeys || []).length, 2, `${bg} : 2 compétences`);
   });
 
   // Espèces : vitesse et traits de base présents ; lignées non vides
-  const CREATURE_TYPES = ['Humanoid','Aberration','Construct','Elemental','Fey','Giant','Monstrosity','Plant','Undead'];
+  const CREATURE_TYPES = ['Humanoid','Aberration','Celestial','Construct','Dragon','Elemental','Fey','Giant','Monstrosity','Plant','Undead'];
   Object.entries(SPECIES_DATA).forEach(([sp, d]) => {
     ok(typeof d.speed === 'number' && d.speed > 0, `${sp} : vitesse définie`);
     ok(typeof d.size === 'string' && d.size.length > 0, `${sp} : taille définie`);
@@ -456,8 +460,10 @@ function ok(cond, label) {
     eq(k.traits[1].length, 4, 'Kalashtar : 4 traits, pas un de plus');
     ok(!k.lineages, 'Kalashtar : aucune lignée');
   }
-  eq(Object.values(SPECIES_DATA).filter(d => d.type !== 'Humanoid').length, 3,
-     'trois espèces non-Humanoïdes : Kalashtar, Drider, Myconid');
+  eq(Object.keys(SPECIES_DATA).filter(n => SPECIES_DATA[n].type !== 'Humanoid').map(n => n + ':' + SPECIES_DATA[n].type).sort(),
+     ['Bariaur:Celestial', 'Changeling:Fey', 'Dracthyr:Dragon', 'Drider:Monstrosity', 'Duskling:Fey', 'Faerie:Fey', 'Forsaken:Undead',
+      'Hexblood:Fey', 'Kalashtar:Aberration', 'Lorwyn Changeling:Fey', 'Mechagnome:Construct', 'Myconid:Plant', 'Warforged:Construct'],
+     'espèces non-Humanoïdes : hors de portée de Charm Person et Hold Person');
 
   /* ── Étiquetage Unearthed Arcana ──
      Une option de playtest doit s'annoncer au moment du choix, sinon le joueur
@@ -488,7 +494,7 @@ function ok(cond, label) {
     ['Human', 'Elf', 'Kalashtar', 'Wizard', 'Artificer'].forEach(n => {
       ok(!estUA(n), `${n} : officiel, pas de drapeau UA`);
       eq(nomUA(n), n, `${n} : nom inchangé`);
-      eq(titreUA(n), '', `${n} : aucune infobulle de playtest`);
+      ok(!/playtest|Unearthed/i.test(titreUA(n)), `${n} : aucune infobulle de playtest`);
     });
     eq(nomUA(''), '', 'nom vide : pas de préfixe');
     ok(!estUA('EspeceInconnue'), 'espèce inconnue : pas UA');
@@ -1757,7 +1763,7 @@ function ok(cond, label) {
        'montee : un groupe « Origin feats »');
     ok(/Origin feats/.test(J.slice(J.indexOf('const featOpts ='), J.indexOf('const featOpts =') + 500)), 'onglet plan : aussi');
     /* Robuste comme don d origine a la creation : +2. */
-    ok(/const pv = pvBonusAcquisition\(bg\.feat, 1\);/.test(J), 'creation : Robuste d historique donne +2');
+    ok(/const pv = pvBonusAcquisition\(donBg, 1\);/.test(J), 'creation : Robuste d historique donne +2');
   }
 
   /* ── Les ordres Protecteur et Gardien accordent leurs maitrises ── */
@@ -2489,7 +2495,7 @@ function ok(cond, label) {
     ok(/const f = ficheDon\(sel\.value\) \|\| \{\};/.test(J), 'plan : un don d origine ne leve plus d erreur');
     ok(/function renderWizSpells\(\)/.test(J) && /wizSorts\.sorts\.forEach\(n => ajouter\(n, \{ prepared: !livre \}\)\);/.test(J), 'createur : sorts du niveau 1 choisis');
     ok(/if \(d\.don === 'Skilled'\) d\.comp\.forEach/.test(J) && /if \(d\.don === 'Magic Initiate'\)/.test(J), 'createur : choix de Skilled et Magic Initiate appliques');
-    ok(/if \(bg\.feat === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
+    ok(/if \(donBg === 'Skilled' \|\| !c\.customFeatures\.some/.test(J), 'createur : Skilled se cumule');
   }
 
   /* ── Bilan 2 : regles de classe 2024 (dnd2024.wikidot.com, relu le 6 dec.) ── */
@@ -3494,10 +3500,10 @@ function ok(cond, label) {
     });
     /* Blessed Warrior et Druidic Warrior ne sont PAS des dons : ce sont les
        options exclusives de la capacite de classe. Le Guerrier n'en a aucune. */
-    eq(featureOptions('Fighting Style', 'Fighter').options.length, 11,
-       'Guerrier : les dix styles du PHB plus Arcane Warrior, rien d exclusif');
-    eq(featureOptions('Fighting Style', 'Paladin').options.length, 12, 'Paladin : plus Blessed Warrior');
-    eq(featureOptions('Fighting Style', 'Ranger').options.length, 12, 'Rodeur : plus Druidic Warrior');
+    eq(featureOptions('Fighting Style', 'Fighter').options.length, 13,
+       'Guerrier : les dix styles du PHB plus Arcane Warrior, Pack et Prone Fighting, rien d exclusif');
+    eq(featureOptions('Fighting Style', 'Paladin').options.length, 14, 'Paladin : plus Blessed Warrior');
+    eq(featureOptions('Fighting Style', 'Ranger').options.length, 14, 'Rodeur : plus Druidic Warrior');
     ok(featureOptions('Fighting Style', 'Paladin').options.includes('Archery'),
        'Archery est desormais ouvert au Paladin');
     ok(featureOptions('Fighting Style', 'Ranger').options.includes('Dueling'),
@@ -3525,7 +3531,7 @@ function ok(cond, label) {
     }
     eq(featureOptions('Metamagic', 'Sorcerer').pick, 2, 'Metamagie : deux options a retenir');
     eq(featureOptions('Second Wind', 'Fighter'), null, 'une capacite sans choix ne propose rien');
-    eq(featureOptions('Additional Fighting Style', 'Fighter').options.length, 11,
+    eq(featureOptions('Additional Fighting Style', 'Fighter').options.length, 13,
        'Champion : herite de la liste du Guerrier');
 
     // Chaque option a une description : sans elle l'infobulle serait vide
@@ -4572,7 +4578,7 @@ function ok(cond, label) {
        && /const rendus = c\.pacteUtilises !== undefined \? Math\.min\(nb, parseInt\(c\.pacteUtilises\) \|\| 0\) : nb;/.test(D),
        'MJ : repos court, seuls les emplacements de pacte (comptes par la fiche en multiclasse)');
     ok(/const r = applyDamageWithTemp\(\{ hp: avant, temp: c\.pvTemp \}, -delta\);/.test(D), 'MJ : les PV temporaires absorbent les degats du panneau');
-    ok(/if \(avant === 0 && c\.pvActuel > 0\) \{ c\.mortSucces = 0; c\.mortEchecs = 0; \}/.test(D), 'MJ : un soin a 0 PV remet les jets de mort a zero');
+    ok((D.match(/suivreInconscience\(c, (avant|pvAvant)\);/g) || []).length >= 3, 'MJ : la regle des 0 PV suit panneau, actions de groupe et tiroir');
     ok(/function trierCombattants\(\)/.test(D) && (D.match(/trierCombattants\(\);/g) || []).length >= 5, 'MJ : ajouter un combattant garde le tour');
     ok(/initState\.round = 1;\s+initState\.currentIdx = initState\.combatants\.length \? 0 : -1;/.test(D), 'MJ : Lancer tous demarre un combat neuf');
     ok(!/saveLocalState/.test(D), 'MJ : les actions de groupe sur les monstres sont enregistrees');
@@ -5219,7 +5225,7 @@ function ok(cond, label) {
   /* Les dons du DM screen = ceux du compendium des joueurs. */
   const Rx = staged('js/rules-2024.js');
   const Cp = staged('js/compendium.js');
-  const R = new Function(Rx + ';return { ORIGIN_FEATS, GENERAL_FEATS, FEATURE_CHOICES, livreSource };')();
+  const R = new Function(Rx + ';return { ORIGIN_FEATS, AUTRES_DONS, GENERAL_FEATS, FEATURE_CHOICES, livreSource };')();
   const { _dons } = new Function(Rx + ';' + extract(Cp, 'const CATS_DONS') + extract(Cp, 'function _dons()') + ' return { _dons };')();
   eq(JSON.stringify(P.donsDepuisRegles(R)), JSON.stringify(_dons()), 'dons : même liste dans l éditeur du MJ et chez les joueurs');
   const listeObj = (Cp.match(/const ITEMS_LOCAUX = (\[[^\]]*\])/) || [])[1];
@@ -5858,7 +5864,7 @@ function ok(cond, label) {
     {
       const wow = sorts.filter(sp => sp.source === 'World of Warcraft');
       eq(wow.length, 69, 'World of Warcraft : 69 sorts');
-      eq(sorts.filter(sp => /^D&D Beyond Drops/.test(sp.source || '')).length, 7, 'Drops de juin et septembre 2026 : 7 sorts');
+      eq(sorts.filter(sp => /^D&D Beyond Drops/.test(sp.source || '')).length, 10, 'Drops de juin, septembre et décembre 2026 : 10 sorts');
       /* Les sorts que citent les nouvelles sous-classes existent. */
       ['Rune Strike', 'Death Grip', 'Chains of Ice', 'Throw Glaive', 'Sigil of Flame', 'Metamorphosis',
        'Shadow Word: Pain', 'Void Eruption', 'Prayer of Mending', 'Guardian of Faith', 'Psychic Horror']
@@ -5903,9 +5909,9 @@ function ok(cond, label) {
   const dons = _dons();
   const cat = c => dons.filter(d => d.cat === c);
   const nom = n => dons.find(d => d.name === n) || {};
-  eq(cat('Origin').length, 20, 'dons : 20 dons d origine');
-  eq(cat('Epic Boon').length, 15, 'dons : 15 dons epiques');
-  eq(cat('General').length, 57, 'dons : 57 dons generaux');
+  eq(cat('Origin').length, 38, 'dons : 38 dons d origine');
+  eq(cat('Epic Boon').length, 32, 'dons : 32 dons epiques');
+  eq(cat('General').length, 113, 'dons : 113 dons generaux');
   ok(cat('Fighting Style').length >= 11, 'dons : styles de combat');
   ok(dons.every(d => d.name && d.desc && d.source), 'dons : nom, description et livre partout');
   eq(nom('Alert').prereq, '', 'Alert : sans prerequis');
@@ -5916,7 +5922,9 @@ function ok(cond, label) {
   eq(nom('Boon of the Iron Mind').source, livreSource('Boon of the Iron Mind'), 'don d Arcana Unleashed : son livre');
   eq(nom('Defense').cat, 'Fighting Style', 'Defense : style de combat');
   ok(/Paladin/.test(nom('Blessed Warrior').prereq), 'Blessed Warrior : reserve au Paladin');
-  ok(dons.every((d, i) => !i || ['Origin','General','Fighting Style','Epic Boon'].indexOf(dons[i-1].cat) <= ['Origin','General','Fighting Style','Epic Boon'].indexOf(d.cat)), 'dons : groupes par categorie');
+  eq([cat('Dragonmark').length, cat('Dark Gift').length, cat('Planar Pact').length], [13, 9, 4], 'dons : marques, dons sombres et pactes');
+  const ORDRE = ['Origin', 'Dragonmark', 'Dark Gift', 'Planar Pact', 'General', 'Fighting Style', 'Epic Boon'];
+  ok(dons.every((d, i) => ORDRE.includes(d.cat) && (!i || ORDRE.indexOf(dons[i-1].cat) <= ORDRE.indexOf(d.cat))), 'dons : groupes par categorie');
   ok(Jx.includes('data-comp-tab="feats"') && Jx.includes('id="comp-filter-feat"'), 'compendium : onglet et filtre des dons');
   ok(/if \(e\.target\.id === 'btn-open-compendium-feat'\)\s+openCompendium\('feats'\);/.test(Jx), 'fiche : bouton des dons pres de Features & Traits');
   ok(/if \(type === 'feat'\) \{ if \(!_addFeat\(item\)\) return; \}/.test(Cp), 'compendium : + Add d un don');
@@ -6040,7 +6048,7 @@ function ok(cond, label) {
   const sa = new Function(/const sansAccents = (t => [^;]+);/.exec(W)[0] + ' return sansAccents;')();
   eq([sa('Éllirhom'), sa('Narkûn'), sa('Cïaaïn')], ['ellirhom', 'narkun', 'ciaain'], 'recherche : sans accents');
   ok(/e\.key === 'Enter'[\s\S]{0,120}window\.location\.href = \(liens\[i\] \|\| liens\[0\]\)\.href;/.test(W), 'recherche : Entree ouvre le resultat');
-  ok(/\.then\(data => \{ SEARCH_INDEX = data; if \(typeof window\._initRandomPageBtn === 'function'\) window\._initRandomPageBtn\(\); \}\)/.test(W), 'Page Aleatoire : creee quand l index arrive');
+  ok(/\.then\(data => \{ SEARCH_INDEX = data; if \(typeof window\._initRandomPageBtn === 'function'\) window\._initRandomPageBtn\(\); document\.dispatchEvent\(new Event\('index-wiki'\)\); \}\)/.test(W), 'Page Aleatoire : creee quand l index arrive');
   ok(/html \{ scroll-padding-top: calc\(var\(--nav-h\) \+ 1rem\); \}/.test(staged('css/style.css')), 'ancres : titre sous la barre fixe');
   ok(/touch-action: none;/.test(staged('css/style.css')), 'carte : la page ne defile plus sous le doigt');
   const carte = staged('carte.html');
@@ -6328,7 +6336,13 @@ function ok(cond, label) {
        dire maintenant que la liste melange deux livres. */
     const EPIQUES_AU = ['Boon of Erupting Spellpower', 'Boon of Magic School Mastery',
                         'Boon of the Iron Mind'];
-    const EPIQUES = [...EPIQUES_PHB, ...EPIQUES_AU];
+    /* Heroes of Faerûn, Astarion's Book of Hungers, Forge of the Artificer. */
+    const EPIQUES_AUTRES = ['Boon of Bloodshed', 'Boon of Bountiful Health', 'Boon of Communication',
+      'Boon of Desperate Resilience', 'Boon of Exquisite Radiance', 'Boon of Fluid Forms', "Boon of Fortune's Favor",
+      'Boon of Poison Mastery', 'Boon of Revelry', 'Boon of Terror', 'Boon of the Bright Sun', 'Boon of the Furious Storm',
+      'Boon of the Soul Drinker', 'Boon of Blazing Dawn', 'Boon of Looming Shadows', 'Boon of Misty Escape', 'Boon of Siberys'];
+    EPIQUES_AUTRES.forEach(d => ok(!!R2.livreSource(d), d + ' : livre indique'));
+    const EPIQUES = [...EPIQUES_PHB, ...EPIQUES_AU, ...EPIQUES_AUTRES];
     EPIQUES.forEach(d => {
       ok(R2.GENERAL_FEATS[d] && R2.GENERAL_FEATS[d].epic === true, d + ' : marque epique');
       ok(R2.GENERAL_FEATS[d] && R2.GENERAL_FEATS[d].asi === true, d + ' : porte un +1');
@@ -6346,7 +6360,7 @@ function ok(cond, label) {
     eq(Object.keys(R2.GENERAL_FEATS).filter(d => R2.GENERAL_FEATS[d].epic).sort(),
        [...EPIQUES].sort(), 'la liste des dons epiques est exactement celle-la');
     eq(R2.donsDisponibles(19).length - R2.donsDisponibles(4).length, EPIQUES.length,
-       'les quinze dons epiques s\'ajoutent au niveau 19, et rien d\'autre');
+       'les dons epiques s\'ajoutent au niveau 19, et rien d\'autre');
     /* Un appel sans niveau ne doit pas ouvrir les dons epiques par accident. */
     ok(!R2.donsDisponibles().some(d => EPIQUES.includes(d)),
        'sans niveau connu, pas de don epique');
@@ -6652,7 +6666,7 @@ function ok(cond, label) {
   ok(/allPlayers\[idx\]\.data = enAttente && base \? fusionMJ\(base, allPlayers\[idx\]\.data, row\.data\) : row\.data;/.test(Dm), 'MJ : ses changements en attente survivent a la mise a jour du joueur');
   ok(/if \(_rtCoupe\) \{ _rtCoupe = false; rattraperApresCoupure\(\); \}/.test(Dm), 'MJ : rattrapage apres une coupure');
   ok(/if \(document\.visibilityState === 'visible' && currentUser\) rattraperApresCoupure\(\);/.test(Dm), 'MJ : rattrapage au retour sur la page');
-  ok(Dm.indexOf('restoreDmState();\n  await refreshAllPlayers();') > 0, 'MJ : son etat local est restaure avant le chargement reseau');
+  ok(/restoreDmState\(\);\n(?!.*await).*\n  await refreshAllPlayers\(\);/.test(Dm), 'MJ : son etat local est restaure avant le chargement reseau');
   ok(/_rendusDiffs\.chips = true/.test(Dm) && /_rendusDiffs\.tiroir = true/.test(Dm), 'MJ : pas de redessin sous une saisie, redessin a la sortie du champ');
   ok(!/if \(Date\.now\(\) - _saveScheduledAt < 5000\) return;/.test(Jx), 'joueur : les mises a jour du MJ ne sont plus jetees');
   ok(/if \(payload\.new\?\.username && payload\.new\.username !== currentUser\) return;/.test(Jx), 'joueur : un autre compte ne touche pas a la fiche');
@@ -6770,6 +6784,239 @@ function ok(cond, label) {
      'contrôle : un relief nul est refusé — la plaque sortirait vierge');
   ok(!G.verifier(G.plaque(cal, 0, { cellule: 26 })).ok,
      'contrôle : une plaque plus grande que le plateau est signalée');
+}
+
+/* ══════════ Combat : inconscience, difficulte, etat en ligne ══════════ */
+{
+  const D = staged('dm.html').replace(/\r\n/g, '\n'), J = staged('joueurs.html').replace(/\r\n/g, '\n');
+  [['MJ', D], ['fiche', J]].forEach(([qui, src]) => {
+    const sv = new Function(extract(src, 'function suivreInconscience(c, avant)') + ' return suivreInconscience;')();
+    const c = { pvActuel: 0, conditions: ['Poisoned'] };
+    sv(c, 8);
+    eq(c.conditions, ['Poisoned', 'Unconscious'], qui + ' : a 0 PV, Unconscious');
+    sv(c, 0);
+    eq(c.conditions.length, 2, qui + ' : pas deux fois');
+    c.pvActuel = 1; c.mortEchecs = 2; c.mortSucces = 1;
+    sv(c, 0);
+    eq([c.conditions, c.mortEchecs, c.mortSucces], [['Poisoned'], 0, 0], qui + ' : 1 PV regagne, reveille et jets de mort a zero');
+    const m = { pvActuel: 0, mortEchecs: 3 };
+    sv(m, 8);
+    eq(m.conditions, [], qui + ' : mort sur le coup, pas Unconscious');
+    const s2 = { pvActuel: 5, conditions: ['Unconscious'] };
+    sv(s2, 9);
+    eq(s2.conditions, ['Unconscious'], qui + ' : endormi avec des PV, un coup ne le reveille pas tout seul');
+  });
+  const champ = bloc => J.slice(J.indexOf(bloc), J.indexOf(bloc) + 1200);
+  ok(/champ\?\.addEventListener\('change'/.test(champ('/* PV tapes a la main')), 'fiche : PV tapes, regle appliquee a la fin de la saisie');
+  ok(/conditions: \[\.\.\.\(C\(\)\.conditions/.test(J), 'fiche : Ctrl+Z rend aussi les conditions');
+  ok(/u !== 'dm' && !u\.startsWith\('__'\)/.test(J), 'chat : les lignes partagees ne sont pas des joueurs');
+
+  /* Difficulte : table du DMG 2024. */
+  const w = {}; new Function('window', 'globalThis', staged('js/monsters.js'))(w, w);
+  const dif = w.Bestiaire.difficulte;
+  eq(dif(200, [1, 1, 1, 1]).cran, 'low', '200 PX pour 4 niveaux 1 : Low');
+  eq(dif(201, [1, 1, 1, 1]).cran, 'moderate', '201 PX : Moderate');
+  eq(dif(400, [1, 1, 1, 1]).cran, 'high', '400 PX : High');
+  eq(dif(401, [1, 1, 1, 1]).cran, 'over', '401 PX : au-dela');
+  eq(dif(100, [5, 3]).seuils, [650, 975, 1500], 'groupe mixte : les niveaux s additionnent');
+  eq(dif(100, [20]).seuils, [6400, 13200, 22000], 'niveau 20');
+  eq([dif(100, []), dif(0, [3])], [null, null], 'sans personnage ou sans PX : rien');
+  { const b = []; for (let n = 1; n <= 20; n++) b.push(dif(1, [n]).seuils);
+    ok(b.every((x, i) => x[0] < x[1] && x[1] < x[2] && (!i || x.every((v, k) => v > b[i - 1][k]))), 'budgets croissants par niveau et par cran'); }
+
+  /* Etat en ligne. */
+  const pur = new Function(
+    D.slice(D.indexOf('function idCreature('), D.indexOf('/* Ce qui part en ligne.'))
+    + D.slice(D.indexOf('function nettoyerEtat('), D.indexOf('/* Met l\'ecran dans cet etat.'))
+    + D.slice(D.indexOf('const _baseMJ = {};'), D.indexOf('function poserBase('))
+    + ' return { clesTriees, nettoyerEtat, unionEtats, fusionMJ, idCreature };')();
+  eq(JSON.stringify(pur.clesTriees({ b: [{ z: 1, a: 2 }], a: undefined, c: null })), '{"b":[{"a":2,"z":1}],"c":null}', 'cles rangees');
+  ok(pur.idCreature('monster-', 3) !== pur.idCreature('monster-', 3), 'deux creations simultanees : deux identifiants');
+  const gob = (id, hp) => ({ id, name: 'Goblin', hp, hpMax: 10, conditions: [] });
+  const etat = (m, x = {}) => pur.nettoyerEtat({ monstres: m, panneaux: Object.fromEntries(Object.keys(m).map(k => ['m::' + k, { type: 'monster', key: 'm::' + k }])),
+    init: { round: 1, combattants: Object.fromEntries(Object.keys(m).map((k, i) => ['m::' + k, { label: 'Goblin', initVal: 10 - i, rang: i }])) }, compteurs: { m: 1, f: 0 }, ...x });
+  /* Premiere rencontre sans base commune. */
+  const u = pur.unionEtats(etat({ 'monster-1': gob('monster-1', 4) }, { notes: { 'm::monster-1': 'ici' } }), etat({ 'monster-1': gob('monster-1', 9) }, { notes: { 'm::monster-1': 'la-bas' } }));
+  eq(Object.values(u.monstres).map(m => m.hp).sort(), [4, 9], 'union : les deux creatures de meme identifiant restent');
+  const nid = Object.keys(u.monstres).find(k => k !== 'monster-1');
+  eq([u.monstres[nid].id, u.panneaux['m::' + nid].key, !!u.init.combattants['m::' + nid], u.notes['m::' + nid], u.notes['m::monster-1']],
+     [nid, 'm::' + nid, true, 'ici', 'la-bas'], 'union : panneau, initiative et note suivent le nouvel identifiant');
+  const meme = etat({ 'monster-1': gob('monster-1', 4) });
+  eq(Object.keys(pur.unionEtats(meme, meme).monstres), ['monster-1'], 'union : la meme creature n est pas dedoublee');
+  /* Fusion avec base : blessure ici, ajout et suppression la-bas. */
+  const base = etat({ a: gob('a', 10), b: gob('b', 10) });
+  const ici = JSON.parse(JSON.stringify(base)); ici.monstres.a.hp = 3; ici.monstres.b.hp = 5;
+  const la = JSON.parse(JSON.stringify(base)); delete la.monstres.b; delete la.panneaux['m::b']; delete la.init.combattants['m::b']; la.monstres.c = gob('c', 7);
+  const f = pur.nettoyerEtat(pur.fusionMJ(base, ici, la));
+  eq([Object.keys(f.monstres).sort(), f.monstres.a.hp], [['a', 'c'], 3], 'fusion : blessure gardee, ajout garde, supprimee sans coquille');
+  /* Garde-fous. */
+  ok(/data->>_rev=eq\.\$\{_etatLigne\.rev\}/.test(D), 'etat en ligne : ecriture conditionnee a la revision');
+  ok(/if \(!_etatPret \|\| !currentUser\) return;/.test(D), 'etat en ligne : rien ne part avant la premiere lecture');
+  ok(/allPlayers = frais\.filter\(p => !p\.username\.startsWith\('__mj__'\)\);/.test(D), 'etat en ligne : jamais dans la liste des joueurs');
+}
+
+/* ══════════ Menage et liens de la campagne vers le wiki ══════════ */
+{
+  const P = staged('js/campagne.js').replace(/\r\n/g, '\n'), cal = staged('calendrier.html'), J = staged('joueurs.html');
+  ok(/data->>_rev=\$\{cond\}/.test(cal) && !/sbCalFetch/.test(cal), 'calendrier : ecriture conditionnee a la revision');
+  ok(/data->>_rev=\$\{cond\}/.test(extract(P, 'async function envoyerAuCalendrier(date)')), 'campagne : envoi au calendrier conditionne a la revision');
+  ok(/getElementById\('btn-convert-currency'\)\?\.addEventListener\('click'/.test(J), 'monnaie : le bouton Convert est branche');
+  const w = new Function(P.slice(P.indexOf('function cleNom('), P.indexOf('function idPartage(')) + ' return { cleNom, familleWiki, pageWiki, pageDe };')();
+  const idx = JSON.parse(staged('search-index.json').replace(/^\uFEFF/, ''));
+  const url = (n, f) => w.pageWiki(n, f, idx)?.url || null;
+  eq(url('silitiama', 'perso'), 'lore/personnages.html#silitiama', 'wiki : PNJ trouve sans la casse');
+  eq(url('Morwen', 'perso'), 'lore/personnages.html#morwen', 'wiki : PNJ trouve par son prenom');
+  eq(url('Trinité', 'perso'), null, 'wiki : plusieurs pages possibles, aucun lien au hasard');
+  eq(url('Rupert le marchand', 'perso'), null, 'wiki : un homonyme n est pas devine');
+  eq(url('ellirhom', 'lieu'), 'musiyav/ellirhom.html', 'wiki : lieu trouve sans accent');
+  eq(url('Feymundi', 'perso'), null, 'wiki : un lieu n est pas propose pour un PNJ');
+  eq(url('Port', 'lieu'), null, 'wiki : pas de lieu approximatif');
+  eq([url('', 'lieu'), w.pageWiki('Bekai', 'lieu', null)], [null, null], 'wiki : nom vide ou index absent');
+  eq([w.pageDe({ nom: 'Silitiama', wiki: 'aucune' }, 'perso', idx), w.pageDe({ nom: 'La Dame', wiki: 'Silitiama' }, 'perso', idx)?.url,
+      w.pageDe({ nom: 'Le chef', wiki: 'Hache de Sang' }, 'perso', idx)?.url],
+     [null, 'lore/personnages.html#silitiama', 'lore/organisations.html#hache-de-sang'], 'wiki : la page choisie a la main l emporte');
+  /* Aucun lien interne casse, dans toutes les pages du site. */
+  const fs2 = require('fs'), path2 = require('path'), racine = path2.resolve(__dirname, '..'), casses = [];
+  const visite = d => fs2.readdirSync(d, { withFileTypes: true }).forEach(e => {
+    if (e.name.startsWith('.') || ['node_modules', 'dnd-3d-tool', 'design_handoff_joueurs'].includes(e.name)) return;
+    const p = path2.join(d, e.name);
+    if (e.isDirectory()) return visite(p);
+    if (!e.name.endsWith('.html')) return;
+    for (const m of fs2.readFileSync(p, 'utf8').replace(/<script[\s\S]*?<\/script>/g, '').matchAll(/href="([^"#?:$]+\.html)[^"]*"/g)) {
+      const cible = path2.resolve(d, decodeURIComponent(m[1]));
+      if (!cible.startsWith(racine + path2.sep) || !fs2.existsSync(cible)) casses.push(path2.relative(racine, p) + ' → ' + m[1]);
+    }
+  });
+  visite(racine);
+  eq(casses, [], 'aucun lien interne casse');
+}
+
+/* ══════════ Espèces des autres livres ══════════ */
+{
+  const R = staged('js/rules-2024.js'), J = staged('joueurs.html').replace(/\r\n/g, '\n');
+  const X = new Function(R + '; return { SPECIES_DATA, livreSource, estUA, optionsParLivre, effetsEspece, SOURCE_LIVRE };')();
+  const cles = [...extract(J, 'const SKILLS').matchAll(/key:'([a-z]+)'/g)].map(m => m[1]);
+  eq(cles.length, 18, 'les 18 compétences');
+  const PHB = ['Aasimar', 'Dragonborn', 'Dwarf', 'Elf', 'Gnome', 'Goliath', 'Halfling', 'Human', 'Orc', 'Tiefling'];
+  eq(Object.keys(X.SPECIES_DATA).filter(n => !X.livreSource(n) && !X.estUA(n)).sort(), PHB, 'espèces : hors PHB, le livre est indiqué');
+  eq(Object.keys(X.SPECIES_DATA).length, 45, 'espèces : 45');
+  Object.entries(X.SPECIES_DATA).forEach(([n, d]) => {
+    const ch = d.choix?.skill;
+    if (ch) {
+      ok(ch.options === '*' || (ch.options.every(k => cles.includes(k)) && ch.options.length > ch.n), n + ' : compétences au choix valides');
+      ok(ch.n >= 1 && ch.label.length > 10, n + ' : nombre et libellé du choix');
+    }
+    [d.effects, ...Object.values(d.lineages || {}).map(l => l.effects)].filter(Boolean).forEach(fx =>
+      (fx.skills || []).forEach(k => ok(cles.includes(k), n + ' : maîtrise ' + k)));
+  });
+  /* Chaque sort d'espèce existe et la fiche sait l'ajouter. */
+  const sorts = JSON.parse(staged('spells-2024.json').replace(/^\uFEFF/, ''));
+  const noms = new Set((Array.isArray(sorts) ? sorts : sorts.spells).map(x => x.name));
+  Object.entries(X.SPECIES_DATA).forEach(([n, d]) => [d.traits, ...Object.values(d.lineages || {})].forEach(t =>
+    Object.entries(t).filter(([k]) => /^\d+$/.test(k)).forEach(([, l]) => l.forEach(x => {
+      if (/^Always prepared/.test(x.desc)) ok(noms.has(x.name), n + ' : sort « ' + x.name + ' » connu');
+      const m = /You know the ([A-Z][^.;]*?) cantrips?/.exec(x.desc);
+      if (m) m[1].split(' and ').forEach(z => ok(noms.has(z), n + ' : tour de magie « ' + z + ' » connu'));
+    }))));
+  eq([X.effetsEspece({ species: 'Warforged' }).ac, X.effetsEspece({ species: 'Tauren', lineage: 'Taunka' }).ac, X.effetsEspece({ species: 'Tauren', lineage: 'Mulgore Tauren' }).ac, X.effetsEspece({}).ac],
+     [1, 1, undefined, undefined], 'espèces : bonus de CA');
+  const og = X.optionsParLivre(['Myconid', 'Warforged', 'Elf', 'Troll'], n => '<option>' + n + '</option>');
+  eq([...og.matchAll(/label="([^"]+)"/g)].map(m => m[1]), ["Player's Handbook (2024)", 'D&D: World of Warcraft (2026)', 'Eberron: Forge of the Artificer (2025)', 'Unearthed Arcana (playtest)'], 'listes groupées : PHB, livres, playtest');
+  ok(J.indexOf('[...(wizEspece.skills || []), ...(fx.skills || [])]') > 0 && J.indexOf('[...(wizEspece.skills || []), ...(fx.skills || [])]') < J.indexOf('wizSkills.forEach(k => { c[k] = 1; });   // comp'),
+     'création : les compétences d’espèce sont posées avec l’espèce, même sans classe');
+  /* CA : bonus de l'espèce, jamais deux fois sur une CA tapée à la main. */
+  const ca = new Function('effetsEspece', 'getFeatureChoice', 'aLeStyle', extract(J, 'function calculerCA(c)') + ' return calculerCA;')(X.effetsEspece, () => [], () => false);
+  eq([ca({ species: 'Warforged', dex: 14, armorConfig: { mode: 'unarmored' } }).ca, ca({ species: 'Elf', dex: 14, armorConfig: { mode: 'unarmored' } }).ca, ca({ species: 'Warforged', armorConfig: { mode: 'custom', baseAC: 17 } }).ca], [13, 12, 17], 'CA : Warforged +1');
+}
+
+/* ══════════ Historiques et dons des autres livres ══════════ */
+{
+  const R = staged('js/rules-2024.js'), J = staged('joueurs.html').replace(/\r\n/g, '\n');
+  const X = new Function(R + '; return { BACKGROUND_DATA, BACKGROUND_EQUIP, AUTRES_DONS, ORIGIN_FEATS, GENERAL_FEATS, FEATURE_CHOICES, TOOL_CHOICES, livreSource, ficheDon, descDon, donsHistorique, donDeHistorique, optionsAutresDons, donsParCategorie };')();
+  const PHB = ['Acolyte', 'Artisan', 'Charlatan', 'Criminal', 'Entertainer', 'Farmer', 'Guard', 'Guide', 'Hermit', 'Merchant', 'Noble', 'Sage', 'Sailor', 'Scribe', 'Soldier', 'Wayfarer'];
+  eq(Object.keys(X.BACKGROUND_DATA).length, 77, 'historiques : 77');
+  eq(Object.keys(X.BACKGROUND_DATA).filter(n => !X.livreSource(n)).sort(), PHB, 'historiques : hors PHB, le livre est indiqué');
+  eq(Object.keys(X.BACKGROUND_EQUIP).sort(), Object.keys(X.BACKGROUND_DATA).sort(), 'historiques : tous ont leur équipement');
+  Object.entries(X.BACKGROUND_DATA).forEach(([n, b]) => {
+    eq(new Set(b.abilities).size, 3, n + ' : trois caractéristiques distinctes');
+    const e = X.BACKGROUND_EQUIP[n];
+    ok(e.items.length >= 1 && e.items.every(i => i.qty >= 1 && i.name && !/same as above|GP$/.test(i.name)), n + ' : équipement lisible');
+    eq(e.items.some(i => i.outil), !!X.TOOL_CHOICES[b.tool] , n + ' : outil au choix repris dans l’équipement');
+    if (b.featCat) ok(X.donsParCategorie()[b.featCat].length > 1, n + ' : catégorie de don ouverte');
+    eq(b.feat === 'Magic Initiate', !!b.featListe, n + ' : Magic Initiate a sa liste');
+  });
+  eq(['Acolyte', 'Guide', 'Sage', 'Genie Touched', 'Moonwell Pilgrim'].map(n => X.BACKGROUND_DATA[n].featListe), ['Cleric', 'Druid', 'Wizard', 'Wizard', 'Druid'], 'Magic Initiate : liste de l’historique');
+  /* « House Agent » est aussi une sous-classe de playtest. */
+  ok(!/Unearthed/.test(new Function(R + '; return optionsParLivre(Object.keys(BACKGROUND_DATA), n => n, true);')()), 'historiques : aucun classé playtest');
+  ok(/if \(classe && R\.estUA && R\.estUA\(nom\)\) return CP_UA;/.test(staged('js/compendium-page.js')), 'compendium : la sous-classe House Agent reste du playtest');
+  /* Le don au choix. */
+  eq(X.donsHistorique('Haunted One').length, 10, 'Haunted One : Survivor ou un des neuf Dark Gifts');
+  eq(X.donsHistorique('Mist Wanderer').length, 9, 'Mist Wanderer : les neuf Dark Gifts, sans doublon');
+  eq(X.donsHistorique('Soldier'), ['Savage Attacker'], 'Soldier : un seul don');
+  eq([X.donDeHistorique('Haunted One', 'Watchers'), X.donDeHistorique('Haunted One', 'Tough'), X.donDeHistorique('Soldier', 'Watchers'), X.donDeHistorique('', '')],
+     ['Watchers', 'Survivor', 'Savage Attacker', ''], 'don d’historique : un choix non permis est ignoré');
+  /* Dons : chacun dans une seule table, avec son livre. */
+  const tables = [X.ORIGIN_FEATS, X.AUTRES_DONS, X.GENERAL_FEATS].map(o => Object.keys(o)).concat([X.FEATURE_CHOICES['Fighting Style'].options]);
+  const tous = tables.flat();
+  eq(tous.length, new Set(tous).size, 'dons : aucun nom en double');
+  eq(tous.length, 222, 'dons : les 222 du catalogue 2024');
+  Object.entries(X.AUTRES_DONS).forEach(([n, d]) => ok(d.desc.length > 60 && X.livreSource(n) && X.descDon(n) === d.desc && !X.ficheDon(n).origine, n + ' : décrit, avec son livre, hors dons d’origine'));
+  Object.entries(X.GENERAL_FEATS).filter(([n]) => X.livreSource(n) && !/Arcana/.test(X.livreSource(n))).forEach(([n, d]) =>
+    ok(d.asi && /^Level (4|19)\+/.test(d.prereq), n + ' : +1 et prérequis de niveau'));
+  /* Un prérequis qui nomme un don nomme un don qui existe. */
+  Object.entries(X.GENERAL_FEATS).forEach(([n, d]) => (/^Level 4\+, (Mark of [A-Za-z]+|[A-Z][a-z]+ Pact|Aberrant Dragonmark|Harper Agent|Zhentarim Ruffian|Purple Dragon Rook|Tyro of the Gauntlet|Lords' Alliance Agent)/.exec(d.prereq || '') || []).slice(1).forEach(p =>
+    ok(!!X.ficheDon(p), n + ' : prérequis « ' + p + ' » connu')));
+  const og = X.optionsAutresDons(n => '<option>' + n + '</option>');
+  eq([...og.matchAll(/label="([^"]+)"/g)].map(m => m[1]), ['Dragonmark feats', 'Dark Gift feats', 'Planar Pact feats'], 'listes de dons : trois groupes');
+  eq((J.match(/optionsAutresDons\(/g) || []).length, 3, 'dons : proposés dans la montée, le plan et le plan futur');
+  ok(!/ORIGIN_FEATS\[(data|d|bg)\.feat\]/.test(J), 'historique : la description passe par descDon');
+}
+
+/* ══════════ Dons du PHB : règles 2024, et fiches déjà faites ══════════ */
+{
+  const R = staged('js/rules-2024.js'), J = staged('joueurs.html').replace(/\r\n/g, '\n');
+  const X = new Function(R + '; return { GENERAL_FEATS, ORIGIN_FEATS, DONS_TEXTES_PERIMES, empreinteTexte, texteDonAJour, descDon };')();
+  const d = n => X.descDon(n);
+  /* Les effets de 2014 qui n'existent plus. */
+  [['Dual Wielder', /\+1 AC/], ['Sharpshooter', /Proficiency Bonus/], ['Mage Slayer', /casts a spell/], ['Shield Master', /Shield's AC/],
+   ['Keen Mind', /north|sunrise/], ['Observant', /lips/], ['Medium Armor Master', /Stealth/], ['Ritual Caster', /book/],
+   ['Crossbow Expert', /Hand Crossbow as a Bonus/], ['Spell Sniper', /double|cantrip/], ['Durable', /twice/], ['Tavern Brawler', /Proficiency Bonus/],
+   ['Healer', /CON modifier/], ['Poisoner', /DC 14/], ['Skulker', /Dim light/i]].forEach(([n, r]) => ok(!r.test(d(n)), n + ' : plus d’effet de 2014'));
+  /* Ceux de 2024 à leur place. */
+  [['Dual Wielder', /extra attack as a Bonus Action/], ['Sharpshooter', /within 5 ft/], ['Mage Slayer', /succeed instead/], ['Shield Master', /Prone/],
+   ['Keen Mind', /Study action/], ['Observant', /Search action/], ['Ritual Caster', /Once per Long Rest/], ['Spell Sniper', /60 ft/],
+   ['Durable', /Death Saving Throws/], ['Healer', /Proficiency Bonus/], ['Skulker', /Blindsight/], ['Inspiring Leader', /character level/],
+   ['Charger', /1d8/], ['Athlete', /Climb Speed/], ['Sentinel', /Disengage/]].forEach(([n, r]) => ok(r.test(d(n)), n + ' : effet 2024'));
+  eq(['Chef', 'Crusher', 'Durable', 'Piercer', 'Slasher'].map(n => X.GENERAL_FEATS[n].prereq), ['', '', '', '', ''], 'dons sans prérequis de caractéristique');
+  eq([X.GENERAL_FEATS['Heavily Armored'].abil, X.GENERAL_FEATS['Ritual Caster'].prereq], ['FOR or CON', 'INT, WIS or CHA 13+'], 'Heavily Armored et Ritual Caster');
+  ok(Object.values(X.GENERAL_FEATS).every(f => !/\b(FOR|SAG)\b/.test(f.prereq || '')), 'prérequis : abréviations anglaises, comme la fiche');
+  /* Rattrapage des fiches : l'ancien texte exact, et lui seul. */
+  eq(Object.keys(X.DONS_TEXTES_PERIMES).length, 42, 'quarante-deux textes périmés');
+  Object.entries(X.DONS_TEXTES_PERIMES).forEach(([n, [l, h]]) => ok(!!d(n) && !(d(n).length === l && X.empreinteTexte(d(n)) === h), n + ' : le texte actuel n’est pas l’ancien'));
+  const vieux = 'Gain proficiency with Heavy armor.';
+  eq(X.texteDonAJour('Heavily Armored', vieux), d('Heavily Armored'), 'ancien texte remplacé');
+  eq(X.texteDonAJour('Heavily Armored', 'Prerequisite: Level 4+\n\n' + vieux), 'Prerequisite: Level 4+\n\n' + d('Heavily Armored'), 'ligne du compendium gardée');
+  eq([X.texteDonAJour('Heavily Armored', vieux + ' (note)'), X.texteDonAJour('Heavily Armored', 'Note. ' + vieux), X.texteDonAJour('Heavily Armored', d('Heavily Armored')),
+      X.texteDonAJour('Heavily Armored', undefined), X.texteDonAJour('constructor', 'x'), X.texteDonAJour('Lucky', vieux)], [null, null, null, null, null, null], 'texte retouché, à jour ou autre : intact');
+  const migrer = new Function('texteDonAJour', extract(J, 'function migrerTextesDons(c)') + ' return migrerTextesDons;')(X.texteDonAJour);
+  const c = { customFeatures: [{ name: 'Heavily Armored', desc: vieux, source: 'Feat — Fighter 4' }, { name: 'Mon don', desc: 'à moi' }, null] };
+  eq([migrer(c), migrer(c), c.customFeatures[0].source, c.customFeatures[1].desc, migrer({})], [true, false, 'Feat — Fighter 4', 'à moi', false], 'fiche : une seule passe');
+  ok(/if \(migrerTextesDons\(c\)\) migre = true;/.test(J), 'fiche : rattrapage branché');
+}
+
+/* ══════════ Circle of Vermin et ses sorts (D&D Beyond Drops, déc. 2026) ══════════ */
+{
+  const X = new Function(staged('js/rules-2024.js') + '; return { SUBCLASS_DATA, livreSource };')();
+  const sorts = JSON.parse(staged('spells-2024.json').replace(/^\uFEFF/, ''));
+  const v = X.SUBCLASS_DATA.Druid['Circle of Vermin'];
+  eq(Object.keys(v).map(Number), [3, 6, 10, 14], 'Circle of Vermin : quatre paliers');
+  eq(X.livreSource('Circle of Vermin'), 'D&D Beyond Drops (Dec. 2026)', 'Circle of Vermin : livre');
+  /* Tous les sorts du cercle existent : la fiche les ajoute d'après cette ligne. */
+  const noms = new Set(sorts.map(x => x.name.toLowerCase()));
+  v[3][0].desc.replace(/<[^>]+>/g, '').replace(/^Always prepared — /, '').replace(/\.$/, '').split(' · ').flatMap(l => l.replace(/^\d+: /, '').split(', '))
+    .forEach(n => ok(noms.has(n.toLowerCase()), 'Circle of Vermin : sort « ' + n + ' » connu'));
+  eq(sorts.filter(x => x.source === 'D&D Beyond Drops (Dec. 2026)').map(x => [x.name, x.level, x.school, x.classes.length, x.concentration]),
+     [['Bolster from Death', 3, 'Necromancy', 4, false], ['Chilling Fog', 3, 'Conjuration', 3, true], ['Conjure Vermin', 4, 'Conjuration', 2, true]], 'trois sorts de décembre 2026');
 }
 
 /* ══════════ Verdict ══════════

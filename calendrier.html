@@ -285,14 +285,6 @@ function setSyncBadge(status, text) {
   b.textContent = text;
 }
 
-async function sbCalFetch(method, body) {
-  return fetch(SB_URL + `/rest/v1/players?username=eq.${CAL_ID}`, {
-    method,
-    headers: { ...SB_HEADERS, 'Prefer': 'return=minimal' },
-    body: body ? JSON.stringify(body) : undefined
-  });
-}
-
 async function loadFromServer() {
   try {
     const r = await fetch(SB_URL + `/rest/v1/players?username=eq.${CAL_ID}&select=data`, { headers: SB_HEADERS });
@@ -306,21 +298,40 @@ async function saveToServer() {
   setSyncBadge('syncing', '⟳ Synchro…');
   /* Relire le serveur et n'y rejouer que nos changements. Sans reponse (hors
      ligne), rien ne part : la copie locale et sa base attendent le retour. */
-  const serveur = await loadFromServer();
-  if (serveur === null && !navigator.onLine) { setSyncBadge('offline', '○ Hors ligne'); return; }
-  const data = serveur ? fusionCal(lireBaseCal(), donneesLocales(), serveur) : donneesLocales();
   try {
-    // PATCH d'abord
-    let r = await sbCalFetch('PATCH', { data });
-    if (r.status === 404 || r.status === 0) {
-      // Créer la ligne si elle n'existe pas
-      r = await fetch(SB_URL + '/rest/v1/players', {
-        method: 'POST',
-        headers: { ...SB_HEADERS, 'Prefer': 'return=minimal' },
-        body: JSON.stringify({ username: CAL_ID, password_hash: 'calendar-shared', data })
-      });
+    /* L'ecriture ne passe que si personne n'a ecrit depuis la lecture (numero de
+       revision) ; sinon on relit et on recommence. Deux personnes qui notaient
+       un evenement au meme instant s'effacaient l'une l'autre. */
+    let data = null, ecrit = false;
+    for (let essai = 0; essai < 4 && !ecrit; essai++) {
+      const lu = await fetch(SB_URL + `/rest/v1/players?username=eq.${CAL_ID}&select=data`, { headers: SB_HEADERS });
+      if (!lu.ok) throw new Error('HTTP ' + lu.status);
+      const ligne = (await lu.json())[0];
+      const serveur = ligne?.data || null;
+      data = serveur ? fusionCal(lireBaseCal(), donneesLocales(), serveur) : donneesLocales();
+      const rev = serveur ? serveur._rev : undefined;
+      data._rev = (parseInt(rev) || 0) + 1;
+      if (!ligne) {
+        const p = await fetch(SB_URL + '/rest/v1/players', {
+          method: 'POST',
+          headers: { ...SB_HEADERS, 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ username: CAL_ID, password_hash: 'calendar-shared', data })
+        });
+        if (p.status === 409) continue;     // creee par quelqu'un d'autre a l'instant
+        if (!p.ok) throw new Error('HTTP ' + p.status);
+        ecrit = true;
+      } else {
+        const cond = (rev === undefined || rev === null) ? 'is.null' : `eq.${rev}`;
+        const p = await fetch(SB_URL + `/rest/v1/players?username=eq.${CAL_ID}&data->>_rev=${cond}&select=username`, {
+          method: 'PATCH',
+          headers: { ...SB_HEADERS, 'Prefer': 'return=representation' },
+          body: JSON.stringify({ data })
+        });
+        if (!p.ok) throw new Error('HTTP ' + p.status);
+        ecrit = (await p.json()).length > 0;
+      }
     }
-    if (r.ok || r.status === 204) {
+    if (ecrit) {
       lastServerHash = JSON.stringify(data);
       poserBaseCal(data);
       /* Les changements des autres, fusionnes, deviennent la copie locale. */
@@ -335,7 +346,8 @@ async function saveToServer() {
       setSyncBadge('error', '✗ Erreur sync');
     }
   } catch {
-    setSyncBadge('offline', '○ Hors ligne');
+    /* Rien n'est parti : la copie locale et sa base attendent le retour. */
+    setSyncBadge(navigator.onLine ? 'error' : 'offline', navigator.onLine ? '✗ Erreur sync' : '○ Hors ligne');
   }
 }
 
@@ -501,13 +513,6 @@ function renderMoons() {
     document.getElementById(`moon-${moon.id}-day`).textContent = `Jour ${dayInCycle} / ${moon.cycle}`;
     document.getElementById(`moon-${moon.id}-bar`).style.width = Math.round(phase * 100) + '%';
   });
-}
-
-function moonTooltipForDay(absDay) {
-  return MOONS.map(moon => {
-    const phase = moonPhase(absDay, moon.cycle);
-    return `${moon.name} : ${moonPhaseName(phase)}`;
-  }).join('\n');
 }
 
 function renderMonth() {

@@ -90,13 +90,16 @@
   /* ── Dons 2024, lus dans js/rules-2024.js (deja charge par la page) ──
      Origine, generaux (niveau 4+), styles de combat (capacite Fighting Style)
      et dons epiques (niveau 19+), chacun avec son livre. */
-  const CATS_DONS = ['Origin', 'General', 'Fighting Style', 'Epic Boon'];
+  const CATS_DONS = ['Origin', 'Dragonmark', 'Dark Gift', 'Planar Pact', 'General', 'Fighting Style', 'Epic Boon'];
   function _dons() {
     const out = [];
     const livre = n => (typeof livreSource === 'function' && livreSource(n)) || "Player's Handbook (2024)";
     if (typeof ORIGIN_FEATS !== 'undefined')
       Object.entries(ORIGIN_FEATS).forEach(([name, desc]) =>
         out.push({ name, cat: 'Origin', prereq: '', abil: '', desc: desc || '', source: livre(name) }));
+    if (typeof AUTRES_DONS !== 'undefined')
+      Object.entries(AUTRES_DONS).forEach(([name, f]) =>
+        out.push({ name, cat: f.cat, prereq: f.prereq || '', abil: '', desc: f.desc || '', source: livre(name) }));
     if (typeof GENERAL_FEATS !== 'undefined')
       Object.entries(GENERAL_FEATS).forEach(([name, f]) => {
         const niv = f.epic ? 'Level 19+' : 'Level 4+';
@@ -420,7 +423,7 @@
           <button class="btn-comp-add" data-comp-type="spell" data-comp-idx="${_allItems.indexOf(item)}">+ Add</button>`;
 
       } else if (_activeTab === 'feats') {
-        const badge = { 'Origin': 'O', 'General': 'G', 'Fighting Style': 'FS', 'Epic Boon': 'E' }[item.cat] || '·';
+        const badge = { 'Origin': 'O', 'General': 'G', 'Fighting Style': 'FS', 'Epic Boon': 'E', Dragonmark: 'DM', 'Dark Gift': 'DG', 'Planar Pact': 'PP' }[item.cat] || '·';
         const meta = [item.cat === 'Fighting Style' ? 'Fighting Style feat' : item.cat === 'Epic Boon' ? 'Epic Boon feat' : item.cat + ' feat',
                       item.prereq ? 'Prereq: ' + item.prereq : '', item.abil ? '+1 ' + item.abil : ''].filter(Boolean).join(' · ');
         div.innerHTML = `

@@ -225,6 +225,16 @@ input,select{font-family:inherit;color-scheme:dark;}
 .enc-btn{background:none;border:1px solid var(--border-bright);border-radius:4px;color:var(--text-dim);font-size:0.68rem;padding:0.1rem 0.4rem;transition:all 0.12s;flex-shrink:0;}
 .enc-btn.launch:hover{color:var(--gold);border-color:var(--border-gold);background:var(--gold-glow);}
 .enc-btn.del:hover{color:var(--danger);border-color:var(--danger-bright);background:var(--danger-dim);}
+.enc-diff{display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.15rem;}
+.diff-tag{display:inline-block;font-size:0.68rem;line-height:1.35;padding:0.05rem 0.4rem;border-radius:4px;border:1px solid currentColor;white-space:nowrap;}
+.diff-low{color:#8fce8f;}
+.diff-moderate{color:#e6c96a;}
+.diff-high{color:#f0a060;}
+.diff-over{color:#f08a8a;}
+.diff-note{font-size:0.68rem;color:var(--text-dim);white-space:nowrap;}
+#init-diff{display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;padding:0.35rem 1.4rem 0;}
+#init-diff:empty{display:none;}
+#init-bar.collapsed #init-diff{display:none;}
 .enc-empty{font-size:0.7rem;color:var(--text-dim);font-style:italic;}
 
 #friendly-section{padding:0.65rem 0.9rem 0.75rem;border-top:1px solid var(--border);}
@@ -937,7 +947,7 @@ body.wiki-sidebar-hidden #screen-dm{margin-left:0;transition:margin-left 0.3s ea
   flex-shrink:0;
 }
 #init-bar.collapsed{max-height:52px;}
-#init-bar.open{max-height:220px;}
+#init-bar.open{max-height:252px;}
 #init-header{
   display:flex;align-items:center;gap:0.65rem;
   padding:0 1.4rem;height:52px;flex-shrink:0;
@@ -1329,7 +1339,7 @@ body.sidebar-open #sidebar-backdrop{display:block;}
   .init-chip{min-width:84px;padding:0.6rem 0.8rem;}
   .chip-avatar{font-size:1.35rem;}
   .init-chip-inp{width:46px;font-size:0.85rem;}
-  #init-bar.open{max-height:240px;}
+  #init-bar.open{max-height:272px;}
 
   /* Panneaux — taille réduite, compact possible */
   #panels-area{padding:0.85rem;}
@@ -1386,7 +1396,7 @@ body.sidebar-open #sidebar-backdrop{display:block;}
 
   /* Init bar */
   #init-header{flex-wrap:wrap;height:auto;padding:0.55rem 0.85rem;gap:0.4rem;}
-  #init-bar.open{max-height:270px;}
+  #init-bar.open{max-height:302px;}
   .init-chip{min-width:78px;}
 
   /* Panneaux : 2 colonnes ou 1 selon espace */
@@ -1807,6 +1817,7 @@ body.sidebar-open #sidebar-backdrop{display:block;}
           <button id="init-add-new" title="Ajoute les panneaux ouverts absents de l'initiative, sans toucher à l'ordre en cours">＋ Nouveaux</button>
           <button id="init-clear">Effacer</button>
         </div>
+        <div id="init-diff"></div>
         <div id="init-chips"></div>
       </div>
 
@@ -1956,6 +1967,7 @@ function saveDmState() {
     Object.keys(openPanels).forEach(k => {
       if (k.startsWith('m::') || k.startsWith('f::')) savedPanels[k] = openPanels[k];
     });
+    programmerEnvoiEtat();
     localStorage.setItem(cleEtatMJ(), JSON.stringify({
       localMonsters,
       monsterCounter,
@@ -2009,26 +2021,252 @@ function restoreDmState() {
       document.getElementById('btn-init-open')?.classList.toggle('active', initState.open);
       document.getElementById('init-round-label').textContent = 'Tour ' + (initState.round || 1);
     }
-    // Re-open panels
-    if (s.openPanels) {
-      for (const key of Object.keys(s.openPanels)) {
-        openPanels[key] = s.openPanels[key];
-        const type = key.startsWith('m::') ? 'monster' : key.startsWith('f::') ? 'friendly' : 'player';
-        if (document.getElementById('panel-' + key)) continue;
-        const gridId = type === 'monster' ? 'monster-panels-grid' : type === 'friendly' ? 'friendly-panels-grid' : 'player-panels-grid';
-        const el = document.createElement('div');
-        el.className = 'combat-panel' + (type === 'monster' ? ' monster-panel' : type === 'friendly' ? ' friendly-panel' : '');
-        el.id = 'panel-' + key;
-        document.getElementById(gridId).appendChild(el);
-        updatePanel(key);
-      }
-      updateEmptyState();
-    }
+    if (s.openPanels) rouvrirPanneaux(s.openPanels);
     renderSidebar();
     renderMonsterSidebar();
     renderFriendlySidebar();
     renderInitChips();
   } catch(e) {}
+}
+
+function rouvrirPanneaux(liste) {
+  for (const key of Object.keys(liste)) {
+    openPanels[key] = liste[key];
+    const type = key.startsWith('m::') ? 'monster' : key.startsWith('f::') ? 'friendly' : 'player';
+    if (document.getElementById('panel-' + key)) continue;
+    const gridId = type === 'monster' ? 'monster-panels-grid' : type === 'friendly' ? 'friendly-panels-grid' : 'player-panels-grid';
+    const el = document.createElement('div');
+    el.className = 'combat-panel' + (type === 'monster' ? ' monster-panel' : type === 'friendly' ? ' friendly-panel' : '');
+    el.id = 'panel-' + key;
+    document.getElementById(gridId).appendChild(el);
+    updatePanel(key);
+  }
+  updateEmptyState();
+}
+
+/* ══════════════════════════════════════════
+   Etat du combat en ligne
+   Monstres, allies, notes, rencontres et initiative vivaient dans ce seul
+   navigateur : changer d'appareil, ou vider ses donnees, effacait le combat.
+   Ils sont aussi gardes dans une ligne a part de la table players,
+   « __mj__<compte> », comme les campagnes. La copie locale reste : hors ligne,
+   l'ecran marche comme avant et tout part au retour du reseau.
+   Meme principe que les fiches : _etatLigne est la derniere version connue du
+   serveur ; ce que ce navigateur a change = la difference avec elle.
+══════════════════════════════════════════ */
+const DELAI_ETAT_MS = 1500;
+let _etatLigne  = null;    // { rev, etat } : derniere version vue en ligne (null : jamais vue ici)
+let _etatPret   = false;   // le serveur a repondu : on sait si une version en ligne existe
+let _etatTimer  = null, _etatEnvoi = false, _etatAlerte = false;
+function idEtatMJ() { return '__mj__' + moi(); }
+
+/* Identifiant unique d'une creature : deux appareils du MJ peuvent en creer
+   une en meme temps, le compteur seul leur donnait le meme. */
+function idCreature(prefixe, n) { return prefixe + n + '-' + Math.random().toString(36).slice(2, 6); }
+
+/* Cles rangees : la base de donnees rend les objets dans son propre ordre, et
+   les listes se comparent par leur texte. */
+function clesTriees(v) {
+  if (Array.isArray(v)) return v.map(clesTriees);
+  if (!v || typeof v !== 'object') return v;
+  const o = {};
+  Object.keys(v).sort().forEach(k => { if (v[k] !== undefined) o[k] = clesTriees(v[k]); });
+  return o;
+}
+
+/* Ce qui part en ligne. L'initiative y est rangee par combattant : deux ajouts
+   simultanes se fusionnent. Joueurs exclus, comme dans la copie locale. Seules
+   les fiches de bestiaire encore utilisees suivent. */
+function etatMJ() {
+  const panneaux = {}, combattants = {}, fiches = {};
+  Object.keys(openPanels).forEach(k => { if (/^[mf]::/.test(k)) panneaux[k] = openPanels[k]; });
+  const restants = initState.combatants.filter(c => c.type !== 'player');
+  restants.forEach((c, rang) => {
+    combattants[c.id] = { label: c.label, avatar: c.avatar, type: c.type, initVal: c.initVal, delayed: !!c.delayed, rang };
+  });
+  const garder = m => { if (m?.statKey && monsterStats[m.statKey]) fiches[m.statKey] = monsterStats[m.statKey]; };
+  Object.values(localMonsters).forEach(garder);
+  Object.values(localFriendlies).forEach(garder);
+  Object.values(encounters).forEach(e => { (e.monsters || []).forEach(garder); (e.friendlies || []).forEach(garder); });
+  const repli = restants[indiceApresRetrait(initState.combatants, restants, initState.currentIdx)];
+  return clesTriees(JSON.parse(JSON.stringify({
+    monstres: localMonsters, allies: localFriendlies, fiches, panneaux, notes: _panelNotes, rencontres: encounters,
+    init: { open: !!initState.open, round: initState.round || 1, combattants,
+            tour: initState.combatants[initState.currentIdx]?.id || '', repli: repli?.id || '' },
+    compteurs: { m: monsterCounter, f: friendlyCounter }
+  })));
+}
+
+/* Apres une fusion : une creature supprimee ici et blessee la-bas revenait en
+   coquille sans nom ; panneaux et initiative ne designent que ce qui existe. */
+function nettoyerEtat(e) {
+  ['monstres', 'allies', 'fiches', 'panneaux', 'notes', 'rencontres'].forEach(k => { e[k] = e[k] || {}; });
+  e.init = e.init || {}; e.init.combattants = e.init.combattants || {};
+  const existe = k => k.startsWith('m::') ? !!e.monstres[k.slice(3)] : k.startsWith('f::') ? !!e.allies[k.slice(3)] : true;
+  [e.monstres, e.allies].forEach(l => Object.keys(l).forEach(id => { if (!l[id]?.name) delete l[id]; }));
+  Object.keys(e.panneaux).forEach(k => { if (!existe(k)) delete e.panneaux[k]; });
+  Object.keys(e.init.combattants).forEach(k => { if (!e.init.combattants[k]?.label || !existe(k)) delete e.init.combattants[k]; });
+  Object.keys(e.rencontres).forEach(k => { if (!e.rencontres[k]?.name) delete e.rencontres[k]; });
+  return e;
+}
+
+/* Premiere rencontre entre ce navigateur et une version en ligne, sans base
+   commune : rien ne se perd. Les creatures d'ici s'ajoutent a celles du serveur,
+   sous un nouvel identifiant si le leur est deja pris par une autre. */
+function unionEtats(ici, enLigne) {
+  const out = nettoyerEtat(JSON.parse(JSON.stringify(enLigne || {})));
+  ici = nettoyerEtat(JSON.parse(JSON.stringify(ici)));
+  ['fiches', 'rencontres'].forEach(k => { out[k] = { ...ici[k], ...out[k] }; });
+  const cles = {};
+  const verser = (liste, prefixe, nom) => Object.entries(ici[liste]).forEach(([id, m]) => {
+    const la = out[liste][id];
+    if (la && JSON.stringify(clesTriees(la)) === JSON.stringify(clesTriees(m))) return;   // la meme
+    const nid = la ? idCreature(nom + '-', id.replace(/\D+/g, '')) : id;
+    out[liste][nid] = { ...m, id: nid };
+    cles[prefixe + id] = prefixe + nid;
+  });
+  verser('monstres', 'm::', 'monster');
+  verser('allies', 'f::', 'friendly');
+  Object.entries(cles).forEach(([k, n]) => {
+    if (ici.panneaux[k]) out.panneaux[n] = { ...ici.panneaux[k], key: n };
+    if (ici.init.combattants[k]) out.init.combattants[n] = ici.init.combattants[k];
+  });
+  Object.entries(ici.notes).forEach(([k, t]) => {
+    const n = cles[k] || k;
+    if (!out.notes[n]) out.notes[n] = t;
+    else if (t && !out.notes[n].includes(t)) out.notes[n] += '\n' + t;
+  });
+  const cm = ici.compteurs || {}, co = out.compteurs || {};
+  out.compteurs = { m: Math.max(cm.m || 0, co.m || 0), f: Math.max(cm.f || 0, co.f || 0) };
+  out.init.open = !!(out.init.open || ici.init.open);
+  return clesTriees(out);
+}
+
+/* Met l'ecran dans cet etat. Les joueurs de l'initiative, propres a cet
+   appareil, restent en place. */
+function appliquerEtatMJ(e) {
+  localMonsters = e.monstres; localFriendlies = e.allies; encounters = e.rencontres;
+  monsterStats = { ...monsterStats, ...e.fiches };
+  monsterCounter  = Math.max(monsterCounter,  e.compteurs?.m || 0);
+  friendlyCounter = Math.max(friendlyCounter, e.compteurs?.f || 0);
+  Object.keys(_panelNotes).forEach(k => delete _panelNotes[k]);
+  Object.assign(_panelNotes, e.notes);
+  const actuel = initState.combatants[initState.currentIdx]?.id;
+  const joueurs = initState.combatants.filter(c => c.type === 'player');
+  const autres = Object.entries(e.init.combattants)
+    .sort((a, b) => (a[1].rang || 0) - (b[1].rang || 0))
+    .map(([id, c]) => ({ hp: 0, hpMax: 0, id, label: c.label, avatar: c.avatar, type: c.type, initVal: c.initVal, delayed: !!c.delayed }));
+  const tous = [...joueurs, ...autres].sort((a, b) => b.initVal - a.initVal);
+  initState.combatants = tous;
+  initState.round = e.init.round || 1;
+  initState.open = !!e.init.open;
+  initState.currentIdx = -1;
+  for (const id of [e.init.tour, actuel, e.init.repli]) {
+    const i = id ? tous.findIndex(c => c.id === id) : -1;
+    if (i >= 0) { initState.currentIdx = i; break; }
+  }
+  document.getElementById('init-bar').className = initState.open ? 'open' : 'collapsed';
+  document.getElementById('btn-init-open')?.classList.toggle('active', initState.open);
+  document.getElementById('init-round-label').textContent = 'Tour ' + initState.round;
+  Object.keys(openPanels).forEach(k => {
+    if (!/^[mf]::/.test(k)) return;
+    if (e.panneaux[k]) updatePanel(k);
+    else { delete openPanels[k]; document.getElementById('panel-' + k)?.remove(); }
+  });
+  rouvrirPanneaux(e.panneaux);
+  renderEncounters(); renderSidebar(); renderMonsterSidebar(); renderFriendlySidebar(); renderInitChips();
+}
+
+function cleEtatLigne() { return cleEtatMJ() + '::ligne'; }
+function poserEtatLigne(rev, etat) {
+  _etatLigne = { rev, etat: JSON.parse(JSON.stringify(etat)) };
+  try { localStorage.setItem(cleEtatLigne(), JSON.stringify(_etatLigne)); } catch {}
+}
+function saisieEtatEnCours() {
+  const ae = document.activeElement;
+  return !!(ae && ae.matches && ae.matches('input, textarea, select') && ae.closest('.combat-panel, #init-chips'));
+}
+
+/* Une version en ligne arrive (demarrage, temps reel, retour de veille,
+   conflit). Rend false si elle attend la fin d'une saisie. `relue` : elle vient
+   d'etre lue apres un refus d'ecriture, elle fait foi meme si sa revision est
+   plus basse (base restauree). */
+function recevoirEtatMJ(data, relue = false) {
+  const rev = parseInt(data?._rev) || 0;
+  if (_etatLigne && !relue && rev <= _etatLigne.rev) return true;
+  if (saisieEtatEnCours()) { _rendusDiffs.etat = data; return false; }
+  const enLigne = clesTriees(data?.etat || {});
+  const ici = etatMJ();
+  const fusion = clesTriees(nettoyerEtat(_etatLigne ? fusionMJ(_etatLigne.etat, ici, enLigne) : unionEtats(ici, enLigne)));
+  poserEtatLigne(rev, enLigne);
+  if (JSON.stringify(fusion) !== JSON.stringify(ici)) appliquerEtatMJ(fusion);
+  saveDmState();
+  return true;
+}
+
+function programmerEnvoiEtat() {
+  if (!_etatPret || !currentUser) return;
+  clearTimeout(_etatTimer);
+  _etatTimer = setTimeout(envoyerEtatMJ, DELAI_ETAT_MS);
+}
+async function envoyerEtatMJ() {
+  _etatTimer = null;
+  if (_etatEnvoi) { programmerEnvoiEtat(); return; }
+  _etatEnvoi = true;
+  const id = idEtatMJ();
+  try {
+    for (let essai = 0; essai < 4; essai++) {
+      const etat = etatMJ();
+      if (_etatLigne && JSON.stringify(etat) === JSON.stringify(_etatLigne.etat)) break;
+      const rev = (_etatLigne?.rev || 0) + 1;
+      const data = { _rev: rev, maj: new Date().toISOString(), etat };
+      if (!_etatLigne) {
+        const p = await sbFetch('/rest/v1/players', { method: 'POST', headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ username: id, password_hash: 'dm-state', data }) });
+        if (p.ok) { poserEtatLigne(rev, etat); break; }
+        if (p.status !== 409) throw new Error('HTTP ' + p.status);
+      } else {
+        const p = await sbFetch(`/rest/v1/players?username=eq.${encodeURIComponent(id)}&data->>_rev=eq.${_etatLigne.rev}&select=username`,
+          { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ data }) });
+        if (!p.ok) throw new Error('HTTP ' + p.status);
+        if ((await p.json()).length) { poserEtatLigne(rev, etat); break; }
+      }
+      /* Un autre appareil a ecrit entre-temps : on fusionne et on recommence. */
+      const row = await sbGetPlayer(id);
+      if (!row) { _etatLigne = null; continue; }
+      if (!recevoirEtatMJ(row.data, true)) break;     // le MJ tape : la suite au focusout
+    }
+    _etatAlerte = false;
+  } catch (e) {
+    /* La copie locale est faite ; on reessaie au prochain changement ou au retour du reseau. */
+    if (!_etatAlerte) dmToast('Combat non sauvegardé en ligne — copie gardée sur cet appareil', true, 'warn');
+    _etatAlerte = true;
+  } finally { _etatEnvoi = false; }
+}
+/* La page se ferme avant la fin du delai. Un envoi « keepalive » est limite a
+   64 Ko : au-dela, la copie locale repart a la prochaine ouverture. */
+function envoyerEtatEnPartant() {
+  if (!_etatTimer || !_etatLigne || _etatEnvoi) return;
+  const etat = etatMJ();
+  if (JSON.stringify(etat) === JSON.stringify(_etatLigne.etat)) return;
+  const corps = JSON.stringify({ data: { _rev: _etatLigne.rev + 1, maj: new Date().toISOString(), etat } });
+  if (new Blob([corps]).size > 60000) return;
+  clearTimeout(_etatTimer); _etatTimer = null;
+  /* La base ne bouge pas : si l'envoi a reussi, la prochaine lecture le verra. */
+  try {
+    fetch(`${SB_URL}/rest/v1/players?username=eq.${encodeURIComponent(idEtatMJ())}&data->>_rev=eq.${_etatLigne.rev}`,
+      { method: 'PATCH', headers: { ...SB_HDR, Prefer: 'return=minimal' }, body: corps, keepalive: true }).catch(() => {});
+  } catch {}
+}
+/* Les joueurs viennent d'etre relus : la ligne du combat est dans le lot. */
+function etatDansLeLot(rows) {
+  _etatPret = true;
+  const row = rows.find(p => p.username === idEtatMJ());
+  if (row) recevoirEtatMJ(row.data);
+  else { _etatLigne = null; const e = etatMJ();
+    if (Object.keys(e.monstres).length || Object.keys(e.allies).length || Object.keys(e.rencontres).length || Object.keys(e.notes).length) programmerEnvoiEtat(); }
+  /* Changements faits hors ligne : meme sans nouvelle version, ils partent. */
+  if (_etatLigne) programmerEnvoiEtat();
 }
 
 /* ══════════════════════════════════════════
@@ -2051,16 +2289,6 @@ async function sbGetAllPlayers() {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
-async function sbUpdateData(username, data) {
-  // Bump de révision : permet au verrou optimiste côté joueur de détecter les écritures du DM
-  data._rev = (data._rev || 0) + 1;
-  const r = await sbFetch(`/rest/v1/players?username=eq.${encodeURIComponent(username)}`, {
-    method:'PATCH', headers:{'Prefer':'return=minimal'}, body: JSON.stringify({data})
-  });
-  if (!r.ok) throw new Error('Sauvegarde échouée : HTTP ' + r.status);
-  return r;
-}
-
 /* ── Fusion a trois versions ──
    _baseMJ : la derniere version de chaque fiche recue du serveur. Ce que le
    MJ a change = difference entre cette base et sa copie ; c'est cela, et
@@ -2229,6 +2457,7 @@ async function enterDM() {
      restaure avant l'attente reseau, sinon une action pendant le chargement
      l'ecrasait avec un etat vide. */
   restoreDmState();
+  try { _etatLigne = JSON.parse(localStorage.getItem(cleEtatLigne()) || 'null'); } catch { _etatLigne = null; }
   await refreshAllPlayers();
   startRealtime();
   renderChatRoomTabs();
@@ -2253,9 +2482,10 @@ function getSbClient() {
   return _sbClient;
 }
 /* Rendus remis a plus tard parce que le MJ etait en train de saisir. */
-const _rendusDiffs = { chips: false, tiroir: false, panneaux: new Set() };
+const _rendusDiffs = { chips: false, tiroir: false, etat: null, panneaux: new Set() };
 document.addEventListener('focusout', () => setTimeout(() => {
   const ae = document.activeElement;
+  if (_rendusDiffs.etat && !saisieEtatEnCours()) { const d = _rendusDiffs.etat; _rendusDiffs.etat = null; recevoirEtatMJ(d, true); }
   if (_rendusDiffs.chips && !(ae && ae.closest && ae.closest('#init-chips'))) { _rendusDiffs.chips = false; renderInitChips(); }
   _rendusDiffs.panneaux.forEach(k => {
     if (!document.getElementById('panel-' + k)?.contains(ae)) { _rendusDiffs.panneaux.delete(k); updatePanel(k); }
@@ -2295,6 +2525,9 @@ function startRealtime(_retry = 0) {
       }, payload => {
         const row = payload.new;
         if (!row?.username || !row?.data) return;
+        /* L'etat du combat, ecrit par un autre appareil du MJ. */
+        if (row.username === idEtatMJ()) { if (_etatPret) recevoirEtatMJ(row.data); return; }
+        if (row.username.startsWith('__mj__')) return;
         // Mettre à jour allPlayers en mémoire
         const idx = allPlayers.findIndex(p => p.username === row.username);
         /* Ce que la barre laterale affiche d'un joueur : ses personnages, leur
@@ -2656,7 +2889,7 @@ async function refreshAllPlayers() {
     poserBase(u, p.data);
     if (enAttente && base && anciens.has(u)) p.data = fusionMJ(base, anciens.get(u), p.data);
   });
-  allPlayers = frais;
+  allPlayers = frais.filter(p => !p.username.startsWith('__mj__'));
   chargerCampagnes();
   renderSelecteurCampagne();
   renderSidebar();
@@ -2670,6 +2903,8 @@ async function refreshAllPlayers() {
   });
   if (saisie && ae.closest('#init-chips')) _rendusDiffs.chips = true;
   else renderInitChips();
+  renderEncounters();      // la difficulte depend des personnages
+  etatDansLeLot(frais);
   renderChatRoomTabs();
   document.getElementById('poll-indicator').textContent =
     '✓ ' + new Date().toLocaleTimeString('fr',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -2870,7 +3105,7 @@ function createFriendly() {
   const avatar= document.getElementById('ff-avatar').value.trim() || 'paw';
   if (!name) { document.getElementById('ff-name').focus(); return; }
 
-  const id = 'friendly-' + (++friendlyCounter);
+  const id = idCreature('friendly-', ++friendlyCounter);
   localFriendlies[id] = { id, name, avatar, hpMax:hp, hp, ac, initiative:init, conditions:[] };
 
   ['ff-name','ff-hp','ff-ac','ff-init','ff-avatar'].forEach(i => { document.getElementById(i).value = ''; });
@@ -2941,8 +3176,8 @@ function launchEncounter(id) {
       initState.combatants.push({ id: prefix + nid, label: nom, avatar: tpl.avatar, type, initVal, hp: tpl.hpMax, hpMax: tpl.hpMax, delayed: false });
     });
   };
-  spawn(enc.monsters   || [], localMonsters,   'm::', () => 'monster-'  + (++monsterCounter),  'monster');
-  spawn(enc.friendlies || [], localFriendlies, 'f::', () => 'friendly-' + (++friendlyCounter), 'friendly');
+  spawn(enc.monsters   || [], localMonsters,   'm::', () => idCreature('monster-', ++monsterCounter),  'monster');
+  spawn(enc.friendlies || [], localFriendlies, 'f::', () => idCreature('friendly-', ++friendlyCounter), 'friendly');
   trierCombattants();
   if (!initState.open) {
     initState.open = true;
@@ -2964,6 +3199,48 @@ function deleteEncounter(id) {
   saveDmState();
 }
 
+/* ── Difficulte (budget de PX du DMG 2024) ──
+   Les personnages compares : ceux qui sont dans l'initiative, sinon ceux de la
+   campagne affichee. Un monstre cree a la main n'a pas de FP : il est signale
+   au lieu d'etre compte pour rien. */
+function niveauxGroupe(enCombat = false) {
+  const niv = c => (c?.classes?.length ? c.classes : [{ niveau: c?.niveau }]).reduce((t, cl) => t + (parseInt(cl.niveau) || 1), 0);
+  if (enCombat) {
+    const la = initState.combatants.filter(c => c.type === 'player').map(c => {
+      const [, u, cid] = c.id.split('::');
+      return getPlayerData(u)?.characters?.[cid]?.character;
+    }).filter(Boolean);
+    if (la.length) return la.map(niv);
+  }
+  return joueursVisibles().map(p => persoRepresentatif(p)[1]?.character).filter(Boolean).map(niv);
+}
+function pxMonstres(liste) {
+  let px = 0, sansFp = 0;
+  liste.forEach(m => {
+    const x = monsterStats[m.statKey]?.xp;
+    if (typeof x === 'number') px += x; else sansFp++;
+  });
+  return { px, sansFp };
+}
+function difficulteHtml(px, sansFp, niveaux) {
+  const manque = sansFp ? `<span class="diff-note" title="Créature sans facteur de puissance : non comptée">${sansFp} sans FP</span>` : '';
+  const d = Bestiaire.difficulte(px, niveaux);
+  if (!d) return manque;
+  const n = v => v.toLocaleString('fr-FR');
+  const titre = `${n(px)} PX pour ${niveaux.length} personnage${niveaux.length > 1 ? 's' : ''} (niveaux ${niveaux.join(', ')}). Budgets du DMG 2024 : Low ${n(d.seuils[0])}, Moderate ${n(d.seuils[1])}, High ${n(d.seuils[2])}.`;
+  return `<span class="diff-tag diff-${d.cran}" title="${esc(titre)}">${d.nom} · ${n(px)} PX</span>${manque}`;
+}
+/* Celle du combat en cours : les monstres dans l'initiative. */
+function monstresEnCombat() {
+  return initState.combatants.filter(c => c.id.startsWith('m::')).map(c => localMonsters[c.id.slice(3)]).filter(Boolean);
+}
+function majDifficulteCombat() {
+  const el = document.getElementById('init-diff');
+  if (!el) return;
+  const l = monstresEnCombat(), { px, sansFp } = pxMonstres(l);
+  el.innerHTML = l.length ? difficulteHtml(px, sansFp, niveauxGroupe(true)) : '';
+}
+
 function renderEncounters() {
   const list = document.getElementById('encounter-list');
   if (!list) return;
@@ -2972,12 +3249,15 @@ function renderEncounters() {
     list.innerHTML = '<div class="enc-empty">Aucune rencontre. Ouvre des panneaux de monstres puis ' + ic('save') + ' Sauver.</div>';
     return;
   }
+  const niveaux = niveauxGroupe();
   list.innerHTML = ids.map(id => {
     const e = encounters[id];
     const n = (e.monsters?.length || 0) + (e.friendlies?.length || 0);
-    const detail = [...(e.monsters || []), ...(e.friendlies || [])].map(t => t.avatar).join('');
+    const detail = [...(e.monsters || []), ...(e.friendlies || [])].map(t => t.name).join(', ');
+    const { px, sansFp } = pxMonstres(e.monsters || []);
+    const diff = difficulteHtml(px, sansFp, niveaux);
     return `<div class="enc-entry">
-      <span class="enc-name" title="${esc(e.name)} — ${esc(detail)}">${esc(e.name)}</span>
+      <span class="enc-name" title="${esc(e.name)} — ${esc(detail)}">${esc(e.name)}${diff ? `<span class="enc-diff">${diff}</span>` : ''}</span>
       <span class="enc-count">×${n}</span>
       <button class="enc-btn launch" data-launch-enc="${esc(id)}" title="Lancer la rencontre (invoque tout + initiative)">▶</button>
       <button class="enc-btn del" data-del-enc="${esc(id)}" title="Supprimer">✕</button>
@@ -3016,7 +3296,7 @@ function createMonster() {
   const avatar= document.getElementById('mf-avatar').value.trim() || 'goblin';
   if (!name) { document.getElementById('mf-name').focus(); return; }
 
-  const id = 'monster-' + (++monsterCounter);
+  const id = idCreature('monster-', ++monsterCounter);
   localMonsters[id] = { id, name, avatar, hpMax:hp, hp, ac, initiative:init, conditions:[] };
 
   ['mf-name','mf-hp','mf-ac','mf-init','mf-avatar'].forEach(i => { document.getElementById(i).value = ''; });
@@ -3471,9 +3751,9 @@ function attachPlayerPanelEvents(panel, key, username, charId) {
    Seuls diffèrent le store, le préfixe d'ID, et deux libellés (AC/CA, mort). */
 const ENTITY_KIND = {
   m: { type:'monster',  prefix:'m::', deadLabel:'Éliminé', acLabel:'CA',
-       store:() => localMonsters,    sidebar:() => renderMonsterSidebar(),  nextId:() => 'monster-'  + (++monsterCounter) },
+       store:() => localMonsters,    sidebar:() => renderMonsterSidebar(),  nextId:() => idCreature('monster-', ++monsterCounter) },
   f: { type:'friendly', prefix:'f::', deadLabel:'Down',    acLabel:'AC',
-       store:() => localFriendlies,  sidebar:() => renderFriendlySidebar(), nextId:() => 'friendly-' + (++friendlyCounter) },
+       store:() => localFriendlies,  sidebar:() => renderFriendlySidebar(), nextId:() => idCreature('friendly-', ++friendlyCounter) },
 };
 
 function renderCombatantPanel(panel, key, kind) {
@@ -3721,6 +4001,22 @@ function suitesDegatsJoueur(c, avant, degats, r) {
   return msgs;
 }
 
+/* Regle 2024 : a 0 PV sans etre mort, le personnage est Unconscious ; il se
+   reveille des qu'il regagne un PV (il reste Prone, a la table de le noter).
+   `avant` : ses PV avant le changement. Meme regle sur la fiche du joueur. */
+function suivreInconscience(c, avant) {
+  const pv = parseInt(c.pvActuel) || 0;
+  c.conditions = Array.isArray(c.conditions) ? c.conditions : [];
+  if (avant > 0 && pv <= 0) {
+    c.concentration = '';
+    c.conditions = c.conditions.filter(x => x !== 'Concentrating');
+    if ((parseInt(c.mortEchecs) || 0) < 3 && !c.conditions.includes('Unconscious')) c.conditions.push('Unconscious');
+  } else if (avant <= 0 && pv > 0) {
+    c.mortSucces = 0; c.mortEchecs = 0;
+    c.conditions = c.conditions.filter(x => x !== 'Unconscious');
+  }
+}
+
 function applyHpDelta(username, charId, key, delta) {
   const data = getPlayerData(username);
   if (!data) return;
@@ -3737,9 +4033,9 @@ function applyHpDelta(username, charId, key, delta) {
     if (suites.length) dmToast(`${c.characterName || username} : ${suites.join(' · ')}`, false, 'target');
   } else {
     c.pvActuel = Math.max(0, Math.min(max, avant + delta));
-    /* Revenir au-dessus de 0 remet les jets de mort a zero. */
-    if (avant === 0 && c.pvActuel > 0) { c.mortSucces = 0; c.mortEchecs = 0; }
   }
+  /* Tombe a 0 : inconscient. Revenu au-dessus : reveille, jets de mort a zero. */
+  suivreInconscience(c, avant);
   updatePanel(key);
   renderInitChips();
   schedulePlayerSave(username, data);
@@ -3854,9 +4150,9 @@ function flushPendingPlayerSaves() {
   });
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') flushPendingPlayerSaves();
+  if (document.visibilityState === 'hidden') { flushPendingPlayerSaves(); envoyerEtatEnPartant(); }
 });
-window.addEventListener('pagehide', flushPendingPlayerSaves);
+window.addEventListener('pagehide', () => { flushPendingPlayerSaves(); envoyerEtatEnPartant(); });
 
 /* ══════════════════════════════════════════
    Initiative Tracker
@@ -3966,8 +4262,9 @@ function setCombatantHp(key, hp, temp) {
     const data = getPlayerData(a);
     const c = data?.characters?.[b]?.character;
     if (!c) return null;
-    if ((parseInt(c.pvActuel) || 0) === 0 && hp > 0) { c.mortSucces = 0; c.mortEchecs = 0; }
+    const avant = parseInt(c.pvActuel) || 0;
     c.pvActuel = hp;
+    suivreInconscience(c, avant);
     if (temp !== undefined) c.pvTemp = temp;
     schedulePlayerSave(a, data);
   } else if (kind === 'm') {
@@ -4039,7 +4336,7 @@ function reposLongCommun(c) {
   if ((parseInt(c.exhaustion) || 0) > 0) c.exhaustion = (parseInt(c.exhaustion) || 0) - 1;
   if (c.pacteUtilises !== undefined) c.pacteUtilises = 0;
   c.concentration = '';
-  if (Array.isArray(c.conditions)) c.conditions = c.conditions.filter(x => x !== 'Concentrating');
+  if (Array.isArray(c.conditions)) c.conditions = c.conditions.filter(x => x !== 'Concentrating' && x !== 'Unconscious');
 }
 
 function restCombatant(key, type) {
@@ -4462,6 +4759,7 @@ function addNewCombatants() {
 function renderInitChips() {
   const chips = document.getElementById('init-chips');
   chips.innerHTML = '';
+  majDifficulteCombat();
 
   // Update hp from live data
   const recues = [];
@@ -4684,9 +4982,11 @@ function majBestHint() {
   const hint = document.getElementById('best-hint');
   if (!_bestChoisi) { hint.textContent = ''; return; }
   const xp = _bestChoisi.xp * n;
-  hint.textContent = n > 1
+  const deja = pxMonstres(monstresEnCombat());
+  hint.innerHTML = esc(n > 1
     ? n + ' créatures · ' + xp.toLocaleString('fr-FR') + ' PX au total'
-    : _bestChoisi.xp.toLocaleString('fr-FR') + ' PX';
+    : _bestChoisi.xp.toLocaleString('fr-FR') + ' PX')
+    + (deja.px ? ' · avec le combat en cours : ' : ' ') + difficulteHtml(xp + deja.px, deja.sansFp, niveauxGroupe(true));
 }
 
 /* Ajoute n exemplaires numérotés, chacun avec sa propre initiative. */
@@ -4698,7 +4998,7 @@ function ajouterDepuisBestiaire() {
 
   const pris = nomsCreatures();
   for (let i = 1; i <= n; i++) {
-    const id  = 'monster-' + (++monsterCounter);
+    const id  = idCreature('monster-', ++monsterCounter);
     const nom = nomLibre(n > 1 ? m.name + ' ' + i : m.name, pris);
     pris.add(nom);
     localMonsters[id] = {
@@ -6154,8 +6454,10 @@ async function commitDrawerSave() {
     body.querySelectorAll('[data-field][data-modifie]').forEach(el => {
       const f = el.dataset.field;
       const v = el.value;
+      const pvAvant = parseInt(c.pvActuel) || 0;
       if (f === 'name_slot') slot.name = v;
       else c[f] = el.type === 'number' ? (parseFloat(v) || 0) : v;
+      if (f === 'pvActuel') suivreInconscience(c, pvAvant);
       ecrits.push(el);
     });
   } else {

@@ -371,46 +371,46 @@ const STARTING_EQUIP = {
    ════════════════════════════════════════════════════════════ */
 const GENERAL_FEATS = {
   'Ability Score Improvement': { asi:false, prereq:'', desc:"Increase one ability score by 2, or two ability scores by 1 each (max 20). Can be taken multiple times." },
-  'Actor':              { asi:true, abil:'CHA', prereq:'CHA 13+', desc:"Advantage on Deception and Performance checks when trying to pass yourself off as someone else. You can mimic a voice or sound you've heard (Insight vs your Deception to detect)." },
-  'Athlete':            { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Standing up from Prone costs only 5 ft of movement. You can Climb without extra movement cost, and make a running Long/High Jump after moving only 5 ft." },
-  'Charger':            { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"When you take the Dash action, you can make one melee attack as a Bonus Action: +1d8 damage if you moved 10+ ft straight, or push the target 10 ft." },
-  'Chef':               { asi:true, abil:'CON or SAG', prereq:'CON or SAG 13+', desc:"Proficiency with Cook's Utensils. Short Rest: cook a meal for up to 4+PB creatures, each regains 1d8 extra HP. Long Rest: bake PB treats granting 1d8 Temp HP each." },
-  'Crossbow Expert':    { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"Ignore the Loading property of crossbows. Being within 5 ft of an enemy doesn't impose Disadvantage on your ranged attacks. When you use the Attack action with a one-handed weapon, you can attack with a Hand Crossbow as a Bonus Action." },
-  'Crusher':            { asi:true, abil:'FOR or CON', prereq:'FOR or CON 13+', desc:"Once per turn when you deal Bludgeoning damage, move the target 5 ft. On a Critical Hit, attacks against that creature have Advantage until your next turn." },
-  'Defensive Duelist':  { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"Reaction when hit by a melee attack while wielding a Finesse weapon: add your Proficiency Bonus to AC, possibly causing the attack to miss." },
-  'Dual Wielder':       { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"+1 AC while wielding a Melee weapon in each hand. You can use two-weapon fighting even with non-Light weapons. You can draw or stow two weapons at once." },
-  'Durable':            { asi:true, abil:'CON', prereq:'CON 13+', desc:"When you roll a Hit Die to regain HP, the minimum equals twice your CON modifier (min 2). As a Bonus Action, spend a Hit Die to regain HP (PB times/Long Rest)." },
-  'Elemental Adept':    { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Choose a damage type (Acid, Cold, Fire, Lightning, Thunder). Your spells ignore Resistance to it, and treat any 1 on a damage die as a 2." },
+  'Actor':              { asi:true, abil:'CHA', prereq:'CHA 13+', desc:"While disguised as a real or fictional person, you have Advantage on CHA (Deception or Performance) checks to pass as that person. You can mimic the sounds of other creatures, speech included; a listener sees through it with a WIS (Insight) check against DC 8 + your CHA modifier + Proficiency Bonus." },
+  'Athlete':            { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"You gain a Climb Speed equal to your Speed. Standing up from Prone costs only 5 ft of movement, and you can make a running Long or High Jump after moving only 5 ft." },
+  'Charger':            { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"When you take the Dash action, your Speed increases by 10 ft for it. Once per turn, if you move 10+ ft straight toward a target right before hitting it with a melee attack of the Attack action, either deal 1d8 more damage or push it up to 10 ft (no more than one size larger than you)." },
+  'Chef':               { asi:true, abil:'CON or SAG', prereq:'', desc:"Proficiency with Cook's Utensils. Short Rest: cook for up to 4 + Proficiency Bonus creatures; each one that spends Hit Dice regains 1d8 more HP. With 1 hour of work or on a Long Rest, make treats equal to your Proficiency Bonus (they last 8 hours): a Bonus Action to eat one gives Temporary HP equal to your Proficiency Bonus." },
+  'Crossbow Expert':    { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"You ignore the Loading property of crossbows and can load one without a free hand. Being within 5 ft of an enemy doesn't impose Disadvantage on your crossbow attacks. The extra attack of the Light property adds your ability modifier to its damage when made with a Light crossbow." },
+  'Crusher':            { asi:true, abil:'FOR or CON', prereq:'', desc:"Once per turn when you hit with an attack that deals Bludgeoning damage, move the target 5 ft (no more than one size larger than you). When you score a Critical Hit that deals Bludgeoning damage, attacks against the target have Advantage until the start of your next turn." },
+  'Defensive Duelist':  { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"While holding a Finesse weapon, take a Reaction when a melee attack hits you: add your Proficiency Bonus to your AC against melee attacks, that one included, until the start of your next turn." },
+  'Dual Wielder':       { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"When you take the Attack action and attack with a Light weapon, you can make one extra attack as a Bonus Action with a different Melee weapon that isn't Two-Handed, Light or not. Its damage doesn't include your ability modifier unless negative. You can draw or stow two such weapons when you could handle only one." },
+  'Durable':            { asi:true, abil:'CON', prereq:'', desc:"You have Advantage on Death Saving Throws. As a Bonus Action, you can spend one Hit Die, roll it, and regain that many Hit Points." },
+  'Elemental Adept':    { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Choose a damage type (Acid, Cold, Fire, Lightning, Thunder). Your spells ignore Resistance to it and treat any 1 on their damage dice of that type as a 2. Can be taken again with another type." },
   'Fey-Touched':        { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Learn Misty Step and one level-1 Divination or Enchantment spell. Cast each once per Long Rest without a slot, or with slots." },
-  'Grappler':           { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Advantage on attacks against a creature you're grappling. Grappling doesn't cost extra movement. You can move a grappled creature of your size or smaller at full speed." },
-  'Great Weapon Master':{ asi:true, abil:'FOR', prereq:'FOR 13+', desc:"When you score a Critical Hit or reduce a creature to 0 HP with a Heavy weapon, make one melee attack as a Bonus Action. When you hit with a Heavy weapon, add your Proficiency Bonus to the damage (once per turn)." },
-  'Heavily Armored':    { asi:true, abil:'FOR', prereq:'Medium armor proficiency', desc:"Gain proficiency with Heavy armor." },
-  'Heavy Armor Master': { asi:true, abil:'FOR or CON', prereq:'Heavy armor proficiency', desc:"While wearing Heavy armor, reduce Bludgeoning/Piercing/Slashing damage taken by your Proficiency Bonus." },
-  'Inspiring Leader':   { asi:true, abil:'SAG or CHA', prereq:'SAG or CHA 13+', desc:"After a Rest, give up to 6 creatures (including yourself) Temp HP equal to your PB + your SAG or CHA modifier." },
-  'Keen Mind':          { asi:true, abil:'INT', prereq:'INT 13+', desc:"You always know which way is north and the number of hours until sunrise/sunset. As a Magic action, gain Advantage on your next INT (History/Investigation/Nature/Religion) check (PB/Long Rest)." },
-  'Lightly Armored':    { asi:true, abil:'FOR or DEX', prereq:'', desc:"Gain proficiency with Light armor and Shields." },
-  'Mage Slayer':        { asi:true, abil:'FOR or DEX', prereq:'', desc:"Reaction: when a creature within 5 ft casts a spell, make one melee attack against it. Advantage on saves against spells cast by creatures within 5 ft." },
+  'Grappler':           { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"Once per turn, when you hit with an Unarmed Strike as part of the Attack action, you can both deal damage and Grapple. You have Advantage on attacks against a creature you're grappling, and moving one of your size or smaller costs no extra movement." },
+  'Great Weapon Master':{ asi:true, abil:'FOR', prereq:'STR 13+', desc:"When you hit with a Heavy weapon as part of the Attack action on your turn, add your Proficiency Bonus to the damage. Right after you score a Critical Hit or reduce a creature to 0 HP with a Melee weapon, you can make one attack with the same weapon as a Bonus Action." },
+  'Heavily Armored':    { asi:true, abil:'FOR or CON', prereq:'Medium armor training', desc:"You gain training with Heavy armor." },
+  'Heavy Armor Master': { asi:true, abil:'FOR or CON', prereq:'Heavy armor training', desc:"When an attack hits you while you're wearing Heavy armor, its Bludgeoning, Piercing and Slashing damage is reduced by your Proficiency Bonus." },
+  'Inspiring Leader':   { asi:true, abil:'SAG or CHA', prereq:'WIS or CHA 13+', desc:"When you finish a Short or Long Rest, up to six allies within 30 ft who witness your performance (you can be one of them) gain Temporary HP equal to your character level + the modifier of the ability you increased with this feat." },
+  'Keen Mind':          { asi:true, abil:'INT', prereq:'INT 13+', desc:"Choose Arcana, History, Investigation, Nature or Religion: you gain proficiency in it, or Expertise if you were already proficient. You can take the Study action as a Bonus Action." },
+  'Lightly Armored':    { asi:true, abil:'FOR or DEX', prereq:'', desc:"You gain training with Light armor and Shields." },
+  'Mage Slayer':        { asi:true, abil:'FOR or DEX', prereq:'', desc:"When you damage a creature that is concentrating, it has Disadvantage on the save to maintain Concentration. When you fail an INT, WIS or CHA save, you can succeed instead — once per Short or Long Rest." },
   'Martial Weapon Training': { asi:true, abil:'FOR or DEX', prereq:'', desc:"Gain proficiency with Martial weapons." },
-  'Medium Armor Master':{ asi:true, abil:'FOR or DEX', prereq:'Medium armor proficiency', desc:"Wearing Medium armor doesn't impose Disadvantage on Stealth, and you can add 3 (instead of 2) to your AC from DEX." },
-  'Moderately Armored': { asi:true, abil:'FOR or DEX', prereq:'Light armor proficiency', desc:"Gain proficiency with Medium armor." },
-  'Mounted Combatant':  { asi:true, abil:'FOR, DEX or SAG', prereq:'', desc:"Advantage on melee attacks against unmounted creatures smaller than your mount. Your mount takes no damage on a successful DEX save (half on failure). You can force an attack targeting your mount to target you instead." },
-  'Observant':          { asi:true, abil:'INT or SAG', prereq:'INT or SAG 13+', desc:"As a Bonus Action, make a WIS (Perception) or INT (Investigation) check (PB/Long Rest). You can read lips if you can see a creature's mouth and know the language." },
-  'Piercer':            { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Once per turn when you deal Piercing damage, reroll one damage die. On a Critical Hit, roll one additional damage die." },
-  'Poisoner':           { asi:true, abil:'DEX or INT', prereq:'', desc:"Proficiency with the Poisoner's Kit. Apply poison as a Bonus Action. Your poisons ignore Resistance to Poison. Craft doses that deal 2d8 Poison damage (CON save DC 14 or Poisoned)." },
-  'Polearm Master':     { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Bonus Action: attack with the opposite end of a Quarterstaff/Spear/Glaive/Halberd/Pike (1d4 Bludgeoning). Opportunity attack when a creature enters your reach with these weapons." },
-  'Resilient':          { asi:true, abil:'choice', prereq:'', desc:"Increase one ability score by 1 and gain proficiency in saving throws using that ability." },
-  'Ritual Caster':      { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting', desc:"Gain a ritual book with two level-1 ritual spells from a chosen class list. You can add more rituals found in your adventures." },
-  'Sentinel':           { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"When you hit with an Opportunity Attack, the creature's Speed becomes 0 for the turn. Creatures provoke Opportunity Attacks even if they Disengage. Reaction: attack a creature within 5 ft that attacks a target other than you." },
-  'Sharpshooter':       { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"Attacking at Long Range doesn't impose Disadvantage. Your ranged attacks ignore Half and Three-Quarters Cover. When you hit with a ranged weapon, add your Proficiency Bonus to damage (once per turn)." },
-  'Shield Master':      { asi:true, abil:'FOR', prereq:'Shield proficiency', desc:"Bonus Action: shove a creature within 5 ft with your Shield. Add your Shield's AC bonus to DEX saves against effects targeting only you. Reaction: take no damage on a successful DEX save." },
-  'Skulker':            { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"You can Hide when only Lightly Obscured. Missing with a ranged attack doesn't reveal your position. Dim light doesn't impose Disadvantage on Perception checks." },
-  'Slasher':            { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Once per turn when you deal Slashing damage, reduce the target's Speed by 10 ft. On a Critical Hit, the target has Disadvantage on attacks until your next turn." },
-  'Speedy':             { asi:true, abil:'DEX or CON', prereq:'DEX or CON 13+', desc:"Your Speed increases by 10 ft. Difficult Terrain doesn't slow your Dash. Opportunity attacks against you have Disadvantage when you Dash." },
-  'Spell Sniper':       { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Your attack-roll spells have double range and ignore Half and Three-Quarters Cover. Learn one attack cantrip." },
+  'Medium Armor Master':{ asi:true, abil:'FOR or DEX', prereq:'Medium armor training', desc:"While wearing Medium armor, you can add up to 3 (instead of 2) to your AC from DEX if your DEX is 16 or higher." },
+  'Moderately Armored': { asi:true, abil:'FOR or DEX', prereq:'Light armor training', desc:"You gain training with Medium armor." },
+  'Mounted Combatant':  { asi:true, abil:'FOR, DEX or SAG', prereq:'', desc:"While mounted, you have Advantage on attacks against unmounted creatures within 5 ft of your mount that are at least one size smaller than it. While you ride it, your mount takes no damage on a successful DEX save for half damage, and half on a failure. You can make an attack that hits your mount hit you instead. None of this works while Incapacitated." },
+  'Observant':          { asi:true, abil:'INT or SAG', prereq:'INT or WIS 13+', desc:"Choose Insight, Investigation or Perception: you gain proficiency in it, or Expertise if you were already proficient. You can take the Search action as a Bonus Action." },
+  'Piercer':            { asi:true, abil:'FOR or DEX', prereq:'', desc:"Once per turn when you hit with an attack that deals Piercing damage, you can reroll one of its damage dice and must use the new roll. When you score a Critical Hit that deals Piercing damage, roll one additional damage die." },
+  'Poisoner':           { asi:true, abil:'DEX or INT', prereq:'', desc:"Your Poison damage ignores Resistance. Proficiency with the Poisoner's Kit: 1 hour of work and 50 GP make doses equal to your Proficiency Bonus. Bonus Action to coat a weapon or piece of ammunition for 1 minute or until it deals damage: the target makes a CON save (DC 8 + the modifier of the ability this feat increased + Proficiency Bonus) or takes 2d8 Poison damage and is Poisoned until the end of your next turn." },
+  'Polearm Master':     { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"Applies to a Quarterstaff, a Spear, or a weapon with both Heavy and Reach. Right after attacking with one as part of the Attack action, Bonus Action: a melee attack with its other end (1d4 Bludgeoning). While holding one, Reaction: a melee attack against a creature that enters your reach with it." },
+  'Resilient':          { asi:true, abil:'choice', prereq:'', desc:"Choose an ability whose saving throws you aren't proficient in: increase it by 1 and gain proficiency in its saving throws." },
+  'Ritual Caster':      { asi:true, abil:'INT, SAG or CHA', prereq:'INT, WIS or CHA 13+', desc:"Choose level 1 Ritual spells equal to your Proficiency Bonus (one more each time it goes up): they are always prepared, and you can cast them with your slots. Once per Long Rest, you can cast a prepared Ritual spell with its normal casting time, without a slot." },
+  'Sentinel':           { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"Right after a creature within 5 ft of you takes the Disengage action or hits a target other than you, you can make an Opportunity Attack against it. A creature you hit with an Opportunity Attack has a Speed of 0 for the rest of the turn." },
+  'Sharpshooter':       { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"With Ranged weapons: your attacks ignore Half and Three-Quarters Cover, long range doesn't impose Disadvantage, and neither does being within 5 ft of an enemy." },
+  'Shield Master':      { asi:true, abil:'FOR', prereq:'Shield training', desc:"Once per turn, when you hit a creature within 5 ft with a Melee weapon as part of the Attack action, you can bash it with your Shield: STR save (DC 8 + your STR modifier + Proficiency Bonus) or it is pushed 5 ft or falls Prone, your choice. While holding a Shield, Reaction: take no damage when you succeed on a DEX save for half damage." },
+  'Skulker':            { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"You have Blindsight out to 10 ft. You have Advantage on DEX (Stealth) checks to Hide during combat. Missing with an attack while hidden doesn't reveal your location." },
+  'Slasher':            { asi:true, abil:'FOR or DEX', prereq:'', desc:"Once per turn when you hit with an attack that deals Slashing damage, you can reduce the target's Speed by 10 ft until the start of your next turn. When you score a Critical Hit that deals Slashing damage, the target has Disadvantage on attacks until the start of your next turn." },
+  'Speedy':             { asi:true, abil:'DEX or CON', prereq:'DEX or CON 13+', desc:"Your Speed increases by 10 ft. When you Dash, Difficult Terrain costs you no extra movement for the rest of the turn. Opportunity Attacks against you have Disadvantage." },
+  'Spell Sniper':       { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Your spell attacks ignore Half and Three-Quarters Cover, and being within 5 ft of an enemy doesn't impose Disadvantage on them. Spells that need an attack roll and have a range of 10+ ft gain 60 ft of range." },
   'Shadow-Touched':     { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Learn Invisibility and one level-1 Illusion or Necromancy spell. Cast each once per Long Rest without a slot, or with slots." },
-  'Telekinetic':        { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Learn Mage Hand (invisible, cast without components). Bonus Action: telekinetically shove a creature 5 ft (STR save)." },
-  'Telepathic':         { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Speak telepathically to any creature within 60 ft that understands a language. You always have Detect Thoughts prepared — cast once per Long Rest without a slot." },
-  'War Caster':         { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Advantage on CON saves to maintain Concentration. Perform somatic components with weapons/shield in hand. Cast a spell (1 action, targeting one creature) instead of an Opportunity Attack." },
+  'Telekinetic':        { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Learn Mage Hand: cast it without Verbal or Somatic components, make the hand Invisible if you like, and add 30 ft to its range. Bonus Action: shove a creature you can see within 30 ft — STR save (DC 8 + the modifier of the ability this feat increased + Proficiency Bonus) or it moves 5 ft toward or away from you." },
+  'Telepathic':         { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Speak telepathically to any creature you can see within 60 ft, in a language you know; it understands only if it knows that language, and can't answer this way. You always have Detect Thoughts prepared — cast it once per Long Rest without a slot or components, or with slots." },
+  'War Caster':         { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Advantage on CON saves to maintain Concentration. Perform Somatic components with weapons or a Shield in hand. When a creature leaves your reach, you can take a Reaction to cast a spell at it instead of an Opportunity Attack (casting time of one action, targeting only that creature)." },
   'Weapon Master':      { asi:true, abil:'FOR or DEX', prereq:'', desc:"You gain the Mastery property for one kind of weapon you're proficient with; you can change it on a Long Rest." },
   /* ── Arcana Unleashed (2026) ──
      Les huit « Adept » couvrent les huit ecoles de magie : memes sorts
@@ -431,6 +431,73 @@ const GENERAL_FEATS = {
   'Magic Connoisseur':  { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+, Magic Initiate', desc:"Choose a level-1 and a level-2 spell from your Magic Initiate list: they are always prepared and each can be cast once per Long Rest without a slot. You can swap one of them whenever you gain a level." },
   'Spell Resistant':    { asi:true, abil:'DEX or CON', prereq:'Level 4+', desc:"Resistance to Necrotic, Psychic, Radiant or Thunder damage (your choice). When you would fail a save against a spell or magical effect, add 1d6 to the roll (PB times per Long Rest)." },
   'Spell Subterfuge':   { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+, Spellcasting/Pact Magic', desc:"After casting a spell with the Magic action using a slot, take both Dash and Hide as one Bonus Action (the feat's ability modifier, times per Long Rest). Casting with a Verbal component or a spell attack doesn't end your Invisible condition if you end your turn with Three-Quarters or Total Cover." },
+  'Skill Expert':       { asi:true, abil:'choice', prereq:'Level 4+', desc:"Gain proficiency in one skill, and Expertise in one skill you are proficient in." },
+
+  /* ── Forgotten Realms: Heroes of Faerûn ── */
+  'Cold Caster':        { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+', desc:"Learn Ray of Frost (or another Wizard cantrip if you know it). Once per turn when your attack roll deals Cold damage, the target subtracts 1d4 from its next save before the end of your next turn." },
+  'Dragonscarred':      { asi:true, abil:'CON or CHA', prereq:'Level 4+, Cult of the Dragon Initiate', desc:"Resistance to Acid, Cold, Fire, Lightning or Poison damage (choose once). When you deal damage with the Attack or Magic action, you can use Dragon's Terror as a Bonus Action that turn." },
+  'Enclave Magic':      { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+, Emerald Enclave Fledgling', desc:"Advantage on Influence checks with Beasts. Beast Sense is always prepared, castable once per Long Rest without a slot or Concentration." },
+  'Fairy Trickster':    { asi:true, abil:'DEX or CHA', prereq:'Level 4+', desc:"When you Disengage, Difficult Terrain costs you nothing extra that turn. When you hit (PB times per Long Rest), the target makes a WIS save (DC 8 + the feat's ability + PB) or has Disadvantage on saves until the end of your next turn." },
+  'Genie Magic':        { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+', desc:"Magic action, once per Long Rest: cast any level-1 Sorcerer spell that takes an action, as if with a level-2 slot from level 11 and a level-3 slot from level 17." },
+  'Harper Teamwork':    { asi:true, abil:'DEX or CHA', prereq:'Level 4+, Harper Agent', desc:"When you Help an ally's attack, the enemy also has Disadvantage on its first save before your next turn. When you save out of being Frightened or Paralyzed, end the same condition on one ally within 30 ft." },
+  'Lordly Resolve':     { asi:true, abil:'FOR or CHA', prereq:"Level 4+, Lords' Alliance Agent", desc:"Bonus Action, once per Long Rest: up to three creatures within 60 ft can stand up with a Reaction, and for 1 minute they can't be possessed, Charmed or Frightened (Advantage on new saves if they already are)." },
+  'Mythal-Touched':     { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+', desc:"Reaction when a spell attack hits you or you fail a save against a spell (PB times per Long Rest): roll a d20 for a mythal effect — 1–2 Force burst within 15 ft; 3–7 telepathic link with the caster; 8–10 reversed gravity around you; 11–13 you and the caster risk being Stunned; 14–17 +2 AC for 1 minute; 18–19 fires near the caster; 20 the spell fizzles. Saves: DC 8 + the feat's ability + PB." },
+  "Order's Resilience": { asi:true, abil:'FOR, SAG or CHA', prereq:'Level 4+, Tyro of the Gauntlet', desc:"Standing up from Prone costs only 5 ft. While neither of you is Incapacitated, you and an ally within 5 ft have Advantage on STR saves." },
+  'Purple Dragon Commandant': { asi:true, abil:'FOR or DEX', prereq:'Level 4+, Purple Dragon Rook or Martial weapon proficiency', desc:"Bonus Action (PB times per Long Rest): an ally within 30 ft gains 2d6 + the feat's ability modifier Temp HP. Advantage on attack rolls while you are Bloodied." },
+  'Spellfire Adept':    { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+, Spellfire Spark or Spellcasting/Pact Magic', desc:"Once per turn when your spell deals Radiant damage, spend up to two Hit Dice and add them to one damage roll. Your Radiant damage ignores Resistance." },
+  'Street Justice':     { asi:true, abil:'FOR or DEX', prereq:'Level 4+', desc:"Allies have Advantage on attacks against a creature you grapple. Add your Proficiency Bonus to the DC to escape your Chain, Manacles or Rope. A Hostile creature's attitude doesn't hinder your Intimidation checks." },
+  'Zhentarim Tactics':  { asi:true, abil:'DEX or CHA', prereq:'Level 4+, Zhentarim Ruffian', desc:"Right after a creature within 5 ft hits you in melee, you can make an Opportunity Attack against it. On a Long Rest, gain Expertise in one of your skills until the next one." },
+
+  /* ── Eberron: Forge of the Artificer ── */
+  'Potent Dragonmark':  { asi:true, abil:'CON, INT, SAG or CHA', prereq:'Level 4+, any Dragonmark feat', desc:"The +1 goes to your Dragonmark's spellcasting ability. The spells your mark adds to your list are always prepared, and you gain one slot (half your level rounded up, maximum 5; back on a Short or Long Rest) that only casts your mark's spells." },
+  'Greater Aberrant Mark': { asi:true, abil:'CON', prereq:'Level 4+, Aberrant Dragonmark', desc:"Your mark's bonus to CON saves becomes 1d6 and comes back on a Short Rest too. When you cast a cantrip (PB times per Long Rest), spend one or two Hit Dice: gain that roll + CON mod in Temp HP, and a creature within 30 ft takes the roll in Force damage." },
+  'Greater Mark of Detection': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Detection', desc:"Your mark's 1d4 becomes 1d6. When you cast See Invisibility with the mark, one creature within 30 ft benefits too." },
+  'Greater Mark of Finding': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Finding', desc:"Your mark's 1d4 becomes 1d6. When you cast Hunter's Mark with the mark, its range doubles and the target can't benefit from being Invisible." },
+  'Greater Mark of Handling': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Handling', desc:"Your mark's 1d4 becomes 1d6. When you hit a target within 5 ft of your mount, the mount can use its Reaction to move or attack once. Magic action (PB times per Long Rest): a Beast or Monstrosity within 30 ft makes a WIS save (DC 8 + WIS mod + PB) or is Frightened until your next turn." },
+  'Greater Mark of Healing': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Healing', desc:"Your mark's 1d4 becomes 1d6. Cast Cure Wounds with the mark PB times per Long Rest, and treat any 1 or 2 on its dice as a 3." },
+  'Greater Mark of Hospitality': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Hospitality', desc:"Your mark's 1d4 becomes 1d6. Once per Long Rest, Purify Food and Drink can instead remove 1 Exhaustion level from creatures of your choice within 30 ft and give them PB + your INT, WIS or CHA modifier in Temp HP." },
+  'Greater Mark of Making': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Making', desc:"Your mark's 1d4 becomes 1d6. Magic Weapon cast with the mark is its level-3 version." },
+  'Greater Mark of Passage': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Passage', desc:"Your mark's 1d4 becomes 1d6. When you cast Misty Step with the mark, up to two willing creatures within 30 ft can use their Reaction to teleport 30 ft as well." },
+  'Greater Mark of Scribing': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Scribing', desc:"Your mark's 1d4 becomes 1d6. Once per Long Rest, Comprehend Languages also covers up to three willing creatures within 30 ft, and you can all speak by telepathy within 1 mile of each other." },
+  'Greater Mark of Sentinel': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Sentinel', desc:"Your mark's 1d4 becomes 1d6. When you swap places to protect a creature, make one weapon attack or Unarmed Strike in the same Reaction." },
+  'Greater Mark of Shadow': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Shadow', desc:"Your mark's 1d4 becomes 1d6. Invisibility cast with the mark is its level-3 version." },
+  'Greater Mark of Storm': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Storm', desc:"Your mark's 1d4 becomes 1d6. When you cast Gust of Wind with the mark, you have a Fly Speed of 60 ft while it lasts." },
+  'Greater Mark of Warding': { asi:true, abil:'choice', prereq:'Level 4+, Mark of Warding', desc:"Your mark's 1d4 becomes 1d6. Reaction (PB times per Long Rest): impose Disadvantage on an attack against you or a creature within 30 ft." },
+
+  /* ── Astarion's Book of Hungers ── */
+  'Bloodlust':          { asi:true, abil:'FOR, DEX or CON', prereq:'Level 4+', desc:"Treat a 1 or 2 on Hit Dice you spend to heal as a 3. Once per turn when you hit a Bloodied creature that isn't a Construct or Undead (PB times per Long Rest), spend a Hit Die and regain it + CON mod." },
+  'Bomber':             { asi:true, abil:'DEX', prereq:'Level 4+', desc:"Throw vials and flasks up to 40 ft with the Attack action. Long range doesn't give Disadvantage with Thrown weapons." },
+  'Cloying Mists':      { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+', desc:"Fog Cloud is always prepared, castable once per Long Rest without a slot. Your Fog Cloud puts out nonmagical flames and slows creatures other than your allies by 5 ft." },
+  'Delicious Pain':     { asi:true, abil:'choice', prereq:'Level 4+', desc:"Reaction right after you take Bludgeoning, Piercing or Slashing damage (once per Short or Long Rest): Resistance to all three until the start of your next turn." },
+  'Light Bringer':      { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+', desc:"Learn Light (or another Cleric cantrip if you know it); once per Long Rest its light can be sunlight. Bonus Action in sunlight (once per Short or Long Rest): spend a Hit Die and regain that many HP." },
+  'Love Bites':         { asi:true, abil:'choice', prereq:'Level 4+', desc:"Bonus Action right after you damage a creature with a Melee weapon or Unarmed Strike (once per Short or Long Rest): it is Charmed until your next turn, or until you or your allies damage it." },
+  'Putrefy':            { asi:true, abil:'choice', prereq:'Level 4+', desc:"When you deal Necrotic damage (once per Short or Long Rest), one creature that takes it is Poisoned until the start of your next turn." },
+  'Rebuke':             { asi:true, abil:'choice', prereq:'Level 4+', desc:"When you deal Radiant damage (once per Short or Long Rest), one Huge or smaller creature that takes it falls Prone." },
+  'Treacherous Allure': { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+', desc:"Charm Person is always prepared, castable once per Long Rest without a slot. Advantage on attack rolls against Charmed creatures." },
+  'Vampire-Touched':    { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+', desc:"Spider Climb and one level-1 Enchantment or Illusion spell are always prepared, each castable once per Long Rest without a slot (Spider Climb on yourself only that way)." },
+
+  /* ── D&D: World of Warcraft ── */
+  'Clearcasting':       { asi:true, abil:'INT', prereq:'Level 4+', desc:"Reaction when you score a Critical Hit with a spell attack: cast a cantrip that takes an action. Treat any 1 on your spells' Force damage dice as a 2." },
+  'Elusive Brawler':    { asi:true, abil:'DEX or SAG', prereq:'Level 4+, DEX and WIS 13+', desc:"When you take damage, you can use your Reaction to take the Dodge action." },
+  'Enveloping Mist':    { asi:true, abil:'DEX or SAG', prereq:'Level 4+, DEX and WIS 13+', desc:"When you heal a creature, note one of the dice you rolled. Before the start of its next turn, your Reaction can reduce the damage of one hit on it by that number; otherwise it gains that many Temp HP at the start of its turn." },
+  'Fingers of Frost':   { asi:true, abil:'INT', prereq:'Level 4+', desc:"Your spells ignore Resistance to Cold damage. A Restrained creature takes extra Cold damage from you equal to your Proficiency Bonus in d4s." },
+  'Fists of Fury':      { asi:true, abil:'DEX or SAG', prereq:'Level 4+, DEX and WIS 13+', desc:"Treat any 1 on the damage dice of Unarmed Strikes and Light weapons as a 2. Your Unarmed Strikes deal +1 damage for each melee hit you already landed on that creature this turn." },
+  'Hot Streak':         { asi:true, abil:'INT', prereq:'Level 4+', desc:"Your spells ignore Resistance to Fire damage and set the creatures they burn on fire. Fire damage on a creature already burning adds 1d4 to its burning damage." },
+  'Inscription Adept':  { asi:true, abil:'INT, SAG or CHA', prereq:"Level 4+, Calligrapher's Supplies, Cartographer's Tools or Painter's Supplies", desc:"Illusory Script is always prepared, castable once per Long Rest without a slot. So are Glyph of Warding once your Proficiency Bonus is +3, and Symbol at +5." },
+  'Stagger and Sway':   { asi:true, abil:'DEX or SAG', prereq:'Level 4+, DEX and WIS 13+', desc:"When you take damage, reduce it by your DEX modifier (minimum 1) and add a d6 to a pool. At the end of your turn, roll the whole pool and take that much Force damage. Bonus Action: remove as many dice as your WIS modifier." },
+
+  /* ── D&D Beyond Drops (mai à novembre 2026) ── */
+  'Fey Sentinel':       { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+, Fey Pact', desc:"Reaction when an attack misses you (once per Short or Long Rest): be Invisible until your next turn. When you Dash, you can teleport half your Speed instead of the extra movement. Entangle (and Plant Growth from level 5) is always prepared, each castable once per Long Rest without a slot." },
+  'Fey Tormentor':      { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+, Fey Pact', desc:"Bonus Action (PB times per Long Rest): a creature within 60 ft makes a WIS save (DC 8 + the feat's ability + PB) or has −10 ft Speed and −2 AC until your next turn. Hex (and Bestow Curse from level 5) is always prepared, each castable once per Long Rest without a slot." },
+  'Infernal Bulwark':   { asi:true, abil:'CON or CHA', prereq:'Level 4+, Infernal Pact', desc:"Without armor or Shield, your base AC is 10 + DEX + the feat's ability modifier. Armor of Agathys is always prepared, castable once per Long Rest without a slot at level 2 with Fire damage. Reaction when you succeed on a save forced by a creature within 60 ft (PB times per Long Rest): deal it 1d10 Fire damage." },
+  'Infernal Dragoon':   { asi:true, abil:'CON or CHA', prereq:'Level 4+, Infernal Pact', desc:"Magic action: creatures of your choice within 30 ft make a CHA save (DC 8 + the feat's ability + PB) or are Frightened until the end of their next turn; a success makes them immune for 24 h. Add the feat's ability modifier to a d20 Test (PB times per Long Rest). Magic Weapon is always prepared, castable once per Long Rest without a slot for 8 hours." },
+  'Shifting Combatant': { asi:true, abil:'FOR or DEX', prereq:'Level 4+, Weapon Mastery', desc:"When your Push mastery drives a creature into a Large or smaller one, both make a DEX save (DC 8 + the feat's ability + PB) or take 1d10 Bludgeoning. After a Long Jump that lands within 5 ft of two or more enemies, attacks against you have Disadvantage until your next turn." },
+  'Tactical Combatant': { asi:true, abil:'FOR or DEX', prereq:'Level 4+, STR or DEX 13+', desc:"When you hit with a weapon, gain Temp HP equal to its damage dice. When you fail an ability check, add 1d6 to it. Each comes back when you roll Initiative or finish a Short or Long Rest." },
+  'Shadow Trapper':     { asi:true, abil:'FOR or SAG', prereq:'Level 4+, Shadow Pact', desc:"Advantage on attacks against creatures inside your Shroud of Shadows. A creature you grapple makes a WIS save (DC 8 + the feat's ability + PB) at the start of its turn or takes Psychic damage equal to half your level + the feat's ability modifier." },
+  'Shadow Weaver':      { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+, Shadow Pact', desc:"Darkness is always prepared, castable once per Long Rest without a slot; you and as many creatures as your Proficiency Bonus see through yours. Bonus Action: change its radius by 5 ft (5 to 25) or move it within 60 ft of you." },
+  'Elysium Diplomat':   { asi:true, abil:'INT, SAG or CHA', prereq:'Level 4+, Upper Planes Pact', desc:"Learn two languages. A Hostile creature's attitude doesn't hinder your Persuasion checks. Reaction when an enemy ends its turn within 5 ft: move half your Speed without provoking Opportunity Attacks." },
+  'Ysgardian Warrior':  { asi:true, abil:'FOR, DEX or CON', prereq:'Level 4+, Upper Planes Pact', desc:"When you become Bloodied (once per Short or Long Rest), you have Advantage on your next attack before the end of your next turn, and it deals extra damage equal to your Proficiency Bonus." },
+
   /* ── Dons epiques ──
      Reserves au niveau 19, d'ou le drapeau. Tous portent un +1 dont le plafond
      monte a 30 et non 20 : c'est applyLevelUp qui lit ce drapeau pour le savoir.
@@ -453,6 +520,29 @@ const GENERAL_FEATS = {
   'Boon of Erupting Spellpower':{ epic:true, asi:true, abil:'INT, SAG or CHA', prereq:'Level 19+, Spellcasting/Pact Magic', desc:"The chosen score can rise to 30. When a spell you cast with a slot deals damage, treat any 1 or 2 on its damage dice as a 3, and creatures damaged by it also have the Prone condition. Once per Initiative roll or Rest." },
   'Boon of Magic School Mastery':{ epic:true, asi:true, abil:'INT, SAG or CHA', prereq:'Level 19+, Spellcasting/Pact Magic', desc:"The chosen score can rise to 30. Pick a school of magic: a level-1 spell from it is always prepared and castable with no slot or components, and a level-7-or-lower spell from it is always prepared and castable once per Long Rest without a slot. Repeatable with a different school." },
   'Boon of the Iron Mind':{ epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. You lose Concentration only if you start another Concentration effect, gain the Petrified or Unconscious condition, or die." },
+
+  /* Forgotten Realms: Heroes of Faerûn */
+  'Boon of Bloodshed':  { epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. When an enemy you see drops to 0 HP, you have Advantage on your next attack before the end of your next turn. Once per turn while you are Bloodied, an attack deals extra damage equal to your Proficiency Bonus." },
+  'Boon of Bountiful Health': { epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. You gain 5 more Temp HP each time you gain any. Hit Dice you spend to heal give their maximum." },
+  'Boon of Communication': { epic:true, asi:true, abil:'INT, SAG or CHA', prereq:'Level 19+', desc:"The chosen score can rise to 30. You understand every spoken, signed or written language, have telepathy 120 ft, and Hostile creatures don't give you Disadvantage on checks to influence them." },
+  'Boon of Desperate Resilience': { epic:true, asi:true, abil:'FOR or CON', prereq:'Level 19+', desc:"The chosen score can rise to 30. While Bloodied, you resist every damage type except Force." },
+  'Boon of Exquisite Radiance': { epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. Creatures you drop to 0 HP can't become Undead. Once per Long Rest, a Radiant damage roll of yours deals its maximum." },
+  'Boon of Fluid Forms': { epic:true, asi:true, abil:'INT, SAG or CHA', prereq:'Level 19+', desc:"The chosen score can rise to 30. Magic action, once per Long Rest: become a Beast, Humanoid or Monstrosity of CR 10 or lower for 1 hour, with Temp HP equal to that form's HP; you keep your mind, HP, proficiencies and spellcasting, and turn back when those Temp HP run out. Whenever shape-shifting gives you Temp HP, you gain 20 more." },
+  "Boon of Fortune's Favor": { epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. When you fail a save, reroll it and use the new roll. Once used, not again until the start of your next turn." },
+  'Boon of Poison Mastery': { epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. Immunity to Poison damage and the Poisoned condition. Once per turn, Poison damage dice you roll against a creature give their maximum." },
+  'Boon of Revelry':    { epic:true, asi:true, abil:'INT, SAG or CHA', prereq:'Level 19+', desc:"The chosen score can rise to 30. Otto's Irresistible Dance is always prepared, castable once per Long Rest without a slot; yours needs no components, damage doesn't break its Concentration, and creatures it charms can't cast spells with Verbal components." },
+  'Boon of Terror':     { epic:true, asi:true, abil:'CHA', prereq:'Level 19+', desc:"The score can rise to 30. Immunity to the Frightened condition; proficiency and Expertise in Intimidation. Reaction when a Frightened creature starts its turn within 60 ft (once per Short or Long Rest): WIS save (DC 8 + CHA mod + PB) or it spends its turn fleeing you." },
+  'Boon of the Bright Sun': { epic:true, asi:true, abil:'CON, SAG or CHA', prereq:'Level 19+', desc:"The chosen score can rise to 30. Bonus Action: shed sunlight in a 30-ft Emanation that dispels magical Darkness it touches, until you dismiss it or are Incapacitated. At the start of your turns, you and allies you see in it gain 10 Temp HP." },
+  'Boon of the Furious Storm': { epic:true, asi:true, abil:'INT, SAG or CHA', prereq:'Level 19+, Spellcasting/Pact Magic', desc:"The chosen score can rise to 30. Resistance to Lightning and Thunder damage, Immunity while Bloodied. Creatures have Disadvantage on saves against your spells that deal either." },
+  'Boon of the Soul Drinker': { epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. Resistance to Cold and Necrotic damage. Reaction when an enemy within 120 ft drops to 0 HP (once per Short or Long Rest): regain 50 HP." },
+
+  /* Astarion's Book of Hungers */
+  'Boon of Blazing Dawn': { epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. Immunity to Radiant damage. Your weapon hits can deal Radiant damage instead of their normal type; once per turn, one that does makes you shed sunlight 30 ft (and Dim Light 30 ft more) until your next turn." },
+  'Boon of Looming Shadows': { epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. When you take the Attack action, your Melee weapons gain 10 ft of reach until the end of your turn. Bonus Action to Dodge." },
+  'Boon of Misty Escape': { epic:true, asi:true, abil:'INT, SAG or CHA', prereq:'Level 19+', desc:"The chosen score can rise to 30. When you would drop to 0 HP (once per Long Rest), drop to 1 instead and cast Gaseous Form on yourself without a slot: Fly Speed 20 ft and 10 HP back at the start of each of your turns." },
+
+  /* Eberron: Forge of the Artificer */
+  'Boon of Siberys':    { epic:true, asi:true, abil:'choice', prereq:'Level 19+', desc:"The chosen score can rise to 30. One Sorcerer spell of level 8 or lower, or one Siberys spell, is always prepared and castable once per Short or Long Rest without a slot or components. Siberys spells: Animal Shapes, Control Weather, Demiplane, Heroes' Feast, Maze, Mind Blank, Plane Shift, Project Image, Regenerate, Symbol, Teleport, True Seeing." },
 };
 /** Fiche d'un don, sous une seule forme qu'il soit general, epique ou
     d'origine. Les dons d'origine n'ont ni +1 de caracteristique ni prerequis :
@@ -463,6 +553,8 @@ function ficheDon(nom) {
   if (GENERAL_FEATS[nom]) return { ...GENERAL_FEATS[nom], origine: false };
   if (typeof ORIGIN_FEATS !== 'undefined' && ORIGIN_FEATS[nom] !== undefined)
     return { asi: false, abil: '', prereq: '', desc: ORIGIN_FEATS[nom], origine: true };
+  if (typeof AUTRES_DONS !== 'undefined' && AUTRES_DONS[nom])
+    return { asi: false, abil: '', ...AUTRES_DONS[nom], origine: false };
   /* Dons de style de combat (PHB 2024) : prerequis « Fighting Style feature ». */
   const fs = typeof FEATURE_CHOICES !== 'undefined' && FEATURE_CHOICES['Fighting Style'];
   if (fs && fs.options.includes(nom))
@@ -730,7 +822,7 @@ const FEATURE_CHOICES = {
     pick: 1,
     options: ['Archery','Blind Fighting','Defense','Dueling','Great Weapon Fighting',
               'Interception','Protection','Thrown Weapon Fighting','Two-Weapon Fighting',
-              'Unarmed Fighting','Arcane Warrior'],
+              'Unarmed Fighting','Arcane Warrior','Pack Fighting','Prone Fighting'],
     perClassExtra: {
       Paladin: ['Blessed Warrior'],
       Ranger:  ['Druidic Warrior'],
@@ -749,6 +841,8 @@ const FEATURE_CHOICES = {
       'Two-Weapon Fighting':  'Add your ability modifier to the damage of the extra attack made with a Light weapon.',
       'Unarmed Fighting':     'Your Unarmed Strike deals 1d6 + STR Bludgeoning damage, or 1d8 with both hands free. Once per turn, deal 1d4 Bludgeoning damage to a creature you have Grappled.',
       'Arcane Warrior':       'You learn two Wizard cantrips; INT, WIS or CHA is your spellcasting ability for them.',
+      'Pack Fighting':        'Melee damage bonus against a creature that has an ally of yours (not Incapacitated) within 5 ft: half your Proficiency Bonus, or all of it if that ally has this feat too.',
+      'Prone Fighting':       'Being Prone gives you no Disadvantage on your attacks and gives attackers no Advantage against you.',
       'Blessed Warrior':      'You learn two Cleric cantrips; Charisma is your spellcasting ability for them. Paladin only — not a feat.',
       'Druidic Warrior':      'You learn two Druid cantrips; Wisdom is your spellcasting ability for them. Ranger only — not a feat.',
     },
@@ -1100,15 +1194,15 @@ const MULTICLASS_PREREQ = {
    2 compétences, 1 outil et un équipement de départ.
    ════════════════════════════════════════════════════════════ */
 const ORIGIN_FEATS = {
-  'Alert':            "Add your Proficiency Bonus to Initiative. You can swap your Initiative with a willing ally's.",
-  'Crafter':          "Tool proficiency with three Artisan's Tools. 20% discount on nonmagical items. Craft one item from a list during a Long Rest.",
-  'Healer':           "As a Utility action, use a Healer's Kit to let a creature spend a Hit Die: heal that die + its CON modifier (minimum 1). Also restores 1 HP on a 0-HP creature.",
+  'Alert':            "Add your Proficiency Bonus to Initiative. Right after rolling, you can swap your Initiative with a willing ally's in the same combat, unless one of you is Incapacitated.",
+  'Crafter':          "Proficiency with three Artisan's Tools. 20% discount on nonmagical items. On a Long Rest, craft one simple piece of gear tied to tools you're proficient with and have on hand; it falls apart at the end of your next Long Rest.",
+  'Healer':           "Utilize action: spend one use of a Healer's Kit on a creature within 5 ft. It can spend one of its Hit Dice; roll it, and it regains that much + your Proficiency Bonus. When a die you roll to restore HP with this or with a spell shows a 1, you can reroll it once.",
   'Lucky':            "You have Luck Points equal to your Proficiency Bonus (regained on Long Rest). Spend one to gain Advantage on a d20 Test, or to impose Disadvantage on an attack against you.",
   'Magic Initiate':   "Learn 2 cantrips and one level-1 spell from a chosen class list (Cleric, Druid or Wizard). Cast the level-1 spell once per Long Rest for free, or with slots.",
   'Musician':         "Proficiency with three Musical Instruments. After a Rest, give Heroic Inspiration to allies equal to your Proficiency Bonus.",
-  'Savage Attacker':  "Once per turn when you hit with a weapon, you can reroll the damage dice and use either total.",
+  'Savage Attacker':  "Once per turn when you hit with a weapon, roll its damage dice twice and use either roll.",
   'Skilled':          "Proficiency in any combination of three skills or tools of your choice.",
-  'Tavern Brawler':   "Unarmed Strike deals 1d4. Once per turn, deal extra damage equal to your Proficiency Bonus. You can push a creature 5 ft on an Unarmed Strike hit. Proficiency with improvised weapons.",
+  'Tavern Brawler':   "Your Unarmed Strike can deal 1d4 + STR modifier Bludgeoning damage, and you can reroll a 1 on its damage dice. Once per turn, when you hit with one as part of the Attack action, you can both deal damage and push the target 5 ft. Proficiency with improvised weapons.",
   'Tough':            "Your Hit Point maximum increases by twice your character level.",
   /* ── Arcana Unleashed (2026) — un don par faction du livre ── */
   'Arcane Artist':    "Learn Minor Illusion. When you cast an Illusion spell, one ally within 30 ft who can see you gains Heroic Inspiration (once per Long Rest).",
@@ -1121,26 +1215,111 @@ const ORIGIN_FEATS = {
   'Familiar Friend':  "You always have Find Familiar prepared and can cast it once per Long Rest without a slot or Material components.",
   'Portal Jumper':    "Resistance to Necrotic, Psychic or Radiant damage (your choice). Spend 15 ft of movement to teleport 15 ft (PB times per Long Rest, once per turn).",
   'Transmuted Anatomy':"+5 ft Speed. Advantage on saves against forced shape-shifting, and a Reaction to add 1d4 to a failed CON save (PB times per Long Rest).",
+  /* ── Forgotten Realms: Heroes of Faerûn ── */
+  'Cult of the Dragon Initiate': "You know Draconic (or another language if you already did). Magic action: a creature within 30 ft makes a WIS save (DC 8 + WIS mod + PB) or is Frightened until the end of your next turn; then it is immune for 24 h. When you frighten a creature you can gain Heroic Inspiration (once per Short or Long Rest).",
+  'Emerald Enclave Fledgling': "You always have Speak with Animals prepared; cast as a Ritual, it lasts 8 hours. When you take the Help action, you can swap places with a willing ally within 5 ft without provoking Opportunity Attacks.",
+  'Harper Agent':     "You know Thieves' Cant and are proficient with one Musical Instrument. When you Help an ally's attack, the enemy you distract can be up to 30 ft away if it can see or hear you.",
+  "Lords' Alliance Agent": "Once per turn when you score a Critical Hit, an ally within 30 ft without Heroic Inspiration gains it. When an enemy damages an ally within 5 ft of you, you have Advantage on your next attack against it before the end of your next turn.",
+  'Purple Dragon Rook': "Proficiency in Insight, Performance or Persuasion. When you roll Initiative (once per Long Rest), give Heroic Inspiration to as many creatures within 30 ft as your Proficiency Bonus.",
+  'Spellfire Spark':  "Learn Sacred Flame, castable as a Bonus Action (PB times per Long Rest). Once per turn, reduce the damage you take from a spell or magical effect by 1d4.",
+  'Tyro of the Gauntlet': "Reaction: keep an ally within 5 ft from being pushed or pulled. When you take the Ready action, the next attack against you before your next turn has Disadvantage.",
+  'Zhentarim Ruffian': "Roll the damage dice of your Opportunity Attacks twice and use either roll. When you roll Initiative, you can spend Heroic Inspiration to give you and your allies Advantage on that roll.",
+  /* ── Lorwyn: First Light ── */
+  'Child of the Sun': "You and allies within 10 ft have Advantage on saves against the Blinded condition. Learn Faerie Fire: cast it once per Long Rest without a slot (damage can't break that Concentration), or with your slots.",
+  'Shadowmoor Hexer': "You always have Hex prepared and can cast it once per Long Rest without a slot. When a creature under your Hex hits you, it takes Psychic damage equal to your Proficiency Bonus (once per turn).",
+  /* ── Ravenloft: The Horrors Within ── */
+  'Sharp Eye':        "When you take the Search or Study action, give yourself Advantage on its ability check (PB times per Long Rest). A failed check doesn't use it up.",
+  'Survivor':         "When your Initiative d20 shows 9 or lower, you can reroll it. Reaction when you fail a save against the Charmed or Frightened condition (once per Long Rest): add your Proficiency Bonus to it.",
+  /* ── Astarion's Book of Hungers ── */
+  'Tireless Reveler': "When an ally within 60 ft spends Heroic Inspiration, you can gain it if you have none. PB times per Short or Long Rest.",
+  'Vampire Hunter':   "Advantage on checks to escape a grapple or nonmagical restraints. Reaction when you take Necrotic damage (once per Short or Long Rest): reduce it by your Proficiency Bonus in d6s.",
+  "Vampire's Plaything": "On a Long Rest, fill an empty vial with a Potion of Healing or an Antitoxin that lasts until your next one. Bonus Action to Dash or Disengage (PB times per Long Rest). Your former vampire master can speak to you by telepathy on the same plane.",
+  /* ── D&D: World of Warcraft ── */
+  'Arathi Heritage':  "Humans only. Advantage on saves against the Charmed condition. When you fail a save against the Unconscious condition, you can succeed instead; comes back after 1d4 Long Rests.",
+  'Child of the Sea': "Humans only. You have a Swim Speed equal to your Speed, and you can hold your breath for 2 + your CON modifier minutes (minimum 1).",
+  'Will to Survive':  "Humans only. When you are Incapacitated but not Unconscious, you can ignore that condition on your turn by gaining 1 Exhaustion level.",
 };
+/* ── Dons sans niveau requis, hors catégorie Origine ──
+   Dragonmark (Eberron), Dark Gift (Ravenloft) et Planar Pact (D&D Beyond
+   Drops). Un historique peut les donner, et un ASI y donne droit ; mais une
+   capacité qui parle de « Origin feat » (Versatile, Lessons of the First Ones)
+   ne les propose pas : ils ne sont donc pas dans ORIGIN_FEATS. */
+const MARQUE = "No other Dragonmark feat";
+const PACTE_PLAN = "No other Planar Pact feat";
+const AUTRES_DONS = {
+  'Aberrant Dragonmark': { cat:'Dragonmark', prereq:MARQUE, desc:"Learn a Sorcerer cantrip and a level-1 Sorcerer spell (CON is the ability): the spell is always prepared and castable once per Short or Long Rest without a slot. When you cast it you can spend a Hit Die: even, gain that many Temp HP; odd, one creature within 30 ft takes that much Force damage (you, if nobody else is there). Reaction when you fail a CON save (once per Long Rest): add 1d4." },
+  'Mark of Detection': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to Investigation and Insight checks. Detect Magic and Detect Poison and Disease (See Invisibility from level 3) are always prepared, each castable once per Long Rest without a slot. If you cast spells, your list also gains Detect Evil and Good, Identify, Detect Thoughts, Find Traps, Clairvoyance, Nondetection, Arcane Eye, Divination and Legend Lore." },
+  'Mark of Finding': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to Perception and Survival checks. Hunter's Mark (Locate Object from level 3) is always prepared, castable once per Long Rest without a slot. If you cast spells, your list also gains Faerie Fire, Longstrider, Locate Animals or Plants, Mind Spike, Clairvoyance, Speak with Plants, Divination, Locate Creature and Commune with Nature." },
+  'Mark of Handling': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to Nature and Animal Handling checks. Animal Friendship and Speak with Animals are always prepared, each castable once per Long Rest without a slot; from level 3 they also work on Monstrosities with an INT of 3 or lower. If you cast spells, your list also gains Command, Find Familiar, Beast Sense, Calm Emotions, Beacon of Hope, Conjure Animals, Aura of Life, Dominate Beast and Awaken." },
+  'Mark of Healing': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to Medicine checks and checks with a Herbalism Kit. Cure Wounds (Lesser Restoration from level 3) is always prepared, castable once per Long Rest without a slot. If you cast spells, your list also gains False Life, Healing Word, Arcane Vigor, Prayer of Healing, Aura of Vitality, Mass Healing Word, Aura of Life, Aura of Purity and Greater Restoration." },
+  'Mark of Hospitality': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to Persuasion checks and checks with Brewer's Supplies or Cook's Utensils. Purify Food and Drink and Unseen Servant (Calm Emotions from level 3) are always prepared, each castable once per Long Rest without a slot. If you cast spells, your list also gains Goodberry, Sleep, Aid, Enhance Ability, Create Food and Water, Leomund's Tiny Hut, Aura of Purity, Mordenkainen's Private Sanctum and Hallow." },
+  'Mark of Making': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to Arcana checks and checks with Artisan's Tools. Learn Mending. Magic Weapon is always prepared, castable once per Long Rest without a slot. If you cast spells, your list also gains Identify, Tenser's Floating Disk, Continual Flame, Spiritual Weapon, Conjure Barrage, Elemental Weapon, Fabricate, Stone Shape and Creation." },
+  'Mark of Passage': { cat:'Dragonmark', prereq:MARQUE, desc:"Speed +5 ft. Add 1d4 to Athletics and Acrobatics checks. Misty Step is always prepared, castable once per Long Rest without a slot. If you cast spells, your list also gains Expeditious Retreat, Jump, Find Steed, Pass without Trace, Blink, Phantom Steed, Dimension Door, Freedom of Movement and Teleportation Circle." },
+  'Mark of Scribing': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to History checks and checks with Calligrapher's Supplies. Learn Message. Comprehend Languages (Magic Mouth from level 3) is always prepared, castable once per Long Rest without a slot. If you cast spells, your list also gains Command, Illusory Script, Animal Messenger, Silence, Sending, Tongues, Arcane Eye, Confusion and Dream." },
+  'Mark of Sentinel': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to Insight and Perception checks. Shield is always prepared, castable once per Long Rest without a slot. Reaction when a creature within 5 ft is hit (PB times per Long Rest): swap places and take the hit instead. If you cast spells, your list also gains Compelled Duel, Shield of Faith, Warding Bond, Zone of Truth, Counterspell, Protection from Energy, Death Ward, Guardian of Faith and Bigby's Hand." },
+  'Mark of Shadow': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to Stealth and Performance checks. Learn Minor Illusion. Invisibility is always prepared, castable once per Long Rest without a slot. If you cast spells, your list also gains Disguise Self, Silent Image, Darkness, Pass without Trace, Clairvoyance, Major Image, Greater Invisibility, Hallucinatory Terrain and Mislead." },
+  'Mark of Storm': { cat:'Dragonmark', prereq:MARQUE, desc:"Resistance to Lightning damage. Add 1d4 to Acrobatics checks and checks with Navigator's Tools. Learn Thunderclap. From level 3, Gust of Wind is always prepared, castable once per Long Rest without a slot. If you cast spells, your list also gains Feather Fall, Fog Cloud, Levitate, Shatter, Sleet Storm, Wind Wall, Conjure Minor Elementals, Control Water and Conjure Elemental." },
+  'Mark of Warding': { cat:'Dragonmark', prereq:MARQUE, desc:"Add 1d4 to Investigation checks and checks with Thieves' Tools. Alarm and Mage Armor (Arcane Lock from level 3) are always prepared, each castable once per Long Rest without a slot. If you cast spells, your list also gains Armor of Agathys, Sanctuary, Knock, Nystul's Magic Aura, Glyph of Warding, Magic Circle, Leomund's Secret Chest, Mordenkainen's Faithful Hound and Antilife Shell." },
+  'Aberrant Anatomy': { cat:'Dark Gift', prereq:'', desc:"Hold your breath for 1 hour; proficiency and Expertise in Perception; Blindsight 15 ft. The price: when you roll a 1 on a d20 Test, CON save (DC 13 + PB) or you are Stunned until the end of your next turn." },
+  'Echoing Soul': { cat:'Dark Gift', prereq:'', desc:"Proficiency in two skills, Expertise in one skill (changeable on a Long Rest) and one more language. The price: when you roll a 1 on a d20 Test, CON save (DC 13 + PB) or you are Incapacitated with your Speed halved until the end of your next turn." },
+  'Gathered Whispers': { cat:'Dark Gift', prereq:'', desc:"Learn Message (no material). Augury is always prepared, castable once per Long Rest without a slot or components. Reaction when you are hit (PB times per Long Rest): add your Proficiency Bonus to your AC against that attack. The price: when you roll a 1 on a d20 Test, WIS save (DC 13 + PB) or you are Deafened, with Disadvantage on checks and attacks, until the end of your next turn." },
+  'Living Shadow': { cat:'Dark Gift', prereq:'', desc:"Learn Mage Hand (no components). On your turn, add 10 ft of reach to a melee attack (PB times per Long Rest). The price: when you roll a 1 on a d20 Test, WIS save (DC 13 + PB) or you are Incapacitated and a d8 decides your next turn — 1: random move; 2–6: melee attack on a random creature in reach; 7–8: Prone, turn over." },
+  'Mist Walker': { cat:'Dark Gift', prereq:'', desc:"You can travel the Mists to any domain you can name, unless its Darklord has closed the borders. Reaction when you take damage or fail a save against being Grappled or Restrained (PB times per Long Rest): teleport 15 ft. The price: a Short Rest within 10 miles of your last Long Rest needs a CON save (DC 13 + PB) or gives nothing." },
+  'Second Skin': { cat:'Dark Gift', prereq:'', desc:"Alter Self is always prepared, castable once per Long Rest without a slot, components or Concentration. The price: a catalyst (rolled or chosen with your DM: a moon phase, a scent, a melody…) forces a CHA save (DC 13 + PB); on a failure you transform at once, or are Stunned until your next turn if you can't." },
+  'Symbiotic Being': { cat:'Dark Gift', prereq:'', desc:"Proficiency in one skill (Arcana, Deception, History, Intimidation, Insight, Investigation, Nature, Religion, Perception or Persuasion) and one more language. Reaction when you fail a save (PB times per Long Rest): spend a Hit Die and add it. The price: when you roll a 1 on a d20 Test, CHA save (DC 13 + PB) or you are Charmed by your symbiote for 1d12 hours; damage lets you repeat the save." },
+  'Touch of Death': { cat:'Dark Gift', prereq:'', desc:"Learn Chill Touch (no components); its Necrotic damage ignores Resistance. The price: Disadvantage on Death Saving Throws." },
+  'Watchers': { cat:'Dark Gift', prereq:'', desc:"Beast Sense and Speak with Animals are always prepared, each castable once per Long Rest without a slot. Add 1d4 to checks made with the Search action. The price: Disadvantage on saves against Scrying, and when you roll a 1 on a d20 Test, WIS save (DC 13 + PB) or Disadvantage on d20 Tests for 1 minute (repeat the save each turn)." },
+  'Fey Pact': { cat:'Planar Pact', prereq:PACTE_PLAN, desc:"You know Sylvan (or another language if you already did) and are proficient in Nature. Learn Druidcraft and one Divination or Enchantment cantrip. When you fail a Deception or Persuasion check you can reroll it; a success uses this up until your next Long Rest." },
+  'Infernal Pact': { cat:'Planar Pact', prereq:PACTE_PLAN, desc:"Resistance to Fire or Poison damage. Darkvision 30 ft (or +30 ft), which also sees through magical Darkness. Proficiency in Deception." },
+  'Shadow Pact': { cat:'Planar Pact', prereq:PACTE_PLAN, desc:"Darkvision 60 ft (or +30 ft). In Dim Light or Darkness, reroll the 1s on dice that give you back HP. Bonus Action (PB times per Long Rest): shed Dim Light in a 5-ft Emanation for 1 minute." },
+  'Upper Planes Pact': { cat:'Planar Pact', prereq:PACTE_PLAN, desc:"Proficiency in Religion and Resistance to Radiant damage. Detect Evil and Good is always prepared, castable once per Short or Long Rest without a slot." },
+};
+/** Ce que fait un don, quelle que soit sa table. */
+function descDon(nom) { return (ficheDon(nom) || {}).desc || ''; }
+/** Dons de ces catégories, groupés pour une liste de choix. */
+function donsParCategorie() {
+  const g = {};
+  Object.keys(AUTRES_DONS).forEach(n => (g[AUTRES_DONS[n].cat] = g[AUTRES_DONS[n].cat] || []).push(n));
+  return g;
+}
+/** Les <optgroup> de ces catégories ; `opt(nom)` rend l'<option>. */
+function optionsAutresDons(opt) {
+  return Object.entries(donsParCategorie()).map(([c, l]) => `<optgroup label="${c} feats">${l.map(opt).join('')}</optgroup>`).join('');
+}
+/** Dons qu'un historique laisse choisir : le sien d'abord, puis ceux des
+    catégories ouvertes (« Survivor or a Dark Gift feat of your choice »). */
+function donsHistorique(nom) {
+  const b = BACKGROUND_DATA[nom];
+  if (!b) return [];
+  return [...new Set([b.feat, ...(b.featCat ? donsParCategorie()[b.featCat] || [] : [])])];
+}
+/** Le don retenu : celui du joueur s'il est permis, sinon celui de l'historique. */
+function donDeHistorique(nom, choisi) {
+  const l = donsHistorique(nom);
+  return l.includes(choisi) ? choisi : l[0] || '';
+}
+
+/* feat : le don donne ; featCat : categorie ouverte au choix a la place ;
+   featListe : liste de sorts imposee pour Magic Initiate. */
 const BACKGROUND_DATA = {
-  'Acolyte':      { abilities:['int','sag','cha'], feat:'Magic Initiate',  skills:'Insight, Religion',        skillKeys:['perspicacite','religion'],   tool:"Calligrapher's Supplies" },
+  'Acolyte':      { abilities:['int','sag','cha'], feat:'Magic Initiate', featListe:'Cleric',  skills:'Insight, Religion',        skillKeys:['perspicacite','religion'],   tool:"Calligrapher's Supplies" },
   'Artisan':      { abilities:['for','dex','int'], feat:'Crafter',         skills:'Investigation, Persuasion', skillKeys:['investigation','persuasion'], tool:"Artisan's Tools (choice)" },
   'Charlatan':    { abilities:['dex','con','cha'], feat:'Skilled',         skills:'Deception, Sleight of Hand', skillKeys:['duperie','prestidig'],     tool:"Forgery Kit" },
   'Criminal':     { abilities:['dex','con','int'], feat:'Alert',           skills:'Sleight of Hand, Stealth',  skillKeys:['prestidig','discret'],       tool:"Thieves' Tools" },
   'Entertainer':  { abilities:['for','dex','cha'], feat:'Musician',        skills:'Acrobatics, Performance',   skillKeys:['acrobaties','performance'],  tool:"Musical Instrument (choice)" },
   'Farmer':       { abilities:['for','con','sag'], feat:'Tough',           skills:'Animal Handling, Nature',   skillKeys:['animaux','nature'],          tool:"Carpenter's Tools" },
   'Guard':        { abilities:['for','int','sag'], feat:'Alert',           skills:'Athletics, Perception',     skillKeys:['athletisme','perception'],   tool:"Gaming Set (choice)" },
-  'Guide':        { abilities:['dex','con','sag'], feat:'Magic Initiate',  skills:'Stealth, Survival',         skillKeys:['discret','survie'],          tool:"Cartographer's Tools" },
+  'Guide':        { abilities:['dex','con','sag'], feat:'Magic Initiate', featListe:'Druid',  skills:'Stealth, Survival',         skillKeys:['discret','survie'],          tool:"Cartographer's Tools" },
   'Hermit':       { abilities:['con','sag','cha'], feat:'Healer',          skills:'Medicine, Religion',        skillKeys:['medecine','religion'],       tool:"Herbalism Kit" },
   'Merchant':     { abilities:['con','int','cha'], feat:'Lucky',           skills:'Animal Handling, Persuasion', skillKeys:['animaux','persuasion'],    tool:"Navigator's Tools" },
   'Noble':        { abilities:['for','int','cha'], feat:'Skilled',         skills:'History, Persuasion',       skillKeys:['histoire','persuasion'],     tool:"Gaming Set (choice)" },
-  'Sage':         { abilities:['con','int','sag'], feat:'Magic Initiate',  skills:'Arcana, History',           skillKeys:['arcanes','histoire'],        tool:"Calligrapher's Supplies" },
+  'Sage':         { abilities:['con','int','sag'], feat:'Magic Initiate', featListe:'Wizard',  skills:'Arcana, History',           skillKeys:['arcanes','histoire'],        tool:"Calligrapher's Supplies" },
   'Sailor':       { abilities:['for','dex','sag'], feat:'Tavern Brawler',  skills:'Acrobatics, Perception',    skillKeys:['acrobaties','perception'],   tool:"Navigator's Tools" },
   'Scribe':       { abilities:['dex','int','sag'], feat:'Skilled',         skills:'Investigation, Perception', skillKeys:['investigation','perception'], tool:"Calligrapher's Supplies" },
   'Soldier':      { abilities:['for','dex','con'], feat:'Savage Attacker', skills:'Athletics, Intimidation',   skillKeys:['athletisme','intimidation'], tool:"Gaming Set (choice)" },
   'Wayfarer':     { abilities:['dex','sag','cha'], feat:'Lucky',           skills:'Insight, Stealth',          skillKeys:['perspicacite','discret'],    tool:"Thieves' Tools" },
   /* ── Arcana Unleashed (2026) — chacun rattache a une faction du livre ── */
-  'Agent of the Ninth Quill':     { abilities:['for','int','cha'], feat:'Arcane Infiltrator',  skills:'Arcana, Sleight of Hand',   skillKeys:['arcanes','prestidig'],        tool:"Thieves' Tools" },
+  'Agent of the Ninth Quill':     { abilities:['dex','int','cha'], feat:'Arcane Infiltrator',  skills:'Arcana, Sleight of Hand',   skillKeys:['arcanes','prestidig'],        tool:"Thieves' Tools" },
   'Bejeweled Conclave Spy':       { abilities:['dex','sag','cha'], feat:'Arcane Eloquence',    skills:'Deception, Perception',     skillKeys:['duperie','perception'],       tool:'Disguise Kit' },
   'Cosmic Dawn Experiment':       { abilities:['for','dex','con'], feat:'Transmuted Anatomy',  skills:'Athletics, Survival',       skillKeys:['athletisme','survie'],        tool:"Artisan's Tools (choice)" },
   'Covenant of the Grave Recruit':{ abilities:['for','int','sag'], feat:'Arcane Undertaker',   skills:'History, Medicine',         skillKeys:['histoire','medecine'],        tool:'Herbalism Kit' },
@@ -1150,6 +1329,65 @@ const BACKGROUND_DATA = {
   'Phantasmic Circus Trouper':    { abilities:['dex','con','cha'], feat:'Arcane Artist',       skills:'Deception, Performance',    skillKeys:['duperie','performance'],      tool:'Disguise Kit' },
   'Seer Apprentice':              { abilities:['int','sag','cha'], feat:'Arcane Omens',        skills:'History, Insight',          skillKeys:['histoire','perspicacite'],    tool:"Navigator's Tools" },
   'Ward of the Sheltering Hands': { abilities:['con','sag','cha'], feat:'Arcane Safeguard',    skills:'Insight, Medicine',         skillKeys:['perspicacite','medecine'],    tool:"Cook's Utensils" },
+  /* ── Eberron: Forge of the Artificer (2025) ── */
+  "Aberrant Heir":                  { abilities:['for','con','cha'], feat:"Aberrant Dragonmark", skills:"History, Intimidation", skillKeys:['histoire','intimidation'], tool:"Disguise Kit" },
+  "Archaeologist":                  { abilities:['dex','int','sag'], feat:"Skilled", skills:"History, Survival", skillKeys:['histoire','survie'], tool:"Cartographer's Tools" },
+  "House Agent":                    { abilities:['for','int','cha'], feat:"Lucky", skills:"Investigation, Persuasion", skillKeys:['investigation','persuasion'], tool:"Artisan's Tools (choice)" },
+  "House Cannith Heir":             { abilities:['for','dex','int'], feat:"Mark of Making", skills:"Investigation, Sleight of Hand", skillKeys:['investigation','prestidig'], tool:"Artisan's Tools (choice)" },
+  "House Deneith Heir":             { abilities:['for','con','sag'], feat:"Mark of Sentinel", skills:"Insight, Perception", skillKeys:['perspicacite','perception'], tool:"Gaming Set (choice)" },
+  "House Ghallanda Heir":           { abilities:['dex','sag','cha'], feat:"Mark of Hospitality", skills:"Insight, Persuasion", skillKeys:['perspicacite','persuasion'], tool:"Cook's Utensils" },
+  "House Jorasco Heir":             { abilities:['dex','con','sag'], feat:"Mark of Healing", skills:"Medicine, Stealth", skillKeys:['medecine','discret'], tool:"Herbalism Kit" },
+  "House Kundarak Heir":            { abilities:['for','con','int'], feat:"Mark of Warding", skills:"Arcana, Investigation", skillKeys:['arcanes','investigation'], tool:"Thieves' Tools" },
+  "House Lyrandar Heir":            { abilities:['for','dex','cha'], feat:"Mark of Storm", skills:"Acrobatics, Nature", skillKeys:['acrobaties','nature'], tool:"Navigator's Tools" },
+  "House Medani Heir":              { abilities:['dex','int','sag'], feat:"Mark of Detection", skills:"Insight, Investigation", skillKeys:['perspicacite','investigation'], tool:"Disguise Kit" },
+  "House Orien Heir":               { abilities:['dex','con','int'], feat:"Mark of Passage", skills:"Acrobatics, Athletics", skillKeys:['acrobaties','athletisme'], tool:"Cartographer's Tools" },
+  "House Phiarlan Heir":            { abilities:['dex','sag','cha'], feat:"Mark of Shadow", skills:"Deception, Stealth", skillKeys:['duperie','discret'], tool:"Disguise Kit" },
+  "House Sivis Heir":               { abilities:['int','sag','cha'], feat:"Mark of Scribing", skills:"History, Perception", skillKeys:['histoire','perception'], tool:"Calligrapher's Supplies" },
+  "House Tharashk Heir":            { abilities:['con','int','sag'], feat:"Mark of Finding", skills:"Perception, Survival", skillKeys:['perception','survie'], tool:"Gaming Set (choice)" },
+  "House Thuranni Heir":            { abilities:['dex','int','cha'], feat:"Mark of Shadow", skills:"Performance, Stealth", skillKeys:['performance','discret'], tool:"Musical Instrument (choice)" },
+  "House Vadalis Heir":             { abilities:['con','sag','cha'], feat:"Mark of Handling", skills:"Animal Handling, Nature", skillKeys:['animaux','nature'], tool:"Herbalism Kit" },
+  "Inquisitive":                    { abilities:['con','int','cha'], feat:"Alert", skills:"Insight, Investigation", skillKeys:['perspicacite','investigation'], tool:"Thieves' Tools" },
+  /* ── Astarion's Book of Hungers ── */
+  "Carouser":                       { abilities:['dex','int','cha'], feat:"Tireless Reveler", skills:"Deception, Persuasion", skillKeys:['duperie','persuasion'], tool:"Gaming Set (choice)" },
+  "Vampire Devotee":                { abilities:['for','con','cha'], feat:"Vampire's Plaything", skills:"Persuasion, Stealth", skillKeys:['persuasion','discret'], tool:"Cook's Utensils" },
+  "Vampire Survivor":               { abilities:['dex','con','sag'], feat:"Vampire Hunter", skills:"Insight, Religion", skillKeys:['perspicacite','religion'], tool:"Woodcarver's Tools" },
+  /* ── Forgotten Realms: Heroes of Faerûn ── */
+  "Chondathan Freebooter":          { abilities:['for','dex','sag'], feat:"Skilled", skills:"Athletics, Sleight of Hand", skillKeys:['athletisme','prestidig'], tool:"Weaver's Tools" },
+  "Dead Magic Dweller":             { abilities:['for','con','sag'], feat:"Healer", skills:"Medicine, Survival", skillKeys:['medecine','survie'], tool:"Leatherworker's Tools" },
+  "Dragon Cultist":                 { abilities:['dex','con','int'], feat:"Cult of the Dragon Initiate", skills:"Deception, Stealth", skillKeys:['duperie','discret'], tool:"Calligrapher's Supplies" },
+  "Emerald Enclave Caretaker":      { abilities:['con','int','sag'], feat:"Emerald Enclave Fledgling", skills:"Nature, Survival", skillKeys:['nature','survie'], tool:"Herbalism Kit" },
+  "Flaming Fist Mercenary":         { abilities:['for','con','cha'], feat:"Tough", skills:"Intimidation, Perception", skillKeys:['intimidation','perception'], tool:"Smith's Tools" },
+  "Genie Touched":                  { abilities:['dex','sag','cha'], feat:"Magic Initiate", featListe:"Wizard", skills:"Perception, Persuasion", skillKeys:['perception','persuasion'], tool:"Glassblower's Tools" },
+  "Harper":                         { abilities:['dex','int','cha'], feat:"Harper Agent", skills:"Performance, Sleight of Hand", skillKeys:['performance','prestidig'], tool:"Disguise Kit" },
+  "Ice Fisher":                     { abilities:['for','dex','con'], feat:"Alert", skills:"Animal Handling, Athletics", skillKeys:['animaux','athletisme'], tool:"Woodcarver's Tools" },
+  "Knight of the Gauntlet":         { abilities:['for','int','sag'], feat:"Tyro of the Gauntlet", skills:"Athletics, Medicine", skillKeys:['athletisme','medecine'], tool:"Smith's Tools" },
+  "Lords' Alliance Vassal":         { abilities:['for','int','cha'], feat:"Lords' Alliance Agent", skills:"Insight, Persuasion", skillKeys:['perspicacite','persuasion'], tool:"Calligrapher's Supplies" },
+  "Moonwell Pilgrim":               { abilities:['con','sag','cha'], feat:"Magic Initiate", featListe:"Druid", skills:"Nature, Performance", skillKeys:['nature','performance'], tool:"Painter's Supplies" },
+  "Mulhorandi Tomb Raider":         { abilities:['dex','con','int'], feat:"Lucky", skills:"Investigation, Religion", skillKeys:['investigation','religion'], tool:"Mason's Tools" },
+  "Mythalkeeper":                   { abilities:['int','sag','cha'], feat:"Crafter", skills:"Arcana, History", skillKeys:['arcanes','histoire'], tool:"Jeweler's Tools" },
+  "Purple Dragon Squire":           { abilities:['for','sag','cha'], feat:"Purple Dragon Rook", skills:"Animal Handling, Insight", skillKeys:['animaux','perspicacite'], tool:"Navigator's Tools" },
+  "Rashemi Wanderer":               { abilities:['for','con','cha'], feat:"Tough", skills:"Intimidation, Perception", skillKeys:['intimidation','perception'], tool:"Cartographer's Tools" },
+  "Shadowmasters Exile":            { abilities:['dex','int','cha'], feat:"Savage Attacker", skills:"Acrobatics, Stealth", skillKeys:['acrobaties','discret'], tool:"Thieves' Tools" },
+  "Spellfire Initiate":             { abilities:['con','int','cha'], feat:"Spellfire Spark", skills:"Arcana, Perception", skillKeys:['arcanes','perception'], tool:"Gaming Set (choice)" },
+  "Zhentarim Mercenary":            { abilities:['for','dex','cha'], feat:"Zhentarim Ruffian", skills:"Intimidation, Perception", skillKeys:['intimidation','perception'], tool:"Forgery Kit" },
+  /* ── Project Lamordia ── */
+  "Discredited Neural Tuner":       { abilities:['for','dex','int'], feat:"Gathered Whispers", featCat:"Dark Gift", skills:"Medicine, Nature", skillKeys:['medecine','nature'], tool:"Tinker's Tools" },
+  "Fabricated Mind":                { abilities:['dex','int','cha'], feat:"Echoing Soul", featCat:"Dark Gift", skills:"Deception, Insight", skillKeys:['duperie','perspicacite'], tool:"Forgery Kit" },
+  "Mutated Commuter":               { abilities:['con','sag','cha'], feat:"Aberrant Anatomy", featCat:"Dark Gift", skills:"Arcana, Investigation", skillKeys:['arcanes','investigation'], tool:"Gaming Set (choice)" },
+  "Reconstructed Runaway":          { abilities:['for','con','sag'], feat:"Symbiotic Being", featCat:"Dark Gift", skills:"Athletics, Medicine", skillKeys:['athletisme','medecine'], tool:"Smith's Tools" },
+  /* ── D&D Beyond Drops (Dec. 2026) ── */
+  "Flaming Fist Outcast":           { abilities:['for','dex','int'], feat:"Savage Attacker", skills:"Athletics, History", skillKeys:['athletisme','histoire'], tool:"Smith's Tools" },
+  "Guild Debtor":                   { abilities:['dex','sag','cha'], feat:"Skilled", skills:"Stealth, Survival", skillKeys:['discret','survie'], tool:"Disguise Kit" },
+  /* ── Ravenloft: The Horrors Within (2026) ── */
+  "Haunted One":                    { abilities:['con','sag','cha'], feat:"Survivor", featCat:"Dark Gift", skills:"Arcana, Survival", skillKeys:['arcanes','survie'], tool:"Gaming Set (choice)" },
+  "Investigator":                   { abilities:['int','sag','cha'], feat:"Sharp Eye", featCat:"Dark Gift", skills:"Insight, Investigation", skillKeys:['perspicacite','investigation'], tool:"Disguise Kit" },
+  "Mist Wanderer":                  { abilities:['dex','con','sag'], feat:"Mist Walker", featCat:"Dark Gift", skills:"Stealth, Survival", skillKeys:['discret','survie'], tool:"Artisan's Tools (choice)" },
+  "Spirit Medium":                  { abilities:['con','int','sag'], feat:"Gathered Whispers", featCat:"Dark Gift", skills:"Insight, Religion", skillKeys:['perspicacite','religion'], tool:"Gaming Set (choice)" },
+  /* ── Lorwyn: First Light ── */
+  "Lorwyn Expert":                  { abilities:['for','con','sag'], feat:"Child of the Sun", skills:"Athletics, Nature", skillKeys:['athletisme','nature'], tool:"Cartographer's Tools" },
+  "Shadowmoor Expert":              { abilities:['dex','int','cha'], feat:"Shadowmoor Hexer", skills:"Acrobatics, Deception", skillKeys:['acrobaties','duperie'], tool:"Glassblower's Tools" },
+  /* ── D&D Beyond Drops (May 2026) ── */
+  "Pact Seeker":                    { abilities:['con','int','cha'], feat:"Fey Pact", featCat:"Planar Pact", skills:"Arcana, Persuasion", skillKeys:['arcanes','persuasion'], tool:"Calligrapher's Supplies" },
 };
 
 /* ── Equipement de depart des historiques (PHB 2024, Arcana Unleashed) ──
@@ -1183,6 +1421,57 @@ const BACKGROUND_EQUIP = {
   'Phantasmic Circus Trouper': { gold:12, items:[{qty:1,name:'Disguise Kit'},{qty:1,name:'Gaming Set (any)'},{qty:1,name:'Costume'},{qty:1,name:'Mirror'},{qty:1,name:'Traveler\'s Clothes'}] },
   'Seer Apprentice': { gold:11, items:[{qty:1,name:'Navigator\'s Tools'},{qty:8,name:'Candle'},{qty:1,name:'Ink'},{qty:1,name:'Ink Pen'},{qty:1,name:'Parchment (9 sheets)'},{qty:1,name:'Pouch'},{qty:1,name:'Tinderbox'},{qty:1,name:'Traveler\'s Clothes'}] },
   'Ward of the Sheltering Hands': { gold:40, items:[{qty:1,name:'Cook\'s Utensils'},{qty:1,name:'Blanket'},{qty:1,name:'Healer\'s Kit'},{qty:1,name:'Lamp'},{qty:1,name:'Oil (3 flasks)'},{qty:1,name:'Tinderbox'},{qty:1,name:'Traveler\'s Clothes'},{qty:1,name:'Waterskin'}] },
+  "Aberrant Heir": { gold:16, items:[{qty:1,name:"Dagger"},{qty:1,name:"Disguise Kit"},{qty:1,name:"Costume"},{qty:1,name:"Traveler's Clothes"}] },
+  "Archaeologist": { gold:17, items:[{qty:1,name:"Cartographer's Tools"},{qty:1,name:"Bullseye Lantern"},{qty:1,name:"Map"},{qty:1,name:"Map or Scroll Case"},{qty:1,name:"Shovel"},{qty:1,name:"Tent"},{qty:1,name:"Traveler's Clothes"}] },
+  "Carouser": { gold:19, items:[{qty:1,name:"Dagger"},{qty:1,name:"Gaming Set",outil:true},{qty:1,name:"Fine Clothes"},{qty:1,name:"Glass Bottle"},{qty:1,name:"Mirror"},{qty:1,name:"Perfume"},{qty:1,name:"Pouch"},{qty:1,name:"Tinderbox"}] },
+  "Chondathan Freebooter": { gold:38, items:[{qty:1,name:"Dagger"},{qty:1,name:"Weaver's Tools"},{qty:1,name:"Backpack"},{qty:1,name:"Ball Bearings"},{qty:1,name:"Basket"},{qty:1,name:"Bedroll"},{qty:1,name:"Bucket"},{qty:3,name:"Rations"},{qty:1,name:"Rope"},{qty:1,name:"Signal Whistle"},{qty:1,name:"Traveler's Clothes"}] },
+  "Dead Magic Dweller": { gold:32, items:[{qty:1,name:"Greatclub"},{qty:1,name:"Leatherworker's Tools"},{qty:1,name:"Bedroll"},{qty:1,name:"Blanket"},{qty:1,name:"Healer's Kit"},{qty:1,name:"Pole"},{qty:3,name:"Rations"},{qty:1,name:"Tent"},{qty:1,name:"Tinderbox"},{qty:5,name:"Torch"},{qty:1,name:"Traveler's Clothes"},{qty:1,name:"Waterskin"}] },
+  "Discredited Neural Tuner": { gold:0, items:[{qty:1,name:"Tinker's Tools"}] },
+  "Dragon Cultist": { gold:30, items:[{qty:1,name:"Calligrapher's Supplies"},{qty:1,name:"Dagger"},{qty:1,name:"Glass Bottle"},{qty:1,name:"Lamp"},{qty:1,name:"Manacles"},{qty:1,name:"Oil (5 flasks)"},{qty:2,name:"Pouch"},{qty:1,name:"Robe"},{qty:1,name:"Rope"}] },
+  "Emerald Enclave Caretaker": { gold:13, items:[{qty:1,name:"Shortbow"},{qty:20,name:"Arrow"},{qty:1,name:"Herbalism Kit"},{qty:1,name:"Bedroll"},{qty:1,name:"Blanket"},{qty:1,name:"Pouch"},{qty:1,name:"Tent"},{qty:1,name:"Traveler's Clothes"}] },
+  "Fabricated Mind": { gold:7, items:[{qty:1,name:"Forgery Kit"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Ink"},{qty:2,name:"Ink Pen"},{qty:3,name:"Iron Spikes"}] },
+  "Flaming Fist Mercenary": { gold:4, items:[{qty:1,name:"Mace"},{qty:1,name:"Smith's Tools"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Manacles"},{qty:1,name:"Portable Ram"}] },
+  "Flaming Fist Outcast": { gold:21, items:[{qty:1,name:"Mace"},{qty:1,name:"Smith's Tools"},{qty:1,name:"Blanket"},{qty:1,name:"Lamp"},{qty:1,name:"Oil (5 flasks)"},{qty:1,name:"Tinderbox"},{qty:1,name:"Traveler's Clothes"}] },
+  "Genie Touched": { gold:2, items:[{qty:1,name:"Light Hammer"},{qty:1,name:"Glassblower's Tools"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Lamp"},{qty:1,name:"Oil (3 flasks)"},{qty:1,name:"Waterskin"}] },
+  "Guild Debtor": { gold:16, items:[{qty:1,name:"Dagger"},{qty:1,name:"Disguise Kit"},{qty:1,name:"Costume"},{qty:1,name:"Traveler's Clothes"}] },
+  "Harper": { gold:14, items:[{qty:1,name:"Disguise Kit"},{qty:1,name:"Bedroll"},{qty:1,name:"Costume"},{qty:1,name:"Grappling Hook"},{qty:1,name:"Rope"},{qty:1,name:"Traveler's Clothes"}] },
+  "Haunted One": { gold:14, items:[{qty:1,name:"Gaming Set",outil:true},{qty:1,name:"Crowbar"},{qty:1,name:"Holy Water"},{qty:1,name:"Mirror"},{qty:1,name:"Oil (2 flasks)"},{qty:1,name:"Signal Whistle"},{qty:1,name:"Tinderbox"},{qty:1,name:"Traveler's Clothes"},{qty:5,name:"Torch"},{qty:1,name:"Waterskin"}] },
+  "House Agent": { gold:20, items:[{qty:1,name:"Artisan's Tools",outil:true},{qty:1,name:"Fine Clothes"}] },
+  "House Cannith Heir": { gold:17, items:[{qty:1,name:"Artisan's Tools",outil:true},{qty:1,name:"Crowbar"},{qty:1,name:"Fine Clothes"},{qty:2,name:"Pouch"}] },
+  "House Deneith Heir": { gold:1, items:[{qty:1,name:"Spear"},{qty:1,name:"Shortbow"},{qty:20,name:"Arrow"},{qty:1,name:"Gaming Set",outil:true},{qty:1,name:"Fine Clothes"},{qty:1,name:"Healer's Kit"},{qty:1,name:"Quiver"}] },
+  "House Ghallanda Heir": { gold:26, items:[{qty:1,name:"Cook's Utensils"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Iron Pot"},{qty:1,name:"Lamp"},{qty:1,name:"Oil (5 flasks)"},{qty:1,name:"Perfume"}] },
+  "House Jorasco Heir": { gold:25, items:[{qty:1,name:"Herbalism Kit"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Healer's Kit"}] },
+  "House Kundarak Heir": { gold:10, items:[{qty:1,name:"Thieves' Tools"},{qty:1,name:"Fine Clothes"}] },
+  "House Lyrandar Heir": { gold:10, items:[{qty:1,name:"Navigator's Tools"},{qty:1,name:"Fine Clothes"}] },
+  "House Medani Heir": { gold:10, items:[{qty:1,name:"Disguise Kit"},{qty:1,name:"Fine Clothes"}] },
+  "House Orien Heir": { gold:18, items:[{qty:1,name:"Cartographer's Tools"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Map"},{qty:1,name:"Map or Scroll Case"}] },
+  "House Phiarlan Heir": { gold:10, items:[{qty:1,name:"Disguise Kit"},{qty:1,name:"Fine Clothes"}] },
+  "House Sivis Heir": { gold:8, items:[{qty:1,name:"Calligrapher's Supplies"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Ink"},{qty:5,name:"Ink Pen"},{qty:1,name:"Paper (30 sheets)"},{qty:1,name:"Parchment (9 sheets)"}] },
+  "House Tharashk Heir": { gold:2, items:[{qty:1,name:"Gaming Set",outil:true},{qty:1,name:"Climber's Kit"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Hunting Trap"},{qty:1,name:"Manacles"}] },
+  "House Thuranni Heir": { gold:13, items:[{qty:1,name:"Musical Instrument",outil:true},{qty:1,name:"Costume"},{qty:1,name:"Fine Clothes"}] },
+  "House Vadalis Heir": { gold:29, items:[{qty:1,name:"Herbalism Kit"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Net"}] },
+  "Ice Fisher": { gold:32, items:[{qty:1,name:"Woodcarver's Tools"},{qty:1,name:"Basket"},{qty:1,name:"Block and Tackle"},{qty:1,name:"Bucket"},{qty:1,name:"Chain"},{qty:1,name:"Hunting Trap"},{qty:1,name:"Net"},{qty:1,name:"Pole"},{qty:3,name:"Rations"},{qty:1,name:"Rope"},{qty:1,name:"Traveler's Clothes"}] },
+  "Inquisitive": { gold:10, items:[{qty:1,name:"Thieves' Tools"},{qty:1,name:"Bullseye Lantern"},{qty:1,name:"Crowbar"},{qty:1,name:"Oil (10 flasks)"},{qty:1,name:"Traveler's Clothes"}] },
+  "Investigator": { gold:16, items:[{qty:1,name:"Disguise Kit"},{qty:1,name:"Manacles"},{qty:1,name:"Shovel"},{qty:1,name:"Traveler's Clothes"},{qty:3,name:"Vial"}] },
+  "Knight of the Gauntlet": { gold:9, items:[{qty:1,name:"Spear"},{qty:1,name:"Smith's Tools"},{qty:1,name:"Bullseye Lantern"},{qty:1,name:"Holy Symbol"},{qty:1,name:"Manacles"},{qty:1,name:"Oil (5 flasks)"},{qty:1,name:"Tinderbox"},{qty:1,name:"Traveler's Clothes"}] },
+  "Lords' Alliance Vassal": { gold:13, items:[{qty:2,name:"Javelin"},{qty:1,name:"Calligrapher's Supplies"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Ink"},{qty:5,name:"Ink Pen"},{qty:1,name:"Parchment (9 sheets)"}] },
+  "Lorwyn Expert": { gold:29, items:[{qty:1,name:"Quarterstaff"},{qty:1,name:"Cartographer's Tools"},{qty:1,name:"Backpack"},{qty:1,name:"Basket"},{qty:1,name:"Parchment (4 sheets)"},{qty:1,name:"Rope"},{qty:1,name:"Traveler's Clothes"}] },
+  "Mist Wanderer": { gold:30, items:[{qty:1,name:"Artisan's Tools",outil:true},{qty:1,name:"Lamp"},{qty:1,name:"Oil (5 flasks)"},{qty:1,name:"Pouch"},{qty:1,name:"Rope"},{qty:1,name:"Tinderbox"},{qty:1,name:"Traveler's Clothes"}] },
+  "Moonwell Pilgrim": { gold:34, items:[{qty:1,name:"Quarterstaff"},{qty:1,name:"Painter's Supplies"},{qty:1,name:"Bedroll"},{qty:1,name:"Bell"},{qty:1,name:"Pouch"},{qty:1,name:"Robe"},{qty:1,name:"String"},{qty:1,name:"Traveler's Clothes"},{qty:1,name:"Waterskin"}] },
+  "Mulhorandi Tomb Raider": { gold:26, items:[{qty:1,name:"Dagger"},{qty:1,name:"Light Hammer"},{qty:1,name:"Mason's Tools"},{qty:1,name:"Backpack"},{qty:1,name:"Bedroll"},{qty:1,name:"Crowbar"},{qty:1,name:"Ladder"},{qty:1,name:"Pole"},{qty:2,name:"Pouch"},{qty:1,name:"Rope"},{qty:1,name:"String"},{qty:1,name:"Tinderbox"},{qty:5,name:"Torch"},{qty:1,name:"Traveler's Clothes"},{qty:1,name:"Waterskin"}] },
+  "Mutated Commuter": { gold:11, items:[{qty:1,name:"Gaming Set",outil:true},{qty:1,name:"Book (horror novel)"},{qty:1,name:"Flask"},{qty:1,name:"Lock"},{qty:1,name:"Signal Whistle"},{qty:1,name:"Traveler's Clothes"}] },
+  "Mythalkeeper": { gold:16, items:[{qty:1,name:"Quarterstaff"},{qty:1,name:"Jeweler's Tools"},{qty:1,name:"Perfume"},{qty:1,name:"Pouch"},{qty:1,name:"Robe"},{qty:1,name:"Shovel"},{qty:1,name:"String"},{qty:1,name:"Waterskin"}] },
+  "Pact Seeker": { gold:2, items:[{qty:1,name:"Book"},{qty:1,name:"Calligrapher's Supplies"},{qty:1,name:"Ink"},{qty:1,name:"Ink Pen"},{qty:1,name:"Parchment (10 sheets)"},{qty:1,name:"Traveler's Clothes"}] },
+  "Purple Dragon Squire": { gold:9, items:[{qty:1,name:"Spear"},{qty:1,name:"Navigator's Tools"},{qty:1,name:"Fine Clothes"}] },
+  "Rashemi Wanderer": { gold:23, items:[{qty:1,name:"Cartographer's Tools"},{qty:1,name:"Backpack"},{qty:1,name:"Bedroll"},{qty:1,name:"Hooded Lantern"},{qty:1,name:"Oil (3 flasks)"},{qty:1,name:"Rope"},{qty:1,name:"Tinderbox"},{qty:1,name:"Traveler's Clothes"},{qty:1,name:"Waterskin"}] },
+  "Reconstructed Runaway": { gold:9, items:[{qty:1,name:"Smith's Tools"},{qty:1,name:"Bullseye Lantern"},{qty:1,name:"Caltrops"},{qty:1,name:"Chain"},{qty:1,name:"Crowbar"},{qty:1,name:"Grappling Hook"},{qty:1,name:"Oil (3 flasks)"}] },
+  "Shadowmasters Exile": { gold:3, items:[{qty:2,name:"Dagger"},{qty:1,name:"Thieves' Tools"},{qty:1,name:"Caltrops"},{qty:1,name:"Costume"},{qty:1,name:"Grappling Hook"},{qty:1,name:"Iron Spikes"},{qty:1,name:"Mirror"},{qty:2,name:"Pouch"},{qty:1,name:"Rope"},{qty:1,name:"Traveler's Clothes"}] },
+  "Shadowmoor Expert": { gold:8, items:[{qty:1,name:"Dagger"},{qty:1,name:"Glassblower's Tools"},{qty:1,name:"Backpack"},{qty:1,name:"Hunting Trap"},{qty:1,name:"Lamp"},{qty:1,name:"Oil (3 flasks)"},{qty:1,name:"Traveler's Clothes"},{qty:1,name:"Waterskin"}] },
+  "Spellfire Initiate": { gold:36, items:[{qty:1,name:"Gaming Set",outil:true},{qty:1,name:"Arcane Focus (Crystal or Wand)"},{qty:2,name:"Pouch"},{qty:1,name:"Traveler's Clothes"}] },
+  "Spirit Medium": { gold:32, items:[{qty:1,name:"Dagger"},{qty:1,name:"Gaming Set",outil:true},{qty:1,name:"Basket"},{qty:1,name:"Bell"},{qty:8,name:"Candle"},{qty:1,name:"Ink"},{qty:1,name:"Ink Pen"},{qty:1,name:"Paper (5 sheets)"},{qty:1,name:"Tinderbox"},{qty:1,name:"Traveler's Clothes"}] },
+  "Vampire Devotee": { gold:19, items:[{qty:1,name:"Cook's Utensils"},{qty:1,name:"Fine Clothes"},{qty:2,name:"Glass Bottle"},{qty:1,name:"Healer's Kit"},{qty:1,name:"Perfume"},{qty:1,name:"Lamp"},{qty:1,name:"Oil (3 flasks)"},{qty:1,name:"Waterskin"}] },
+  "Vampire Survivor": { gold:4, items:[{qty:1,name:"Woodcarver's Tools"},{qty:1,name:"Crowbar"},{qty:1,name:"Hooded Lantern"},{qty:1,name:"Holy Symbol (reliquary)"},{qty:1,name:"Holy Water"},{qty:1,name:"Mirror"},{qty:1,name:"Oil (3 flasks)"},{qty:1,name:"Tinderbox"},{qty:1,name:"Traveler's Clothes"},{qty:1,name:"Waterskin"}] },
+  "Zhentarim Mercenary": { gold:11, items:[{qty:1,name:"Club"},{qty:1,name:"Dagger"},{qty:1,name:"Forgery Kit"},{qty:1,name:"Fine Clothes"},{qty:1,name:"Hooded Lantern"},{qty:1,name:"Oil (3 flasks)"},{qty:2,name:"Pouch"},{qty:1,name:"String"},{qty:1,name:"Tinderbox"}] },
 };
 
 /* ════════════════════════════════════════════════════════════
@@ -1371,6 +1660,435 @@ const SPECIES_DATA = {
       3: [{ name:'Hellish Rebuke', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
       5: [{ name:'Darkness', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
     }
+  }
+},
+
+/* ════════════════════════════════════════════════════════════
+   ESPÈCES DES AUTRES LIVRES 2024 — le livre est dans SOURCE_LIVRE.
+   `choix` : ce que l'espèce fait choisir à la création (n compétences).
+   `effects.skills` : maîtrises données d'office ; `effects.ac` : bonus de CA.
+   Warcraft : Human, Dwarf, Orc et Gnome y ont les traits du Manuel des joueurs,
+   ils ne sont donc pas répétés ; seul le Mechagnome est nouveau.
+   ════════════════════════════════════════════════════════════ */
+
+/* ── Eberron: Forge of the Artificer ── */
+'Changeling': {
+  type: 'Fey', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Changeling Instincts — two proficiencies', n: 2, options: ['duperie', 'perspicacite', 'intimidation', 'performance', 'persuasion'] } },
+  traits: {
+    1: [
+      { name:'Changeling Instincts', desc:'Proficiency in two of these skills: Deception, Insight, Intimidation, Performance, Persuasion.' },
+      { name:'Shape-Shifter', desc:'Action: change your looks and voice (coloring, hair, height, weight, sex, Medium or Small), or go back to your true form. You can pass for another playable species with the same limbs, but not for someone you have never seen; your statistics, clothes and gear stay the same. While changed, you have Advantage on Charisma checks.' }
+    ]
+  }
+},
+
+'Khoravar': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Skill Versatility — a skill, or a tool noted by hand', n: 1, facultatif: true, options: '*' } },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fey Ancestry', desc:'Advantage on saves to avoid or end the Charmed condition.' },
+      { name:'Fey Gift', desc:'You know the Friends cantrip; on a Long Rest you can swap it for another Cleric, Druid or Wizard cantrip. Spellcasting: INT, WIS or CHA (choose).' },
+      { name:'Lethargy Resilience', desc:'When you fail a save against the Unconscious condition, you can succeed instead. Comes back after 1d4 Long Rests.' },
+      { name:'Skill Versatility', desc:'Proficiency in one skill or tool of your choice; you can change it on each Long Rest.' }
+    ]
+  }
+},
+
+'Shifter': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Bestial Instincts — proficiency', n: 1, options: ['acrobaties', 'athletisme', 'intimidation', 'survie'] } },
+  traits: {
+    1: [
+      { name:'Bestial Instincts', desc:'Proficiency in Acrobatics, Athletics, Intimidation or Survival (choose one).' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Shifting', desc:'Bonus action (PB/Long Rest, 1 minute): take on a bestial look and gain Temp HP equal to twice your Proficiency Bonus, plus the benefit of your lineage. A Bonus action ends it early.' }
+    ]
+  },
+  lineages: {
+    'Beasthide': { 1: [{ name:'Beasthide', desc:'When you shift, gain 1d6 more Temp HP. While shifted, +1 AC.' }] },
+    'Longtooth': { 1: [{ name:'Longtooth', desc:'When you shift, then as a Bonus action on your other shifted turns, make an Unarmed Strike with your fangs: it can deal 1d6 + STR Piercing instead of its normal damage.' }] },
+    'Swiftstride': { 1: [{ name:'Swiftstride', desc:'While shifted, Speed +10 ft, and you can use your Reaction to move up to 10 ft without provoking Opportunity Attacks when a creature ends its turn within 5 ft of you.' }] },
+    'Wildhunt': { 1: [{ name:'Wildhunt', desc:"While shifted, Advantage on Wisdom checks, and creatures within 30 ft can't have Advantage on attacks against you unless you are Incapacitated." }] }
+  }
+},
+
+'Warforged': {
+  type: 'Construct', size: 'Medium or Small', speed: 30,
+  effects: { ac: 1 },
+  choix: { skill: { label: 'Specialized Design — proficiency in one skill', n: 1, options: '*' } },
+  traits: {
+    1: [
+      { name:'Construct Resilience', desc:'Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition.' },
+      { name:'Integrated Protection', desc:"+1 AC (already counted by the armor calculator). Armor you wear can't be taken off you against your will while you live." },
+      { name:"Sentry's Rest", desc:"You don't need sleep and magic can't put you to sleep. 6 hours motionless, but conscious, count as a Long Rest." },
+      { name:'Specialized Design', desc:'Proficiency in one skill and with one tool of your choice.' },
+      { name:'Tireless', desc:"Dehydration, malnutrition and suffocation don't give you Exhaustion." }
+    ]
+  }
+},
+
+/* ── Lorwyn: First Light ── */
+'Boggart': {
+  type: 'Humanoid', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Goblinoid', desc:'You also count as a goblinoid for anything that asks for one.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fey Ancestry', desc:'Advantage on saves to avoid or end the Charmed condition.' },
+      { name:'Fury of the Small', desc:'When your attack or spell damages a creature bigger than you, deal extra damage equal to your Proficiency Bonus. Once per turn, PB/Long Rest.' },
+      { name:'Nimble Escape', desc:'Bonus action: Disengage or Hide.' }
+    ]
+  }
+},
+
+'Faerie': {
+  type: 'Fey', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Fairy Magic', desc:'You know the Druidcraft cantrip. Spellcasting: INT, WIS or CHA (choose).' },
+      { name:'Flight', desc:'Fly Speed equal to your Speed, unless you wear Medium or Heavy armor.' },
+      { name:'Shadowmoor Sight', desc:'Only if you come from Shadowmoor: Darkvision 120 ft.' }
+    ],
+    3: [{ name:'Faerie Fire', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+    5: [{ name:'Enlarge/Reduce', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+  }
+},
+
+'Flamekin': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fire Resistance', desc:'Resistance to Fire damage.' },
+      { name:'Reach to the Blaze', desc:'You know the Produce Flame cantrip. Spellcasting: INT, WIS or CHA (choose).' }
+    ],
+    3: [{ name:'Burning Hands', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+    5: [{ name:'Flame Blade', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots), with no material component.' }]
+  }
+},
+
+'Lorwyn Changeling': {
+  type: 'Fey', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Delightful Imitator — proficiency', n: 1, options: ['duperie', 'performance'] } },
+  traits: {
+    1: [
+      { name:'Shape Self', desc:'Action: take a two-legged Humanoid shape or a four-legged Beast shape. In Humanoid shape you can wear clothes and armor of your size.' },
+      { name:'Darkvision', desc:'Darkvision 120 ft.' },
+      { name:'Delightful Imitator', desc:'Proficiency in Deception or Performance (choose one).' },
+      { name:'Unpredictable Movement', desc:'When you roll Initiative without Disadvantage, you can move up to half your Speed right away.' }
+    ]
+  }
+},
+
+'Rimekin': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Cold Fire Magic', desc:'You know the Ray of Frost cantrip. Spellcasting: INT, WIS or CHA (choose).' },
+      { name:'Cold Resistance', desc:'Resistance to Cold damage.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' }
+    ],
+    3: [{ name:'Ice Knife', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+    5: [{ name:'Flame Blade', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots). Yours deals Cold damage instead of Fire.' }]
+  }
+},
+
+/* ── Ravenloft: The Horrors Within ── */
+'Dhampir': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 35,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Spider Climb', desc:'Climb Speed equal to your Speed.' },
+      { name:'Trace of Undeath', desc:'Resistance to Necrotic damage.' },
+      { name:'Vampiric Bite', desc:"When your Unarmed Strike deals damage, you can bite: 1d4 + CON Piercing instead of its normal damage. If the target isn't a Construct or an Undead, you can also (PB/Long Rest) regain HP equal to that damage, or add that damage to your next ability check or attack roll within 1 minute." }
+    ],
+    3: [{ name:'Spider Climb (improved)', desc:'You can move on vertical surfaces and along ceilings with your hands free.' }]
+  }
+},
+
+'Hexblood': {
+  type: 'Fey', size: 'Medium or Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Eerie Token', desc:'Bonus action (1/Long Rest): turn a lock of hair, a nail or the like into a token that lasts until your next Long Rest. Within 10 miles of it, a Magic action lets you either send 25 words by telepathy to whoever carries it, or see and hear from it for 1 minute (which destroys it at the end).' },
+      { name:'Hex Magic', desc:'You always have Disguise Self and Hex prepared — cast each 1/Long Rest without a slot (or with your slots). Spellcasting: INT, WIS or CHA (choose).' }
+    ]
+  }
+},
+
+'Lupin': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Werewolf Instincts — proficiency', n: 1, options: ['perception', 'discret', 'survie'] } },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Feral Pounce', desc:'Your Unarmed Strikes deal Slashing damage. Once per turn, when one hits as part of the Attack action, you can both deal its damage and shove.' },
+      { name:'Howl', desc:'Bonus action (PB/Long Rest): creatures of your choice within 15 ft make a WIS save (DC 8 + CON mod + PB) or have Disadvantage on attack rolls and saves until the start of your next turn.' },
+      { name:'Werewolf Instincts', desc:'Proficiency in Perception, Stealth or Survival (choose one).' }
+    ]
+  }
+},
+
+'Reborn': {
+  type: 'Humanoid', size: 'Medium or Small', speed: 30,
+  choix: { skill: { label: 'Knowledge from a Past Life — proficiency in one skill', n: 1, options: '*' } },
+  traits: {
+    1: [
+      { name:'Escaped Death', desc:'Advantage on Death Saving Throws.' },
+      { name:'Everlasting', desc:"Dehydration, malnutrition and suffocation don't give you Exhaustion. You don't need sleep and magic can't put you to sleep; 4 hours motionless, but conscious, count as a Long Rest." },
+      { name:'Knowledge from a Past Life', desc:'Proficiency in one skill of your choice. When you fail an ability check, you can add 1d6 to it, which may turn it into a success. PB/Long Rest.' },
+      { name:'Strange Endurance', desc:'Resistance to Cold, Necrotic or Poison damage (choose one).' }
+    ]
+  }
+},
+
+/* ── D&D Beyond Drops ── */
+'Bariaur': {
+  type: 'Celestial', size: 'Medium', speed: 35,
+  choix: { skill: { label: "Wanderer's Instincts — proficiency", n: 1, options: ['animaux', 'arcanes', 'nature', 'survie'] } },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Ram', desc:'If you move at least 10 ft straight toward a creature and then shove it with an Unarmed Strike on the same turn, it has Disadvantage on the save.' },
+      { name:'Stable Stance', desc:'Advantage on saves to avoid the Prone condition.' },
+      { name:"Wanderer's Instincts", desc:'Proficiency in Animal Handling, Arcana, Nature or Survival (choose one).' }
+    ]
+  }
+},
+
+'Duskling': {
+  type: 'Fey', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Enhanced Jump', desc:'With a running start, your High Jump gains 2 ft and your Long Jump 10 ft.' },
+      { name:'Inner Magic', desc:'On a Long Rest choose one benefit; a Bonus action changes it (PB/Long Rest). Ardor: Advantage on Charisma checks and on saves against the Frightened condition · Mobility: Speed +10 ft, and climbing or swimming costs no extra movement · Vigor: Temp HP equal to your Proficiency Bonus, and Advantage on Athletics and Acrobatics checks.' }
+    ]
+  }
+},
+
+/* ── D&D: World of Warcraft ── */
+'Dracthyr': {
+  type: 'Dragon', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Gliding Wings', desc:"In your natural form, unless Incapacitated, you ignore up to 100 ft of a fall when working out its damage, and you glide 2 ft sideways for each foot you drop." },
+      { name:'Natural Weaponry', desc:'In your natural form, Bonus action: shove a creature with an Unarmed Strike made with your wings or tail.' },
+      { name:'Visage', desc:'Magic action: change into your humanoid form (its looks are fixed when you choose this species) or back. Your gear and statistics stay the same.' }
+    ],
+    5: [{ name:'Draconic Flight', desc:'In your natural form, Bonus action (1/Long Rest): Fly Speed equal to your Speed for 10 minutes.' }]
+  }
+},
+
+'Draenei': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Heroic Presence', desc:"When you cast a spell from your lineage without having Heroic Inspiration, you gain it. 1/Short or Long Rest." }
+    ]
+  },
+  lineages: {
+    'Draenei': {
+      1: [{ name:'Draenei Lineage', desc:'Resistance to Necrotic damage. You know the Spare the Dying cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Healing Word', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Prayer of Healing', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Krokul': {
+      1: [{ name:'Krokul Lineage', desc:'Resistance to Poison damage. You know the Poison Spray cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Ray of Sickness', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Hold Person', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Lightforged': {
+      1: [{ name:'Lightforged Lineage', desc:'Resistance to Radiant damage. You know the Sacred Flame cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Guiding Bolt', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Aid', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    "Man'ari": {
+      1: [{ name:"Man'ari Lineage", desc:'Resistance to Fire damage. You know the Fire Bolt cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Hellish Rebuke', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Darkness', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    }
+  }
+},
+
+'Earthen': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Azerite Surge', desc:'Replace one attack of the Attack action (PB/Long Rest) with a 15-ft cone: creatures you choose regain 1d10 HP, the others make a DEX save (DC 8 + CON mod + PB) for 1d10 Radiant, half on success. Both grow to 2d10 at level 5, 3d10 at 11, 4d10 at 17.' },
+      { name:'Darkvision', desc:'Darkvision 120 ft.' },
+      { name:'Earthen Resilience', desc:'Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition.' },
+      { name:'Ingest Minerals', desc:"Malnutrition doesn't give you Exhaustion." },
+      { name:'Quiet Contemplation', desc:'On a Short Rest, regain 1 more HP for each Hit Die you spend.' }
+    ]
+  }
+},
+
+'Elf (Warcraft)': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  choix: { skill: { label: 'Keen Senses — proficiency', n: 1, options: ['perspicacite', 'perception', 'survie'] } },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fey Ancestry', desc:'Advantage on saves to avoid or end the Charmed condition.' },
+      { name:'Keen Senses', desc:'Proficiency in Insight, Perception or Survival (choose one).' },
+      { name:'Trance', desc:"You don't need sleep and magic can't put you to sleep: 4 hours of trance count as a Long Rest." }
+    ]
+  },
+  lineages: {
+    'Blood Elf': {
+      1: [{ name:'Blood Elf Lineage', desc:'You know the Prestidigitation cantrip; on a Long Rest you can swap it for another Wizard cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Detect Magic', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Arcane Vigor', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'High Elf': {
+      1: [{ name:'High Elf Lineage', desc:'You know the Prestidigitation cantrip; on a Long Rest you can swap it for another Wizard cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Detect Magic', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Misty Step', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Night Elf': {
+      effects: { skills: ['discret'] },
+      1: [{ name:'Night Elf Lineage', desc:'Proficiency in Stealth. In Dim Light or Darkness you can Hide as a Bonus action. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Longstrider', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Pass without Trace', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Nightborne': {
+      1: [{ name:'Nightborne Lineage', desc:'Darkvision 120 ft. You know the Arcane Pulse cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Faerie Fire', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Darkness', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    },
+    'Void Elf': {
+      1: [{ name:'Void Elf Lineage', desc:'Darkvision 120 ft. You know the Mind Sliver cantrip. Spellcasting: INT, WIS or CHA (choose).' }],
+      3: [{ name:'Entropic Embrace', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+      5: [{ name:'Misty Step', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+    }
+  }
+},
+
+'Forsaken': {
+  type: 'Undead', size: 'Medium or Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Deathly Endurance', desc:'Resistance to Necrotic damage.' },
+      { name:'Everlasting', desc:"Dehydration, malnutrition and suffocation don't give you Exhaustion. You don't need sleep and magic can't put you to sleep; 4 hours motionless, but conscious, count as a Long Rest." },
+      { name:'Touch of the Grave', desc:'When you damage a creature (1/Long Rest), deal it extra Necrotic damage equal to your Proficiency Bonus in d4s, and regain as many HP.' },
+      { name:'Will of the Forsaken', desc:'Advantage on saves to avoid or end the Charmed or Frightened condition.' }
+    ]
+  }
+},
+
+'Goblin': {
+  type: 'Humanoid', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fey Ancestry', desc:'Advantage on saves to avoid or end the Charmed condition.' },
+      { name:'Fury of the Small', desc:'When your attack or spell damages a creature bigger than you, deal extra damage of the same type equal to your Proficiency Bonus. Once per turn, PB/Long Rest.' },
+      { name:'Nimble Escape', desc:'Bonus action: Disengage or Hide.' }
+    ]
+  }
+},
+
+'Haranir': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  effects: { skills: ['nature', 'survie'] },
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 120 ft.' },
+      { name:'Gift of the World Trees', desc:'Proficiency in Nature and Survival.' },
+      { name:'Haranir Magic', desc:'You know the Druidcraft and Thorn Whip cantrips. Spellcasting: INT, WIS or CHA (choose).' }
+    ],
+    3: [{ name:'Entangle', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }],
+    5: [{ name:'Spike Growth', desc:'Always prepared — cast 1/Long Rest without a slot (or with your slots).' }]
+  }
+},
+
+'Mechagnome': {
+  type: 'Construct', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Built for Success', desc:'Add 1d4 to a d20 Test after seeing the roll but before its outcome. PB/Long Rest.' },
+      { name:'Emergency Fail-Safe', desc:'Reaction when you become Bloodied (1/Short or Long Rest): spend a Hit Die and regain that roll + CON mod (at least 1).' },
+      { name:'Mechanical Nature', desc:"Resistance to Poison damage, and Advantage on saves to avoid or end the Paralyzed or Poisoned condition. Dehydration, malnutrition and suffocation don't give you Exhaustion." },
+      { name:"Sentry's Rest", desc:"You don't need sleep: 6 hours motionless, but conscious, count as a Long Rest." },
+      { name:'Specialized Design', desc:'Proficiency with two tools of your choice.' }
+    ]
+  }
+},
+
+'Pandaren': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Bouncy', desc:'Resistance to the Bludgeoning damage of a fall.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Inner Peace', desc:'On a Short Rest, regain 1 more HP for each Hit Die you spend.' },
+      { name:'Quaking Palm', desc:"When you hit a creature in melee on your turn, moving away from it doesn't provoke its Opportunity Attacks until the end of that turn." }
+    ]
+  }
+},
+
+'Tauren': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Horns', desc:'When your Unarmed Strike deals damage, it can deal 1d6 + STR Piercing instead of its normal damage.' },
+      { name:'Goring Rush', desc:'After you Dash and move at least 20 ft on your turn, Bonus action: one Unarmed Strike.' },
+      { name:'Hammering Horns', desc:'After a melee hit from your Attack action, Bonus action: shove that target if it is within 5 ft — you can push it 10 ft instead of 5.' }
+    ]
+  },
+  lineages: {
+    'Mulgore Tauren': { 1: [{ name:'War Stomp', desc:"Replace one attack of the Attack action: creatures of your choice within 5 ft make a CON save (DC 8 + STR, CON or WIS mod + PB) or are Stunned until the end of your turn. Not while Prone, flying, climbing or swimming." }] },
+    'Highmountain Tauren': { 1: [{ name:'Bull Rush', desc:'Action: move up to your Speed through other creatures without provoking Opportunity Attacks. Each Medium or smaller creature you cross makes a STR save (DC 8 + STR, CON or WIS mod + PB) or takes PB + STR damage (once per turn) and falls Prone.' }] },
+    'Taunka': { effects: { ac: 1 }, 1: [{ name:'Shaggy Hide', desc:'+1 AC (already counted by the armor calculator) and Resistance to Cold damage.' }] }
+  }
+},
+
+'Troll': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Bloodied Frenzy', desc:'While Bloodied, you have Advantage on attack rolls.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Troll Healing', desc:'Hit Dice you spend on a Short Rest give their maximum, plus your CON modifier.' }
+    ]
+  },
+  lineages: {
+    'Amani Troll': { 1: [{ name:'Amani Troll', desc:'Each time you spend Heroic Inspiration, you regain one spent Hit Die.' }] },
+    'Darkspear Troll': { 1: [{ name:'Darkspear Troll', desc:'When you Dash, ice, rubble, snow and undergrowth cost you no extra movement until the end of your turn.' }] },
+    'Zandalari Troll': { 1: [{ name:'Zandalari Troll', desc:'If you roll a 1 on a d20 Test, you gain Heroic Inspiration at the end of that turn.' }] }
+  }
+},
+
+'Vulpera': {
+  type: 'Humanoid', size: 'Small', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Fire Resistance', desc:'Resistance to Fire damage.' },
+      { name:'Nose for Trouble', desc:'The first damage you take after rolling Initiative is reduced by your level.' },
+      { name:'Vulpera Nimbleness', desc:"You can move through the space of a creature bigger than you, but you can't stop there." }
+    ]
+  }
+},
+
+'Worgen': {
+  type: 'Humanoid', size: 'Medium', speed: 30,
+  traits: {
+    1: [
+      { name:'Darkflight', desc:'Bonus action (PB/Long Rest, 1 minute): take your bestial form and gain Temp HP equal to twice your Proficiency Bonus. In that form, Speed +10 ft, and you can use your Reaction to move 10 ft without provoking Opportunity Attacks when a creature ends its turn within 5 ft of you. A Bonus action ends it early.' },
+      { name:'Necrotic Resistance', desc:'Resistance to Necrotic damage.' },
+      { name:'Darkvision', desc:'Darkvision 60 ft.' },
+      { name:'Instinctual Shift', desc:'When you roll Initiative with a use of Darkflight left, you can shift at once, without an action.' }
+    ]
   }
 },
 
@@ -2470,6 +3188,21 @@ const SUBCLASS_DATA = {
     6:[{ name:'Improved Circle Forms', desc:'In Wild Shape, your attacks can deal Radiant damage instead of their normal type, and you add your WIS modifier to CON saving throws.' }],
     10:[{ name:'Moonlight Step', desc:'Bonus Action: teleport up to 30 ft to a space you can see and gain Advantage on your next attack roll this turn. Uses equal to your WIS modifier (minimum 1) per Long Rest; spend a level 2+ slot to regain one.' }],
     14:[{ name:'Lunar Form', desc:'Once per turn, a Wild Shape attack hit deals an extra 2d10 Radiant damage. Moonlight Step can also bring a willing creature within 10 ft of you.' }],
+  },
+  'Circle of Vermin': {
+    3:[
+      { name:"Circle of Vermin Spells", desc:"Always prepared — <strong>3</strong>: Animal Friendship, Animal Messenger, Expeditious Retreat, Pass without Trace · <strong>5</strong>: Conjure Animals, Fear · <strong>7</strong>: Conjure Vermin, Phantasmal Killer · <strong>9</strong>: Insect Plague, Yolande's Regal Presence." },
+      { name:"Vermin Companions", desc:"Your Wild Companion familiar can also be a Swarm of Bats, Piranhas or Rats. In that form, a creature whose space it occupies at the end of its turn takes 1d10 Piercing damage (you choose who is spared), and the 5-ft Emanation around it is Difficult Terrain for your enemies unless it is Incapacitated or its Speed is 0." }
+    ],
+    6:[
+      { name:"Strengthened Swarm", desc:"While your swarm familiar is out: it has 3 × your Druid level more HP and adds your WIS modifier to its AC; its bites can deal Necrotic damage instead of Piercing; and you gain a Climb Speed equal to your Speed, on walls and ceilings with your hands free." }
+    ],
+    10:[
+      { name:"Vermin Protectors", desc:"Bonus Action (1/Long Rest, or expend one use of Wild Shape): a 5-ft Emanation of vermin spirits for 10 minutes. When it appears, and as a Bonus Action while it lasts, you both Disengage and Dash. When you hit with an attack roll or your swarm familiar bites, the target makes a CON save against your spell save DC or takes 1d8 Necrotic damage and is pushed 10 ft." }
+    ],
+    14:[
+      { name:"Vermin Dominion", desc:"While your swarm familiar is out: a creature it bites makes a STR save against your spell save DC or falls Prone, and you resist Bludgeoning, Piercing and Slashing damage while Vermin Protectors is active." }
+    ],
   },
   'Circle of the Sea': {
     3:[
@@ -4233,10 +4966,112 @@ const SOURCE_LIVRE = {};
 ['College of Spirits', 'Grave Domain', 'Hollow Warden', 'Phantom', 'Shadow Sorcery', 'Undead Patron', 'Reanimator',
 ].forEach(nom => { SOURCE_LIVRE[nom] = 'Ravenloft: The Horrors Within (2026)'; });
 SOURCE_LIVRE['Sorrow Knight'] = 'D&D Beyond Drops (Oct. 2026)';
+['Kalashtar', 'Changeling', 'Khoravar', 'Shifter', 'Warforged',
+].forEach(nom => { SOURCE_LIVRE[nom] = 'Eberron: Forge of the Artificer (2025)'; });
+['Boggart', 'Faerie', 'Flamekin', 'Lorwyn Changeling', 'Rimekin',
+].forEach(nom => { SOURCE_LIVRE[nom] = 'Lorwyn: First Light'; });
+['Dhampir', 'Hexblood', 'Lupin', 'Reborn',
+].forEach(nom => { SOURCE_LIVRE[nom] = 'Ravenloft: The Horrors Within (2026)'; });
+['Dracthyr', 'Draenei', 'Earthen', 'Elf (Warcraft)', 'Forsaken', 'Goblin', 'Haranir', 'Mechagnome',
+ 'Pandaren', 'Tauren', 'Troll', 'Vulpera', 'Worgen',
+].forEach(nom => { SOURCE_LIVRE[nom] = 'D&D: World of Warcraft (2026)'; });
+SOURCE_LIVRE['Bariaur'] = 'D&D Beyond Drops (Nov. 2026)';
+SOURCE_LIVRE['Duskling'] = 'D&D Beyond Drops (Sept. 2026)';
+/* Historiques et dons des autres livres. */
+Object.entries({
+  "Eberron: Forge of the Artificer (2025)": [
+    "Aberrant Heir", "Archaeologist", "House Agent", "House Cannith Heir", "House Deneith Heir",
+    "House Ghallanda Heir", "House Jorasco Heir", "House Kundarak Heir", "House Lyrandar Heir",
+    "House Medani Heir", "House Orien Heir", "House Phiarlan Heir", "House Sivis Heir", "House Tharashk Heir",
+    "House Thuranni Heir", "House Vadalis Heir", "Inquisitive", "Potent Dragonmark", "Greater Aberrant Mark",
+    "Greater Mark of Detection", "Greater Mark of Finding", "Greater Mark of Handling",
+    "Greater Mark of Healing", "Greater Mark of Hospitality", "Greater Mark of Making",
+    "Greater Mark of Passage", "Greater Mark of Scribing", "Greater Mark of Sentinel", "Greater Mark of Shadow",
+    "Greater Mark of Storm", "Greater Mark of Warding", "Boon of Siberys", "Aberrant Dragonmark",
+    "Mark of Detection", "Mark of Finding", "Mark of Handling", "Mark of Healing", "Mark of Hospitality",
+    "Mark of Making", "Mark of Passage", "Mark of Scribing", "Mark of Sentinel", "Mark of Shadow",
+    "Mark of Storm", "Mark of Warding",],
+  "Astarion's Book of Hungers": [
+    "Carouser", "Vampire Devotee", "Vampire Survivor", "Tireless Reveler", "Vampire Hunter",
+    "Vampire's Plaything", "Bloodlust", "Bomber", "Cloying Mists", "Delicious Pain", "Light Bringer",
+    "Love Bites", "Putrefy", "Rebuke", "Treacherous Allure", "Vampire-Touched", "Boon of Blazing Dawn",
+    "Boon of Looming Shadows", "Boon of Misty Escape",],
+  "Forgotten Realms: Heroes of Faerûn": [
+    "Chondathan Freebooter", "Dead Magic Dweller", "Dragon Cultist", "Emerald Enclave Caretaker",
+    "Flaming Fist Mercenary", "Genie Touched", "Harper", "Ice Fisher", "Knight of the Gauntlet",
+    "Lords' Alliance Vassal", "Moonwell Pilgrim", "Mulhorandi Tomb Raider", "Mythalkeeper",
+    "Purple Dragon Squire", "Rashemi Wanderer", "Shadowmasters Exile", "Spellfire Initiate",
+    "Zhentarim Mercenary", "Cult of the Dragon Initiate", "Emerald Enclave Fledgling", "Harper Agent",
+    "Lords' Alliance Agent", "Purple Dragon Rook", "Spellfire Spark", "Tyro of the Gauntlet",
+    "Zhentarim Ruffian", "Cold Caster", "Dragonscarred", "Enclave Magic", "Fairy Trickster", "Genie Magic",
+    "Harper Teamwork", "Lordly Resolve", "Mythal-Touched", "Order's Resilience", "Purple Dragon Commandant",
+    "Spellfire Adept", "Street Justice", "Zhentarim Tactics", "Boon of Bloodshed", "Boon of Bountiful Health",
+    "Boon of Communication", "Boon of Desperate Resilience", "Boon of Exquisite Radiance", "Boon of Fluid Forms",
+    "Boon of Fortune's Favor", "Boon of Poison Mastery", "Boon of Revelry", "Boon of Terror",
+    "Boon of the Bright Sun", "Boon of the Furious Storm", "Boon of the Soul Drinker",],
+  "Project Lamordia": [
+    "Discredited Neural Tuner", "Fabricated Mind", "Mutated Commuter", "Reconstructed Runaway",],
+  "D&D Beyond Drops (Dec. 2026)": [
+    "Circle of Vermin", "Flaming Fist Outcast", "Guild Debtor",],
+  "Ravenloft: The Horrors Within (2026)": [
+    "Haunted One", "Investigator", "Mist Wanderer", "Spirit Medium", "Sharp Eye", "Survivor", "Aberrant Anatomy",
+    "Echoing Soul", "Gathered Whispers", "Living Shadow", "Mist Walker", "Second Skin", "Symbiotic Being",
+    "Touch of Death", "Watchers",],
+  "Lorwyn: First Light": [
+    "Lorwyn Expert", "Shadowmoor Expert", "Child of the Sun", "Shadowmoor Hexer",],
+  "D&D Beyond Drops (May 2026)": [
+    "Pact Seeker", "Fey Pact", "Infernal Pact", "Fey Sentinel", "Infernal Bulwark", "Infernal Dragoon",],
+  "D&D: World of Warcraft (2026)": [
+    "Arathi Heritage", "Child of the Sea", "Will to Survive", "Clearcasting", "Elusive Brawler",
+    "Enveloping Mist", "Fingers of Frost", "Fists of Fury", "Hot Streak", "Inscription Adept",
+    "Stagger and Sway",],
+  "D&D Beyond Drops (July 2026)": [
+    "Pack Fighting", "Prone Fighting", "Shifting Combatant", "Tactical Combatant",],
+  "D&D Beyond Drops (Aug. 2026)": [
+    "Fey Tormentor",],
+  "D&D Beyond Drops (Oct. 2026)": [
+    "Shadow Pact", "Shadow Trapper", "Shadow Weaver",],
+  "D&D Beyond Drops (Nov. 2026)": [
+    "Upper Planes Pact", "Elysium Diplomat", "Ysgardian Warrior",],
+}).forEach(([livre, noms]) => noms.forEach(nom => { SOURCE_LIVRE[nom] = livre; }));
 
 /** Livre dont vient cette option, vide si elle est dans le PHB. */
 function livreSource(nom) {
   return (nom && SOURCE_LIVRE[nom]) || '';
+}
+
+/* Dons du PHB dont le texte suivait encore les règles de 2014. La description
+   est recopiée sur la fiche quand le don est pris : ces fiches gardaient donc
+   l'ancienne. On la reconnaît à sa longueur et à son empreinte, sans garder ici
+   quarante textes faux. Un texte retouché par le joueur ne correspond plus, et
+   reste tel quel. */
+const DONS_TEXTES_PERIMES = {
+  "Actor":[178,'1qk7kzz'], "Athlete":[152,'vcepz3'], "Charger":[147,'1t80wge'], "Chef":[163,'r60l3l'],
+  "Crossbow Expert":[235,'133zpxp'], "Crusher":[155,'syynj7'], "Defensive Duelist":[139,'1jk3vqq'], "Dual Wielder":[152,'y7azys'],
+  "Durable":[159,'1jom827'], "Elemental Adept":[137,'1ayg3tm'], "Grappler":[168,'fu7vat'], "Great Weapon Master":[212,'1jdh7c3'],
+  "Heavily Armored":[34,'1sl7nx2'], "Heavy Armor Master":[103,'18rawmg'], "Inspiring Leader":[110,'5y5vt2'], "Keen Mind":[193,'13pm4qp'],
+  "Lightly Armored":[46,'16rnd0m'], "Mage Slayer":[151,'15els10'], "Medium Armor Master":[114,'lewt7g'], "Moderately Armored":[35,'14l2xak'],
+  "Mounted Combatant":[218,'78a1fa'], "Observant":[162,'xchk5v'], "Piercer":[118,'1mz5ujc'], "Poisoner":[180,'1owfme5'],
+  "Polearm Master":[178,'p3o6d8'], "Resilient":[89,'14obz4w'], "Ritual Caster":[126,'1pkjdgl'], "Sentinel":[225,'182t5az'],
+  "Sharpshooter":[199,'gbxwg2'], "Shield Master":[187,'78aaab'], "Skulker":[159,'1ong0g9'], "Slasher":[160,'87jiwx'],
+  "Speedy":[137,'1f3g0vg'], "Spell Sniper":[109,'1bw306f'], "Telekinetic":[117,'1cll9kz'], "Telepathic":[161,'17422f'],
+  "War Caster":[187,'mwjw80'], "Alert":[93,'m2qsqj'], "Crafter":[125,'sektfa'], "Healer":[159,'1sdrcfi'],
+  "Savage Attacker":[94,'14vqflv'], "Tavern Brawler":[183,'102a307'],
+};
+function empreinteTexte(t) {
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+/** Texte à jour d'un don pris avant la correction ; null s'il n'y a rien à
+    changer. Le compendium met une ligne de prérequis devant : on la garde. */
+function texteDonAJour(nom, desc) {
+  const p = Object.prototype.hasOwnProperty.call(DONS_TEXTES_PERIMES, nom) && DONS_TEXTES_PERIMES[nom];
+  const t = String(desc || '');
+  if (!p || t.length < p[0]) return null;
+  const tete = t.slice(0, t.length - p[0]);
+  if (tete && !/\n\n$/.test(tete)) return null;
+  return empreinteTexte(t.slice(tete.length)) === p[1] ? tete + descDon(nom) : null;
 }
 
 /** Cette espèce, cette classe ou cette sous-classe est-elle du playtest ? */
@@ -4262,8 +5097,35 @@ function infoUA(nom) {
   return src ? `Unearthed Arcana — ${src} · playtest material, not official yet` : '';
 }
 
+/** Options d'une liste de choix, groupées par livre : le Manuel des joueurs
+    d'abord, les autres livres ensuite, le playtest à la fin. `rendu(nom)` donne
+    l'<option>. Avec quatre-vingts historiques, une liste à plat ne se lit plus.
+    `officiel` : historiques. « House Agent » est aussi une sous-classe de
+    playtest, et l'historique du même nom se retrouvait classé avec elle. */
+function optionsParLivre(noms, rendu, officiel) {
+  const groupes = new Map();
+  noms.forEach(n => {
+    const g = !officiel && estUA(n) ? 'Unearthed Arcana (playtest)' : livreSource(n) || "Player's Handbook (2024)";
+    if (!groupes.has(g)) groupes.set(g, []);
+    groupes.get(g).push(n);
+  });
+  const rang = g => g.startsWith("Player's") ? 0 : g.startsWith('Unearthed') ? 2 : 1;
+  return [...groupes.entries()].sort((a, b) => rang(a[0]) - rang(b[0]) || a[0].localeCompare(b[0]))
+    .map(([g, l]) => `<optgroup label="${g}">${l.map(rendu).join('')}</optgroup>`).join('');
+}
+
+/** Effets chiffrés de l'espèce, complétés par ceux de la lignée. */
+function effetsEspece(c) {
+  const d = SPECIES_DATA[c?.species];
+  return Object.assign({}, d?.effects, d?.lineages?.[c?.lineage]?.effects || {});
+}
+
 /** Le même, prêt à coller comme attribut dans une <option>.
     A defaut d'avertissement de playtest, on indique le livre a posseder. */
+function titreLivre(nom) {
+  const l = livreSource(nom);
+  return l ? ` title="${l}"` : '';
+}
 function titreUA(nom) {
   const info = infoUA(nom) || livreSource(nom);
   return info ? ` title="${info}"` : '';
