@@ -274,11 +274,6 @@
     } catch (e) {}
   }
 
-  /* Clé de conversation → identifiant de salon. */
-  function salonDe(cle) {
-    return salons[cle] ? cle : roomPrivee(ME, cle);
-  }
-
   function libelleDe(cle) {
     return salons[cle] ? (salons[cle].name || cle) : cle;
   }

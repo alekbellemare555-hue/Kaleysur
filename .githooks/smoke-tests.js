@@ -7,8 +7,12 @@
    de fonctions faites dans eval() fuient vers la portée du module. */
 const { execSync } = require('child_process');
 
+/* Chaque fichier n'est lu qu'une fois : relancer git pour chaque test prenait
+   presque tout le temps de la suite. */
+const _lus = new Map();
 function staged(file) {
-  return execSync(`git show :"${file}"`, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  if (!_lus.has(file)) _lus.set(file, execSync(`git show :"${file}"`, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+  return _lus.get(file);
 }
 
 /* Extrait un bloc depuis `marker` jusqu'à la fermeture équilibrée de la première
@@ -6040,7 +6044,7 @@ function ok(cond, label) {
   const sa = new Function(/const sansAccents = (t => [^;]+);/.exec(W)[0] + ' return sansAccents;')();
   eq([sa('Éllirhom'), sa('Narkûn'), sa('Cïaaïn')], ['ellirhom', 'narkun', 'ciaain'], 'recherche : sans accents');
   ok(/e\.key === 'Enter'[\s\S]{0,120}window\.location\.href = \(liens\[i\] \|\| liens\[0\]\)\.href;/.test(W), 'recherche : Entree ouvre le resultat');
-  ok(/\.then\(data => \{ SEARCH_INDEX = data; if \(typeof window\._initRandomPageBtn === 'function'\) window\._initRandomPageBtn\(\); \}\)/.test(W), 'Page Aleatoire : creee quand l index arrive');
+  ok(/\.then\(data => \{ SEARCH_INDEX = data; if \(typeof window\._initRandomPageBtn === 'function'\) window\._initRandomPageBtn\(\); document\.dispatchEvent\(new Event\('index-wiki'\)\); \}\)/.test(W), 'Page Aleatoire : creee quand l index arrive');
   ok(/html \{ scroll-padding-top: calc\(var\(--nav-h\) \+ 1rem\); \}/.test(staged('css/style.css')), 'ancres : titre sous la barre fixe');
   ok(/touch-action: none;/.test(staged('css/style.css')), 'carte : la page ne defile plus sous le doigt');
   const carte = staged('carte.html');
@@ -6839,6 +6843,42 @@ function ok(cond, label) {
   ok(/data->>_rev=eq\.\$\{_etatLigne\.rev\}/.test(D), 'etat en ligne : ecriture conditionnee a la revision');
   ok(/if \(!_etatPret \|\| !currentUser\) return;/.test(D), 'etat en ligne : rien ne part avant la premiere lecture');
   ok(/allPlayers = frais\.filter\(p => !p\.username\.startsWith\('__mj__'\)\);/.test(D), 'etat en ligne : jamais dans la liste des joueurs');
+}
+
+/* ══════════ Menage et liens de la campagne vers le wiki ══════════ */
+{
+  const P = staged('js/campagne.js').replace(/\r\n/g, '\n'), cal = staged('calendrier.html'), J = staged('joueurs.html');
+  ok(/data->>_rev=\$\{cond\}/.test(cal) && !/sbCalFetch/.test(cal), 'calendrier : ecriture conditionnee a la revision');
+  ok(/data->>_rev=\$\{cond\}/.test(extract(P, 'async function envoyerAuCalendrier(date)')), 'campagne : envoi au calendrier conditionne a la revision');
+  ok(/getElementById\('btn-convert-currency'\)\?\.addEventListener\('click'/.test(J), 'monnaie : le bouton Convert est branche');
+  const w = new Function(P.slice(P.indexOf('function cleNom('), P.indexOf('function idPartage(')) + ' return { cleNom, familleWiki, pageWiki, pageDe };')();
+  const idx = JSON.parse(staged('search-index.json').replace(/^\uFEFF/, ''));
+  const url = (n, f) => w.pageWiki(n, f, idx)?.url || null;
+  eq(url('silitiama', 'perso'), 'lore/personnages.html#silitiama', 'wiki : PNJ trouve sans la casse');
+  eq(url('Morwen', 'perso'), 'lore/personnages.html#morwen', 'wiki : PNJ trouve par son prenom');
+  eq(url('Trinité', 'perso'), null, 'wiki : plusieurs pages possibles, aucun lien au hasard');
+  eq(url('Rupert le marchand', 'perso'), null, 'wiki : un homonyme n est pas devine');
+  eq(url('ellirhom', 'lieu'), 'musiyav/ellirhom.html', 'wiki : lieu trouve sans accent');
+  eq(url('Feymundi', 'perso'), null, 'wiki : un lieu n est pas propose pour un PNJ');
+  eq(url('Port', 'lieu'), null, 'wiki : pas de lieu approximatif');
+  eq([url('', 'lieu'), w.pageWiki('Bekai', 'lieu', null)], [null, null], 'wiki : nom vide ou index absent');
+  eq([w.pageDe({ nom: 'Silitiama', wiki: 'aucune' }, 'perso', idx), w.pageDe({ nom: 'La Dame', wiki: 'Silitiama' }, 'perso', idx)?.url,
+      w.pageDe({ nom: 'Le chef', wiki: 'Hache de Sang' }, 'perso', idx)?.url],
+     [null, 'lore/personnages.html#silitiama', 'lore/organisations.html#hache-de-sang'], 'wiki : la page choisie a la main l emporte');
+  /* Aucun lien interne casse, dans toutes les pages du site. */
+  const fs2 = require('fs'), path2 = require('path'), racine = path2.resolve(__dirname, '..'), casses = [];
+  const visite = d => fs2.readdirSync(d, { withFileTypes: true }).forEach(e => {
+    if (e.name.startsWith('.') || ['node_modules', 'dnd-3d-tool', 'design_handoff_joueurs'].includes(e.name)) return;
+    const p = path2.join(d, e.name);
+    if (e.isDirectory()) return visite(p);
+    if (!e.name.endsWith('.html')) return;
+    for (const m of fs2.readFileSync(p, 'utf8').replace(/<script[\s\S]*?<\/script>/g, '').matchAll(/href="([^"#?:$]+\.html)[^"]*"/g)) {
+      const cible = path2.resolve(d, decodeURIComponent(m[1]));
+      if (!cible.startsWith(racine + path2.sep) || !fs2.existsSync(cible)) casses.push(path2.relative(racine, p) + ' → ' + m[1]);
+    }
+  });
+  visite(racine);
+  eq(casses, [], 'aucun lien interne casse');
 }
 
 /* ══════════ Verdict ══════════

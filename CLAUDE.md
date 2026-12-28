@@ -6,80 +6,59 @@ Contexte de travail pour Claude Code. À lire au début de chaque session.
 
 ## Vue d'ensemble
 
-Site web statique pour une campagne D&D 5e (monde de Kaleysur). Pages de lore + **fiche de personnage joueur interactive** (`joueurs.html`).
+Site statique (PWA) d'une campagne D&D 5e, **règles 2024**, monde de Kaleysur. Aucun framework, aucune étape de build. Données partagées : Supabase.
+
+| Page | Rôle | Langue |
+|------|------|--------|
+| `joueurs.html` | fiche de personnage (~19 600 lignes, HTML + CSS + JS inline) | anglais |
+| `dm.html` | écran du MJ (~6 500 lignes) : joueurs, monstres, initiative, rencontres, chat | français |
+| `campagne.html`, `bastion.html` | journal, dates, PNJ, lieux, quêtes, bastion commun — même code `js/campagne.js` | français |
+| `compendium.html` | sorts, objets, bestiaire, options de classe | français, onglets en anglais |
+| `calendrier.html` | calendrier de Kaleysur, partagé | français |
+| `carte.html`, `editeur-carte.html` | carte du monde et son éditeur | français |
+| `astoryem/`, `ayakan/`, `musiyav/`, `lore/`, `chronologie.html` | wiki ; index de recherche dans `search-index.json` | français |
+
+### Modules
+| Fichier | Contenu |
+|---------|---------|
+| `js/rules-2024.js` | données de règles : classes, sous-classes, espèces, historiques, dons, choix |
+| `js/bastions-regles.js`, `js/bastions.js` | installations de bastion, moteur des tours |
+| `js/monsters.js` | bestiaire (`Bestiaire`), dont la difficulté des rencontres |
+| `js/compendium.js` | compendium de la fiche, chargé au premier clic |
+| `js/compendium-page.js`, `js/compendium-perso.js` | page Compendium ; ajouts et corrections du MJ |
+| `js/calendrier-kaleysur.js` | calculs de dates, partagés |
+| `js/chat.js`, `js/components.js`, `js/wiki.js`, `js/theme.js`, `js/icons.js` | chat, barre et menu, recherche, thème, icônes |
+
+Tout nouveau fichier servi doit entrer dans `ASSETS` de `service-worker.js`.
+
+### Règles D&D
+Sources 2024 seulement, recoupées ; jamais les pages 2014. Les descriptions sont des **résumés dans nos mots**, pas le texte des livres, avec le livre indiqué (`SOURCE_LIVRE`).
 
 ---
 
-## Fichier principal : `joueurs.html`
+## Fiche : `joueurs.html`
 
-~9700 lignes, tout-en-un : HTML + CSS inline (`<style>`) + JS inline en bas de page. **Toutes les modifications se font dans ce fichier.**
+### Écrans (`j-screen`)
+- `#screen-auth` : connexion (compte de la table `players`)
+- `#screen-dashboard` : la fiche
+- `#screen-view` : lecture seule
 
-### Structure interne
-
-```
-<head>
-  <style>          ← CSS global + composants (lignes ~1–1705)
-  </style>
-</head>
-<body>
-  <!-- HTML : nav, sidebar, écrans (auth / dashboard / view) -->
-
-  <script>
-    /* ── Section ── */   ← chaque bloc JS identifié par ce pattern
-  </script>
-</body>
-```
-
-### Écrans JS (`j-screen`)
-- `#screen-auth` — login Firebase
-- `#screen-dashboard` — fiche de personnage (actif par défaut après login)
-- `#screen-view` — lecture seule partagée
-
-### Onglets du dashboard (`.tab-btn[data-tab="…"]`)
-| data-tab | Contenu |
-|----------|---------|
-| `personnage` | Stats, attaques, sorts, inventaire |
-| `identite` | Backstory, personnalité |
-| `inventaire` | Items |
-| `notes` | Canvas + texte |
-| `parametres` | Thème, fond de page/personnage |
-
----
-
-## Modèle de données
-
+### Modèle de données
 ```javascript
 playerData = {
-  uid, avatar, email,
-  activeCharId: "char_0",          // ID du personnage actif
-  characters: {
-    "char_0": {
-      name: "Nom affiché",
-      character: { /* données fiche */ }
-    }
-  }
+  username, avatar, activeCharId, _rev,
+  characters: { [id]: { name, character: { … }, inventory: { items, currency } } }
 }
 ```
+Champs de `C()` : `for, dex, con, int, sag, cha`, `pvMax, pvActuel, pvTemp`, `classes[]` (`{classe, sousClasse, niveau}`, la source ; `classe`/`niveau` ne gardent que la première), `species`, `background`, `attaques[]`, `spells[]`, `resources[]`, `conditions[]`, `concentration`, `mortSucces/mortEchecs`, `featureChoices`.
 
-### Accesseurs clés
-
+### Accesseurs
 ```javascript
-C()           // → character object du personnage actif (for, dex, …)
-activeSlot()  // → { name, character } du slot actif
-pb(niveau)    // → bonus de maîtrise (Math.ceil(niveau/4)+1)
-mod(score)    // → modificateur ability (Math.floor((score-10)/2))
-abilScore(key)// → parseInt(C()[key]) || 10
+C()           // le personnage actif
+activeSlot()  // { name, character, inventory }
+INV()         // l'inventaire actif
+getClasses(c), getTotalLevel(c)
 ```
-
-### Champs du character object (C())
-`for, dex, con, int, sag, cha` — scores de caractéristiques (number)  
-`pvMax, pvActuel, pvTemp` — HP  
-`classe, niveau, race, background` — infos de base  
-`attaques[]` — tableau d'attaques `{name, degats, typeDegat, atkType, prof, bonus}`  
-`sorts[]`, `ressources[]`, `conditions[]`, `inventory[]`  
-`bgImage` — image de fond personnage (base64 ou URL)  
-`bgPageImage` — image fond de page  
-`gold, theme` — couleur thème (hex)
 
 ---
 
@@ -170,7 +149,7 @@ openNewCharModal()        // ouvre la modal de création
 
 ## Service worker
 
-`service-worker.js` — `CACHE_NAME` est **bumpé automatiquement** par le hook pre-commit (`.githooks/pre-commit.js`) dès qu'un asset est stagé. Le hook vérifie aussi la syntaxe JS des blocs `<script>` des HTML stagés, et exécute `.githooks/smoke-tests.js` (~240 assertions sur les calculs purs : PB, mods, slots multiclasse, rollDiceExpr, dmCalc) quand joueurs.html ou dm.html est stagé.
+`service-worker.js` — `CACHE_NAME` est **bumpé automatiquement** par le hook pre-commit (`.githooks/pre-commit.js`) dès qu'un asset est stagé. Le hook vérifie aussi la syntaxe JS des HTML stagés, régénère `sitemap.xml` et lance `.githooks/smoke-tests.js` (~19 000 assertions). Les tests lisent les fichiers **stagés** : faire `git add` avant de les lancer à la main.
 
 ⚠️ Le hook nécessite `git config core.hooksPath .githooks` (une fois par clone/worktree).
 
@@ -214,11 +193,13 @@ revue — une invite affiche une commande, pas ce qu'elle emporte.
 
 ## Supabase (auth + données + storage)
 
-- Table `players` : `{username, password_hash, data}` — login custom côté client (hash comparé dans le navigateur), clé anon publique
-- `playerData` est chargé au login et sauvegardé via `triggerSave()` (debounced 900ms, JSON stringifié une seule fois)
+- Table `players` : `{username, password_hash, data}` — login custom côté client, clé anon publique (choix assumé : accès simple pour les joueurs)
+- Lignes partagées dans la même table, toutes préfixées `__` : `__calendar__`, `__campagne__<mj>__<id>`, `__mj__<compte>` (combat du MJ). **Tout code qui liste les joueurs ignore les noms en `__`.**
+- **Toute écriture est conditionnée à la révision** (`data->>_rev=eq.N`), relit et fusionne en cas de conflit : jamais de PATCH sans condition
+- `playerData` est chargé au login et sauvegardé via `triggerSave()`
+- Chat : tables `chat_messages`, `chat_rooms`
 - **Storage** : bucket public `backgrounds` — les fonds de personnage/page y sont uploadés (INSERT pur, nom unique `{user}/{charId}-bg-{ts}.jpg`, pas d'upsert car pas de policy SELECT). Fallback base64 inline si l'upload échoue. Migration auto des base64 au login (`migrateImagesToStorage`)
 - **Realtime** : sync DM ↔ joueur via `postgres_changes` ; la lib supabase CDN est en `defer` → les `startRealtime*` ont un retry 500ms×10
-- Compendium : module lazy `js/compendium.js` chargé au premier clic (stub `openCompendium` dans joueurs.html)
 
 ---
 

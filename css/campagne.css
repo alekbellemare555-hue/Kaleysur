@@ -126,3 +126,8 @@
 
 /* Listes et compteurs natifs en sombre */
 .main-content input, .main-content select, .main-content textarea { color-scheme:dark; }
+
+/* Lien d'un PNJ ou d'un lieu vers sa page du wiki */
+.camp-lien-wiki { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 32px; font-size: 0.82rem; color: var(--gold); text-decoration: none; }
+.camp-lien-wiki:hover, .camp-lien-wiki:focus-visible, .camp-carte-sous a:hover { text-decoration: underline; }
+.camp-carte-sous a { color: var(--gold); text-decoration: none; }

@@ -21,7 +21,7 @@ let SEARCH_INDEX = null;
   const root = getWikiRoot();
   fetch(root + 'search-index.json')
     .then(r => r.json())
-    .then(data => { SEARCH_INDEX = data; if (typeof window._initRandomPageBtn === 'function') window._initRandomPageBtn(); })
+    .then(data => { SEARCH_INDEX = data; if (typeof window._initRandomPageBtn === 'function') window._initRandomPageBtn(); document.dispatchEvent(new Event('index-wiki')); })
     .catch(() => { SEARCH_INDEX = []; });
 })();
 

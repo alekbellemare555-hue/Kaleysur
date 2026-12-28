@@ -8578,9 +8578,6 @@ function initCanvas(loadPage = true) {
 function saveCanvas() {
   saveCurrentCanvasPage();
 }
-function loadCanvas() {
-  loadCurrentCanvasPage();
-}
 function pushHistory() {
   const cv = document.getElementById('handnote-canvas');
   if (!cv) return;
@@ -12694,6 +12691,7 @@ function fillCurrency() {
   renderLootValue();
 }
 
+document.getElementById('btn-convert-currency')?.addEventListener('click', () => { if (playerData) convertCurrency(); });
 /* ══ Conversion de monnaie ══
    Taux D&D 5e : 1 PP = 10 GP = 20 EP = 100 SP = 1000 CP */
 function convertCurrency() {
@@ -12891,10 +12889,6 @@ document.addEventListener('click', e => {
 }, true);
 
 /* ── Avatar picker (per-character) ── */
-function getCharAvatarDisplay(c) {
-  if (c && c.avatarPng) return `<img src="${c.avatarPng}" alt="avatar">`;
-  return avatarHtml((c && c.avatar) || playerData.avatar);
-}
 function renderAvatarPicker() {
   const c    = C();
   const grid = document.getElementById('avatar-picker');
