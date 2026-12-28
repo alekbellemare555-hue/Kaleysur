@@ -6878,7 +6878,7 @@ function ok(cond, label) {
   /* Aucun lien interne casse, dans toutes les pages du site. */
   const fs2 = require('fs'), path2 = require('path'), racine = path2.resolve(__dirname, '..'), casses = [];
   const visite = d => fs2.readdirSync(d, { withFileTypes: true }).forEach(e => {
-    if (e.name.startsWith('.') || ['node_modules', 'dnd-3d-tool', 'design_handoff_joueurs'].includes(e.name)) return;
+    if (e.name.startsWith('.') || ['node_modules', 'dnd-3d-tool'].includes(e.name)) return;
     const p = path2.join(d, e.name);
     if (e.isDirectory()) return visite(p);
     if (!e.name.endsWith('.html')) return;

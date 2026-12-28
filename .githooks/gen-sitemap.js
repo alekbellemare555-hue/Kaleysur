@@ -10,7 +10,7 @@ const { execSync } = require('child_process');
 const BASE = 'https://kaleysur.github.io/';
 const EXCLUS = new Set(['joueurs.html', 'dm.html', 'editeur-carte.html']);
 /* Dossiers de travail : maquettes, notes de passation. Rien a indexer. */
-const DOSSIERS_EXCLUS = new Set(['design_handoff_joueurs']);
+const DOSSIERS_EXCLUS = new Set();
 
 function pages(d, acc) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
