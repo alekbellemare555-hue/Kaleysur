@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaleysur-v303';
+const CACHE_NAME = 'kaleysur-v304';
 
 const ASSETS = [
   'index.html',
@@ -8,6 +8,10 @@ const ASSETS = [
   'chronologie.html',
   'calendrier.html',
   'campagne.html',
+  'bastion.html',
+  'css/campagne.css',
+  'js/campagne.js',
+  'js/calendrier-kaleysur.js',
   'editeur-carte.html',
   'css/style.css',
   'js/icons.js',

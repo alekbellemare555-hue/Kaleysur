@@ -49,6 +49,7 @@
     <a href="${R}joueurs.html" class="sidebar-link"><span class="icon">${ic('die')}</span> Joueurs</a>
     <a href="${R}dm.html" class="sidebar-link"><span class="icon">${ic('eye')}</span> DM Screen</a>
     <a href="${R}campagne.html" class="sidebar-link"><span class="icon">${ic('flag')}</span> Campagne</a>
+    <a href="${R}bastion.html" class="sidebar-link"><span class="icon">${ic('castle')}</span> Bastion</a>
   </div>
   <hr class="sidebar-divider">
   <div class="sidebar-section">

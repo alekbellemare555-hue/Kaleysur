@@ -66,7 +66,7 @@ if (errors) {
    dans cette liste, changer une table de classe ne déclenchait plus rien. */
 const TESTE = ['joueurs.html', 'dm.html', 'js/rules-2024.js', 'js/compendium.js',
                'spells-2024.json', 'service-worker.js', 'css/style.css', 'js/theme.js',
-               '.githooks/smoke-tests.js', 'campagne.html', 'js/bastions.js', 'js/components.js',
+               '.githooks/smoke-tests.js', 'campagne.html', 'bastion.html', 'js/campagne.js', 'js/calendrier-kaleysur.js', 'js/bastions.js', 'js/components.js',
                // Le générateur de plaques 3D lit calendrier.html : changer l'un
                // sans vérifier l'autre donne des plaques qui contredisent le site.
                'calendrier.html', 'tools/calendrier-3d.js'];

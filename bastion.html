@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <!-- Couleur du thème : posée avant le rendu, sinon l'or par défaut clignote -->
+  <script src="js/theme.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bastion — Kaleysur Wiki</title>
+  <meta name="description" content="Le bastion du groupe (règles du DMG 2024) : installations de base et spéciales, ordres, défenseurs, tours de bastion et événements.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d0d12">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kaleysur">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="css/campagne.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<nav class="top-nav" id="main-nav"></nav>
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+<aside class="sidebar" id="sidebar"></aside>
+
+<div class="page-wrapper">
+  <main class="main-content">
+    <nav class="breadcrumb">
+      <a href="index.html">Accueil</a><span class="breadcrumb-sep">›</span>
+      <a href="campagne.html">Campagne</a><span class="breadcrumb-sep">›</span>
+      <span class="breadcrumb-current">Bastion</span>
+    </nav>
+
+    <div class="page-header">
+      <div class="page-category">Table de jeu</div>
+      <h1 class="page-title"><svg class="ic" aria-hidden="true"><use href="#i-castle"></use></svg> <span id="camp-titre">Bastion</span></h1>
+      <p class="page-subtitle">Le bastion commun du groupe : chaque personnage y a ses installations spéciales selon son niveau, et le tour de bastion fait avancer la date de la campagne.</p>
+    </div>
+
+    <div id="camp-etat" class="camp-etat">Chargement…</div>
+    <div id="camp-app" hidden>
+      <div class="camp-choix" id="camp-choix"></div>
+      <div id="camp-date"></div>
+      <div class="camp-onglets" id="camp-onglets" role="tablist"></div>
+      <div id="camp-contenu"></div>
+    </div>
+  </main>
+</div>
+
+<script src="js/components.js"></script>
+<script src="js/wiki.js"></script>
+<script src="js/bastions.js"></script>
+<script src="js/calendrier-kaleysur.js"></script>
+<script>const PAGE_CAMPAGNE = 'bastion';</script>
+<script src="js/campagne.js"></script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js')
+          .catch(e => console.warn('[SW] Erreur:', e));
+      });
+    }
+  </script>
+</body>
+</html>
