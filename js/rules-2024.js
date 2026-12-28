@@ -735,7 +735,9 @@ const FEATURE_CHOICES = {
       Paladin: ['Blessed Warrior'],
       Ranger:  ['Druidic Warrior'],
     },
+    perSubclassExtra: { 'Demon Hunter': ['Void Warrior'] },
     desc: {
+      'Void Warrior':         'Demon Hunter only: learn 2 Warlock cantrips, cast as Ranger spells with WIS. Swap one on each Ranger level gained.',
       'Archery':              '+2 to attack rolls with Ranged weapons.',
       'Blind Fighting':       'You have Blindsight out to 10 ft.',
       'Defense':              '+1 AC while wearing Light, Medium or Heavy armor.',
@@ -800,6 +802,234 @@ const FEATURE_CHOICES = {
      correspondance par nom exact echouait et aucune option n'etait proposee. */
   'Metamagic (2 more)':  { pick: 2, inherit: 'Metamagic' },
   'Metamagic (2 final)': { pick: 2, inherit: 'Metamagic' },
+
+  /* ── Choix des sous-classes ──
+     classe       : seule classe concernee (deux classes ont « Bonus Proficiencies ») ;
+     texte        : la capacite donne plus que ce choix, son texte reste affiche ;
+     competences  : l'option est une competence, cochee sur la fiche (expertise : doublee) ;
+     sorts        : sorts toujours prets selon l'option, « niveau de classe: noms · … » ;
+     domaine      : l'option est un domaine de Clerc, dont on prend la table ;
+     listeSorts   : l'option est un sort { classes, ecole, min, max }, max 'emplacements' par defaut ;
+     paliers      : { niveau de classe: nombre total de choix } ;
+     menus        : la capacite demande plusieurs choix separes. */
+  "Hunter's Prey": {
+    classe: 'Ranger', texte: true,
+    options: ['Colossus Slayer', 'Horde Breaker'],
+    desc: {
+      'Colossus Slayer': 'Once per turn, a weapon hit deals an extra 1d8 damage if the target is missing any HP.',
+      'Horde Breaker':   'Once on each of your turns when you attack with a weapon, make another attack with it against a different creature within 5 ft of the first, within range, that you have not attacked this turn.',
+    },
+  },
+  'Defensive Tactics': {
+    classe: 'Ranger', texte: true,
+    options: ['Escape the Horde', 'Multiattack Defense'],
+    desc: {
+      'Escape the Horde':    'Opportunity Attacks have Disadvantage against you.',
+      'Multiattack Defense': 'A creature that hits you has Disadvantage on its other attack rolls against you this turn.',
+    },
+  },
+  'Aspect of the Wilds': {
+    classe: 'Barbarian', texte: true,
+    options: ['Owl', 'Panther', 'Salmon'],
+    desc: {
+      'Owl':     'Darkvision 60 ft, or +60 ft if you already have it.',
+      'Panther': 'Climb Speed equal to your Speed.',
+      'Salmon':  'Swim Speed equal to your Speed.',
+    },
+  },
+  'Elemental Affinity': {
+    classe: 'Sorcerer', texte: true,
+    options: ['Acid', 'Cold', 'Fire', 'Lightning', 'Poison'],
+    desc: {
+      'Acid':      'Resistance to Acid, and + CHA to one damage roll of your Acid spells.',
+      'Cold':      'Resistance to Cold, and + CHA to one damage roll of your Cold spells.',
+      'Fire':      'Resistance to Fire, and + CHA to one damage roll of your Fire spells.',
+      'Lightning': 'Resistance to Lightning, and + CHA to one damage roll of your Lightning spells.',
+      'Poison':    'Resistance to Poison, and + CHA to one damage roll of your Poison spells.',
+    },
+  },
+  'Armor Model': {
+    classe: 'Artificer', texte: true,
+    options: ['Dreadnaught', 'Guardian', 'Infiltrator'],
+    desc: {
+      'Dreadnaught': 'Force Demolisher: Simple Melee weapon with Reach, 1d10 Force; on a hit, push or pull a smaller creature up to 10 ft. Giant Stature: Bonus Action, 1 minute, reach +5 ft and you become Large if smaller; INT modifier uses (min 1) per Long Rest.',
+      'Guardian':    'Thunder Pulse: Simple Melee weapon, 1d8 Thunder; a creature it hits has Disadvantage on attacks against others until your next turn starts. Defensive Field: while Bloodied, Bonus Action to gain Temporary HP equal to your Artificer level.',
+      'Infiltrator': 'Lightning Launcher: Simple Ranged weapon (90/300 ft), 1d6 Lightning, +1d6 once on each of your turns. Powered Steps: Speed +5 ft. Dampening Field: Advantage on DEX (Stealth) checks.',
+    },
+  },
+  'Bonus Proficiencies': { classe: 'Bard', texte: true, pick: 3, competences: 'toutes' },
+  'Otherworldly Glamour': { classe: 'Ranger',  texte: true, competences: ['Deception', 'Performance', 'Persuasion'] },
+  'Knightly Envoy':       { classe: 'Fighter', texte: true, competences: ['Insight', 'Intimidation', 'Performance', 'Persuasion'] },
+  'Blessings of Knowledge': { classe: 'Cleric', texte: true, pick: 2, expertise: true, competences: ['Arcana', 'History', 'Nature', 'Religion'] },
+  'Combat Theatrics':     { classe: 'Fighter', texte: true, competences: ['Acrobatics', 'Athletics', 'Deception', 'Intimidation', 'Performance'] },
+  'Diabolical Gift':      { classe: 'Fighter', texte: true, competences: ['Deception', 'Performance', 'Sleight of Hand'] },
+  'Bonus Proficiency':    { classe: 'Fighter', texte: true, competences: ['Animal Handling', 'History', 'Insight', 'Performance', 'Persuasion'],
+                            options: ['A language instead'], desc: { 'A language instead': 'No skill: note the language you learn in your languages.' } },
+  'Charming Presence':    { classe: 'Rogue',   texte: true, competences: ['Deception', 'Intimidation', 'Performance', 'Persuasion'] },
+  "Ancestor's Lore":      { classe: 'Sorcerer', texte: true, competences: ['Arcana', 'History', 'Investigation', 'Nature', 'Religion'] },
+
+  'Student of Arcana': { classe: 'Cleric', texte: true, menus: ['Student of Arcana — Skill', 'Student of Arcana — Cantrips'] },
+  'Student of Arcana — Skill': { classe: 'Cleric', competences: ['Arcana', 'History', 'Insight', 'Medicine', 'Persuasion', 'Religion'] },
+  'Student of Arcana — Cantrips': { classe: 'Cleric', pick: 2, listeSorts: { classes: ['Wizard'], min: 0, max: 0 } },
+  'Magical Mastery': { classe: 'Cleric', texte: true, menus: ['Magical Mastery — Level 6', 'Magical Mastery — Level 7', 'Magical Mastery — Level 8', 'Magical Mastery — Level 9'] },
+  'Magical Mastery — Level 6': { classe: 'Cleric', listeSorts: { classes: ['Wizard'], min: 6, max: 6 } },
+  'Magical Mastery — Level 7': { classe: 'Cleric', listeSorts: { classes: ['Wizard'], min: 7, max: 7 } },
+  'Magical Mastery — Level 8': { classe: 'Cleric', listeSorts: { classes: ['Wizard'], min: 8, max: 8 } },
+  'Magical Mastery — Level 9': { classe: 'Cleric', listeSorts: { classes: ['Wizard'], min: 9, max: 9 } },
+  'Magical Discoveries': { classe: 'Bard', texte: true, pick: 2, listeSorts: { classes: ['Cleric', 'Druid', 'Wizard'], min: 0 } },
+
+  /* Magicien : deux sorts de l'ecole au niveau 3, puis un par nouveau niveau
+     d'emplacements. Ils vont au grimoire, pas parmi les sorts toujours prets. */
+  ...Object.fromEntries(['Abjuration', 'Conjuration', 'Divination', 'Enchantment', 'Evocation', 'Illusion', 'Necromancy', 'Transmutation']
+    .map(ecole => [ecole + ' Savant', {
+      classe: 'Wizard', texte: true, pick: 2, paliers: { 3: 2, 5: 3, 7: 4, 9: 5, 11: 6, 13: 7, 15: 8, 17: 9 },
+      listeSorts: { classes: ['Wizard'], ecole, min: 1, grimoire: true },
+    }])),
+
+  'Arcane Archer Lore': {
+    classe: 'Fighter', texte: true,
+    options: ['Druidcraft', 'Prestidigitation'],
+    desc: { 'Druidcraft': 'You know this cantrip; INT is your spellcasting ability for it.', 'Prestidigitation': 'You know this cantrip; INT is your spellcasting ability for it.' },
+    sorts: { 'Druidcraft': '3: Druidcraft', 'Prestidigitation': '3: Prestidigitation' },
+  },
+  'Arcane Shot': {
+    classe: 'Fighter', texte: true, pick: 2, paliers: { 3: 2, 7: 3, 10: 4, 15: 5, 18: 6 },
+    options: ['Banishing Shot', 'Beguiling Shot', 'Bursting Shot', 'Enfeebling Shot', 'Grasping Shot', 'Piercing Shot', 'Seeking Shot', 'Shadow Shot'],
+    desc: {
+      'Banishing Shot':  '+1 die Psychic; CHA save or banished (Incapacitated, Speed 0) until the end of its next turn.',
+      'Beguiling Shot':  '+2 dice Psychic; WIS save or Charmed by you or an ally within 30 ft of it until your next turn starts.',
+      'Bursting Shot':   'The target and each creature within 10 ft of it take 2 dice Force.',
+      'Enfeebling Shot': '+2 dice Necrotic; CON save or Poisoned until the end of its next turn, its hits dealing 1 die less.',
+      'Grasping Shot':   '+1 die Slashing; STR save or Restrained for 1 minute (Athletics check against your DC to escape).',
+      'Piercing Shot':   'No attack roll: 30-ft Line ignoring cover, DEX save, normal damage + 2 dice Piercing, half on a success.',
+      'Seeking Shot':    'No attack roll: a creature seen in the last minute, DEX save, normal damage + 2 dice Force and you learn its location; half damage only on a success.',
+      'Shadow Shot':     '+1 die Psychic; WIS save or Blinded until the end of its next turn.',
+    },
+  },
+  'Infernal Equipment': {
+    classe: 'Fighter', texte: true,
+    options: ['Cold', 'Fire', 'Necrotic'],
+    desc: { 'Cold': 'Resistance to Cold in Heavy armor or with a Shield.', 'Fire': 'Resistance to Fire in Heavy armor or with a Shield.', 'Necrotic': 'Resistance to Necrotic in Heavy armor or with a Shield.' },
+  },
+  'Beast Tattoos': {
+    classe: 'Monk', texte: true, pick: 2,
+    options: ['Bat', 'Butterfly', 'Crane', 'Horse', 'Tortoise'],
+    desc: {
+      'Bat':       'Dancing Lights, and Blindsight 10 ft.',
+      'Butterfly': 'Light, and DEX instead of STR for the height of a High Jump.',
+      'Crane':     'Guidance; a missed Flurry of Blows attack gives Advantage on your next attack against that creature before the end of your next turn.',
+      'Horse':     'Message; 1 Focus Point on Step of the Wind gives +10 ft Speed until your next turn.',
+      'Tortoise':  'Spare the Dying; 1 Focus Point on Patient Defense gives +1 AC until your next turn.',
+    },
+    sorts: { 'Bat': '3: Dancing Lights', 'Butterfly': '3: Light', 'Crane': '3: Guidance', 'Horse': '3: Message', 'Tortoise': '3: Spare the Dying' },
+  },
+  'Celestial Tattoo': {
+    classe: 'Monk', texte: true,
+    options: ['Comet', 'Eclipse', 'Sunburst'],
+    desc: {
+      'Comet':    '1 Focus Point: add your Martial Arts die to the WIS check of the Search action.',
+      'Eclipse':  '1 Focus Point: add your Martial Arts die to the DEX (Stealth) check of the Hide action.',
+      'Sunburst': '1 Focus Point: add your Martial Arts die to the INT check of the Study action.',
+    },
+  },
+  'Nature Tattoo': {
+    classe: 'Monk', texte: true,
+    options: ['Sea Storm (Cold)', 'Sea Storm (Lightning)', 'Sea Storm (Thunder)', 'Volcano (Acid)', 'Volcano (Fire)', 'Volcano (Poison)'],
+    desc: {
+      'Sea Storm (Cold)': 'Resistance to Cold damage.', 'Sea Storm (Lightning)': 'Resistance to Lightning damage.', 'Sea Storm (Thunder)': 'Resistance to Thunder damage.',
+      'Volcano (Acid)': 'Resistance to Acid damage.', 'Volcano (Fire)': 'Resistance to Fire damage.', 'Volcano (Poison)': 'Resistance to Poison damage.',
+    },
+  },
+  'Monster Tattoo': {
+    classe: 'Monk', texte: true,
+    options: ['Beholder', 'Chromatic Dragon', 'Displacer Beast', 'Troll'],
+    desc: {
+      'Beholder':         '1 Focus Point: hovering Fly Speed for 10 minutes. Magic action, 1 Focus Point: four Force rays within 120 ft.',
+      'Chromatic Dragon': '1 Focus Point: replace one attack with a 30-ft Cone of Acid, Cold, Fire, Lightning or Poison.',
+      'Displacer Beast':  '1 extra Focus Point on Flurry of Blows or Step of the Wind: cast Mirror Image with it.',
+      'Troll':            'While Bloodied with at least 1 HP, regain 5 + WIS HP at the start of each of your turns.',
+    },
+  },
+  "Transmuter's Stone": {
+    classe: 'Wizard', texte: true,
+    options: ['Darkvision', 'Speed', 'Resistance to Acid', 'Resistance to Cold', 'Resistance to Fire', 'Resistance to Lightning', 'Resistance to Poison', 'Resistance to Thunder'],
+    desc: {
+      'Darkvision': 'The bearer has Darkvision 60 ft, or +60 ft.', 'Speed': "The bearer's Speed increases by 10 ft.",
+      'Resistance to Acid': 'For the bearer of the stone.', 'Resistance to Cold': 'For the bearer of the stone.', 'Resistance to Fire': 'For the bearer of the stone.',
+      'Resistance to Lightning': 'For the bearer of the stone.', 'Resistance to Poison': 'For the bearer of the stone.', 'Resistance to Thunder': 'For the bearer of the stone.',
+    },
+  },
+  'Fiendish Resilience': {
+    classe: 'Warlock', texte: true,
+    options: ['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Lightning', 'Necrotic', 'Piercing', 'Poison', 'Psychic', 'Radiant', 'Slashing', 'Thunder'],
+    desc: Object.fromEntries(['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Lightning', 'Necrotic', 'Piercing', 'Poison', 'Psychic', 'Radiant', 'Slashing', 'Thunder']
+      .map(t => [t, 'Resistance to ' + t + ' until you choose another type.'])),
+  },
+  'Circle of the Land Spells': {
+    classe: 'Druid', texte: true,
+    options: ['Arid', 'Polar', 'Temperate', 'Tropical'],
+    desc: {
+      'Arid':      "Prepares that land's spells. Nature's Ward (level 10): Resistance to Fire.",
+      'Polar':     "Prepares that land's spells. Nature's Ward (level 10): Resistance to Cold.",
+      'Temperate': "Prepares that land's spells. Nature's Ward (level 10): Resistance to Lightning.",
+      'Tropical':  "Prepares that land's spells. Nature's Ward (level 10): Resistance to Poison.",
+    },
+    sorts: {
+      'Arid':      '3: Blur, Burning Hands, Fire Bolt · 5: Fireball · 7: Blight · 9: Wall of Stone',
+      'Polar':     '3: Fog Cloud, Hold Person, Ray of Frost · 5: Sleet Storm · 7: Ice Storm · 9: Cone of Cold',
+      'Temperate': '3: Misty Step, Shocking Grasp, Sleep · 5: Lightning Bolt · 7: Freedom of Movement · 9: Tree Stride',
+      'Tropical':  '3: Acid Splash, Ray of Sickness, Web · 5: Stinking Cloud · 7: Polymorph · 9: Insect Plague',
+    },
+  },
+  'Demon Hunter Spells': {
+    classe: 'Ranger', texte: true,
+    options: ['Devourer', 'Havoc', 'Vengeance'],
+    desc: {
+      'Devourer':  'Adds Consume Soul, Misty Step, Soul Reap, Collapsing Star and Steel Wind Strike as you level.',
+      'Havoc':     'Adds Fel Rush, Eye Beam, Blink, Fire Shield and Conjure Volley as you level.',
+      'Vengeance': 'Adds Infernal Strike, Fiery Brand, Demon Spikes, Banishment and Sigil of Chains as you level.',
+    },
+    sorts: {
+      '*':         '3: Throw Glaive · 5: Sigil of Flame · 9: Metamorphosis · 13: Chaos Nova · 17: Destructive Wave',
+      'Devourer':  '3: Consume Soul · 5: Misty Step · 9: Soul Reap · 13: Collapsing Star · 17: Steel Wind Strike',
+      'Havoc':     '3: Fel Rush · 5: Eye Beam · 9: Blink · 13: Fire Shield · 17: Conjure Volley',
+      'Vengeance': '3: Infernal Strike · 5: Fiery Brand · 9: Demon Spikes · 13: Banishment · 17: Sigil of Chains',
+    },
+  },
+  'Elemental Node': {
+    classe: 'Warlock', texte: true,
+    options: ['Air', 'Earth', 'Fire', 'Water'],
+    desc: {
+      'Air':   'Thunder damage. Also sets your Elemental Spells.',
+      'Earth': 'Acid damage. Also sets your Elemental Spells.',
+      'Fire':  'Fire damage. Also sets your Elemental Spells.',
+      'Water': 'Cold damage. Also sets your Elemental Spells.',
+    },
+    sorts: {
+      '*':     '3: Chromatic Orb, Darkvision · 5: Elemental Weapon · 7: Summon Elemental · 9: Commune with Nature',
+      'Air':   '3: Feather Fall, Shatter · 5: Fly · 7: Freedom of Movement · 9: Steel Wind Strike',
+      'Earth': '3: Entangle, Knock · 5: Plant Growth · 7: Vitriolic Sphere · 9: Wall of Stone',
+      'Fire':  '3: Burning Hands, Heat Metal · 5: Fireball · 7: Wall of Fire · 9: Flame Strike',
+      'Water': '3: Alter Self, Ice Knife · 5: Water Walk · 7: Control Water · 9: Cone of Cold',
+    },
+  },
+  'Vestige Companion': {
+    classe: 'Warlock', texte: true,
+    options: ['Celestial', 'Fiend', 'Undead'],
+    desc: {
+      'Celestial': 'Radiant strike and Resistance; Divine Power: Healing Touch.',
+      'Fiend':     'Fire strike and Resistance; Divine Power: Fiendish Swap.',
+      'Undead':    'Necrotic strike and Resistance; Divine Power: Cursed Invocation.',
+    },
+  },
+  'Vestige Spells': {
+    classe: 'Warlock', texte: true, domaine: true,
+    options: ['Life', 'Light', 'Trickery', 'War'],
+    desc: {
+      'Life': 'The Life Domain Spells, always prepared.', 'Light': 'The Light Domain Spells, always prepared.',
+      'Trickery': 'The Trickery Domain Spells, always prepared.', 'War': 'The War Domain Spells, always prepared.',
+    },
+  },
 
   'Metamagic': {
     pick: 2,
@@ -1858,12 +2088,12 @@ const SUBCLASS_DATA = {
   },
   'Path of the Wild Heart': {
     3:[
-      { name:'Animal Speaker', desc:'Cast Beast Sense and Speak with Animals once each per Long Rest without spell slots.' },
-      { name:'Rage of the Wilds', desc:'Your Rage adds options: Ape (unarmed strikes deal 1d10 + 1d10 while Raging), Eagle (Fly speed = walk speed while Raging), Wolf (you and allies within 10 ft have advantage on attacks vs Prone).' }
+      { name:'Animal Speaker', desc:'You can cast Beast Sense and Speak with Animals, but only as Rituals. WIS is your spellcasting ability for them.' },
+      { name:'Rage of the Wilds', desc:'Each time you activate your Rage, pick one. <em>Bear</em>: Resistance to every damage type except Force, Necrotic, Psychic and Radiant. <em>Eagle</em>: Disengage and Dash as part of the Bonus Action that starts the Rage, then both again as a Bonus Action while it lasts. <em>Wolf</em>: your allies have Advantage on attack rolls against your enemies within 5 ft of you.' }
     ],
-    6:[{ name:'Aspect of the Wilds', desc:'Choose: Cheetah (+10 ft speed, STR adv.), Elephant (push/topple on Reckless hit), or Owl (Perception adv., dim light = bright, init. adv.).' }],
-    10:[{ name:'Nature Speaker', desc:'Cast Commune with Nature once per Long Rest without a spell slot.' }],
-    14:[{ name:'Power of the Wilds', desc:'Your Rage form upgrades: Ape (reckless damage), Eagle (full Fly during Rage), or Wolf (Large Beast form).' }],
+    6:[{ name:'Aspect of the Wilds', desc:'You gain one animal aspect: Owl, Panther or Salmon. You can change it whenever you finish a Long Rest.' }],
+    10:[{ name:'Nature Speaker', desc:'You can cast Commune with Nature, but only as a Ritual. WIS is your spellcasting ability for it.' }],
+    14:[{ name:'Power of the Wilds', desc:'Each time you activate your Rage, also pick one. <em>Falcon</em>: Fly Speed equal to your Speed while you wear no armor. <em>Lion</em>: enemies within 5 ft of you have Disadvantage on attack rolls against anyone but you or another Barbarian using this option. <em>Ram</em>: a melee hit can knock a Large or smaller creature Prone.' }],
   },
   'Path of the World Tree': {
     3:[{ name:'Vitality of the Tree', desc:'When you Rage, one creature within 10 ft regains HP equal to PB + CON. Also gain temp HP equal to Barbarian level at start of each Rage turn.' }],
@@ -2083,19 +2313,19 @@ const SUBCLASS_DATA = {
   },
   'Knowledge Domain': {
     3:[
-      { name:'Blessings of Knowledge', desc:'Learn 2 languages and gain Expertise in 2 of: Arcana, History, Nature, Religion.' },
-      { name:'Domain Spells', desc:'Always prepared: Command, Identify (1st); Augury, Suggestion (3rd); Nondetection, Speak with Dead (5th); Arcane Eye, Confusion (7th); Legend Lore, Scrying (9th).' }
+      { name:'Blessings of Knowledge', desc:"Proficiency with one type of Artisan's Tools, and proficiency and Expertise in two of these skills: Arcana, History, Nature, Religion." },
+      { name:'Knowledge Domain Spells', desc:'Always prepared — <strong>3</strong>: Command, Comprehend Languages, Detect Magic, Detect Thoughts, Identify, Mind Spike · <strong>5</strong>: Dispel Magic, Nondetection, Tongues · <strong>7</strong>: Arcane Eye, Banishment, Confusion · <strong>9</strong>: Legend Lore, Scrying, Synaptic Static.' },
+      { name:'Mind Magic', desc:'Magic action, one use of Channel Divinity: cast a Divination spell from your Knowledge Domain Spells that you have prepared, without a spell slot or Material components.' }
     ],
-    6:[{ name:'Channel Divinity: Knowledge of the Ages', desc:'Gain proficiency with one Skill or Tool of your choice for 10 minutes.' }],
-    8:[{ name:'Channel Divinity: Read Thoughts', desc:'Read the thoughts of one creature within 60 ft. It makes WIS save; on fail, read thoughts for 1 minute and can cast Suggestion without a slot.' }],
-    17:[{ name:'Visions of the Past', desc:'Meditate 1 minute to see brief scenes from the history of an object held or a location you occupy.' }],
+    6:[{ name:'Unfettered Mind', desc:'Telepathy out to 60 ft, with up to your WIS modifier of creatures at once (minimum one). You also gain proficiency in INT saves, or in another save you lack if you already have it.' }],
+    17:[{ name:'Divine Foreknowledge', desc:'Bonus Action: Advantage on D20 Tests for 1 hour. Once per Long Rest, or expend a level 6+ spell slot to use it again.' }],
   },
 
   /* ── Unearthed Arcana ── */
   'Arcana Domain': {
     3:[
       { name:'Arcana Domain Spells', desc:"Always prepared — <strong>3</strong>: Detect Magic, Magic Missile, Magic Weapon, Nystul's Magic Aura · <strong>5</strong>: Counterspell, Dispel Magic · <strong>7</strong>: Arcane Eye, Leomund's Secret Chest · <strong>9</strong>: Bigby's Hand, Teleportation Circle." },
-      { name:'Student of Arcana', desc:'<em>Magical Knowledge</em>: you gain proficiency in Arcana, or in one skill of your choice from the Cleric level-1 list if you already have Arcana. <em>Cantrips</em>: you learn two Wizard cantrips, and can swap one of them for another Wizard cantrip whenever you gain a Cleric level.' },
+      { name:'Student of Arcana', desc:'<em>Magical Knowledge</em>: you gain proficiency in Arcana, or in one skill from the Cleric level-1 list. <em>Cantrips</em>: you learn two Wizard cantrips, and can swap one of them for another Wizard cantrip whenever you gain a Cleric level.' },
       { name:'Modify Magic', desc:'As you cast a spell, expend one use of Channel Divinity to alter it (no action required). <em>Fortifying Spell</em>: one target of the spell gains Temporary HP equal to 2d8 + your Cleric level. <em>Tenacious Spell</em>: when the spell forces a save, choose one target you can see and roll 1d6 as a penalty to that save.' }
     ],
     6:[
@@ -2320,13 +2550,13 @@ const SUBCLASS_DATA = {
   },
   'Banneret': {
     3:[
-      { name:'Banneret Proficiencies', desc:'Gain proficiency in one skill of your choice and one additional language. You can cast Comprehend Languages as a ritual without a spell slot.' },
-      { name:'Quick Study', desc:'After observing a language for 1 hour, you can attempt to understand and speak it. After 7 days of study you learn the language permanently.' }
+      { name:'Knightly Envoy', desc:'<em>Comprehension</em>: cast Comprehend Languages, only as a Ritual, with CHA. <em>Polyglot</em>: learn one language; after a Long Rest you can swap it for one you heard, saw signed or read in the past 24 hours. <em>Well Spoken</em>: proficiency in Insight, Intimidation, Performance or Persuasion.' },
+      { name:'Group Recovery', desc:'When you use Second Wind to regain HP, choose allies in a 30-ft Emanation, up to your CHA modifier (minimum one): each regains 1d4 + your Fighter level HP. Once per Short or Long Rest.' }
     ],
-    7:[{ name:'Team Tactics', desc:'When you take the Attack action, choose an ally within 30 ft. Until the start of your next turn, that ally has Advantage on attack rolls against creatures you attacked this turn.' }],
-    10:[{ name:'Rallying Surge', desc:'When you use Action Surge, one ally within 60 ft can immediately use their Reaction to make one weapon attack and move up to their speed.' }],
-    15:[{ name:'Stalwart Spirit', desc:'When you fail a saving throw, you can reroll it with a +5 bonus. You must use the new result. 1/Long Rest.' }],
-    18:[{ name:'Inspiring Leader', desc:'You are immune to the Charmed and Frightened conditions. Your Team Tactics and Rallying Surge now affect up to 2 allies simultaneously.' }],
+    7:[{ name:'Team Tactics', desc:'When you use Group Recovery, each chosen ally has Advantage on D20 Tests until the start of your next turn.' }],
+    10:[{ name:'Rallying Surge', desc:'When you use Action Surge, choose allies in a 30-ft Emanation, up to your CHA modifier (minimum one). Each can take a Reaction to make one attack with a weapon or Unarmed Strike, or to move up to half its Speed without provoking Opportunity Attacks.' }],
+    15:[{ name:'Shared Resilience', desc:'Reaction when an ally you can see within 60 ft fails a save: expend a use of Indomitable, and the ally rerolls it with a bonus equal to your Fighter level. It must use the new roll.' }],
+    18:[{ name:'Inspiring Commander', desc:'Group Recovery and Rallying Surge now reach a 60-ft Emanation, and you are immune to the Charmed and Frightened conditions.' }],
   },
 
 
@@ -2745,13 +2975,13 @@ const SUBCLASS_DATA = {
   },
   'Fey Wanderer': {
     3:[
-      { name:'Dreadful Strikes', desc:'Weapon hit: deal extra 1d4 Psychic damage (1d6 at Lv.11). 1/turn.' },
-      { name:'Otherworldly Glamour', desc:'Add WIS mod to CHA checks. Proficiency in Deception, Performance, or Persuasion (your choice).' },
-      { name:'Fey Wanderer Spells', desc:'Always prepared: Charm Person (1st); Misty Step (3rd); Dispel Magic (5th); Dimension Door (7th); Mislead (9th).' }
+      { name:'Dreadful Strikes', desc:'A weapon hit can deal an extra 1d4 Psychic damage to the target, which can take this extra damage only once per turn (1d6 at Ranger level 11).' },
+      { name:'Otherworldly Glamour', desc:'Add your WIS modifier (minimum +1) to every CHA check. You also gain proficiency in Deception, Performance or Persuasion.' },
+      { name:'Fey Wanderer Spells', desc:'Always prepared — <strong>3</strong>: Charm Person · <strong>5</strong>: Misty Step · <strong>9</strong>: Summon Fey · <strong>13</strong>: Dimension Door · <strong>17</strong>: Mislead.' }
     ],
-    7:[{ name:'Beguiling Twist', desc:'Reaction: when a creature within 120 ft succeeds on a Charm or Fright save, redirect that effect to another creature within 30 ft of the first (no save).' }],
-    11:[{ name:'Fey Reinforcements', desc:'Cast Summon Fey once per Long Rest without a spell slot (no concentration for first minute). Always prepared.' }],
-    15:[{ name:'Misty Wanderer', desc:'Cast Misty Step without a slot (WIS mod/Long Rest). When you do, bring one willing creature within 5 ft with you.' }],
+    7:[{ name:'Beguiling Twist', desc:'Advantage on saves to avoid or end the Charmed or Frightened condition. Reaction when you or a creature you can see within 120 ft succeeds on such a save: another creature you can see within 120 ft makes a WIS save against your spell save DC or is Charmed or Frightened for 1 minute, repeating the save at the end of each of its turns.' }],
+    11:[{ name:'Fey Reinforcements', desc:'Cast Summon Fey without a Material component, and once per Long Rest without a spell slot. You can make a casting not require Concentration; it then lasts 1 minute.' }],
+    15:[{ name:'Misty Wanderer', desc:'Cast Misty Step without a spell slot, WIS modifier uses (minimum once) per Long Rest. Each time you cast it, you can bring one willing creature within 5 ft, which lands within 5 ft of you.' }],
   },
   'Gloom Stalker': {
     3:[
@@ -2765,12 +2995,12 @@ const SUBCLASS_DATA = {
   },
   'Hunter': {
     3:[
-      { name:'Hunter\'s Prey', desc:'Choose one: Colossus Slayer (1d8 extra vs bloodied creatures, 1/turn), Giant Killer (Reaction attack vs Large+ creature that misses you), or Horde Breaker (attack a second adjacent creature).' },
-      { name:'Hunter\'s Lore', desc:'Proficiency in 2 of: Animal Handling, Insight, Investigation, Nature, Perception, or Survival.' }
+      { name:'Hunter\'s Prey', desc:'You gain Colossus Slayer or Horde Breaker. You can swap it for the other whenever you finish a Short or Long Rest.' },
+      { name:'Hunter\'s Lore', desc:'While a creature is marked by your Hunter\'s Mark, you know its Immunities, Resistances and Vulnerabilities.' }
     ],
-    7:[{ name:'Defensive Tactics', desc:'Choose one: Escape the Horde (no OA against you), Multiattack Defense (+4 AC after first hit), or Steel Will (advantage vs Frightened).' }],
-    11:[{ name:'Multiattack', desc:'Choose: Volley (ranged attack all creatures in 10-ft radius) or Whirlwind Attack (melee attack all creatures within 5 ft).' }],
-    15:[{ name:'Superior Hunter\'s Defense', desc:'Choose: Evasion, Stand Against the Tide (redirect misses to another creature), or Uncanny Dodge (halve damage from one attack).' }],
+    7:[{ name:'Defensive Tactics', desc:'You gain Escape the Horde or Multiattack Defense. You can swap it for the other whenever you finish a Short or Long Rest.' }],
+    11:[{ name:'Superior Hunter\'s Prey', desc:'Once per turn when you damage a creature marked by your Hunter\'s Mark, you can also deal that spell\'s extra damage to another creature you can see within 30 ft of it.' }],
+    15:[{ name:'Superior Hunter\'s Defense', desc:'Reaction when you take damage: Resistance to that damage and any other of the same type until the end of the current turn.' }],
   },
   'Winter Walker': {
     3:[
@@ -3371,12 +3601,14 @@ const SUBCLASS_DATA = {
   },
   'Armorer': {
     3:[
-      { name:'Arcane Armor', desc:'Imbue your armor with arcane power over a Long Rest. Your armor can\'t be removed without your permission, replaces a missing limb, and doesn\'t impose Stealth disadvantage (if you choose). Gain a Thunder Gauntlets or Force-Empowered Rend special attack.' },
-      { name:'Armor Model', desc:'Choose Guardian (melee-focused: Thunder Gauntlets, unarmed strikes) or Infiltrator (stealth/ranged: Lightning Launcher, advantage on Stealth).' },
-      { name:'Tool Proficiency', desc:'Gain proficiency with Heavy Armor and Smith\'s Tools if not already proficient.' }
+      { name:'Tools of the Trade', desc:'Training with Heavy armor. Proficiency with Smith\'s Tools, or another type of Artisan\'s Tools if you already have it. Crafting nonmagical or magic armor takes you half the time.' },
+      { name:'Armorer Spells', desc:'Always prepared — <strong>3</strong>: Magic Missile, Thunderwave · <strong>5</strong>: Mirror Image, Shatter · <strong>9</strong>: Hypnotic Pattern, Lightning Bolt · <strong>13</strong>: Fire Shield, Greater Invisibility · <strong>17</strong>: Passwall, Wall of Force.' },
+      { name:'Arcane Armor', desc:'Magic action with Smith\'s Tools in hand: the armor you wear becomes Arcane Armor until you don another suit or die. It has no Strength requirement, goes on or off as a Utilize action, can\'t be removed against your will, and is a Spellcasting Focus for your Artificer spells.' },
+      { name:'Armor Model', desc:'Your Arcane Armor follows a model: Dreadnaught, Guardian or Infiltrator. You can use INT for the attack and damage rolls of its special weapon. With Smith\'s Tools in hand, you can change model whenever you finish a Short or Long Rest.' }
     ],
-    9:[{ name:'Armor Modifications', desc:'Your Armor can hold up to 4 infusions (instead of 1). The breastplate and boots each count as separate items for infusions.' }],
-    15:[{ name:'Perfected Armor', desc:'Guardian: when a creature within 30 ft is hit, use Reaction to use Defensive Field (temp HP = INT mod). Infiltrator: when you hit with Lightning Launcher, the target must make STR save or be pulled 10 ft toward you.' }],
+    5:[{ name:'Extra Attack', desc:'You can attack twice instead of once whenever you take the Attack action on your turn.' }],
+    9:[{ name:'Improved Armorer', desc:'<em>Armor Replication</em>: one more Replicate Magic Item plan, and one more item created with it, both in the Armor category. <em>Improved Arsenal</em>: +1 to attack and damage rolls with your model\'s special weapon.' }],
+    15:[{ name:'Perfected Armor', desc:'<em>Dreadnaught</em>: Force Demolisher deals 2d6; Giant Stature gives +10 ft reach, Large or Huge size, and Advantage on STR checks and saves. <em>Guardian</em>: Thunder Pulse deals 1d10; Reaction when a Huge or smaller creature you can see ends its turn within 30 ft: STR save or be pulled up to 25 ft toward you, and you can make a melee weapon attack if it ends within 5 ft (INT modifier uses per Long Rest, minimum one). <em>Infiltrator</em>: Lightning Launcher deals 2d6, and a target it damages sheds Dim Light and has Disadvantage on attacks against you until your next turn starts; Bonus Action for a Fly Speed of twice your Speed until the end of the turn (INT modifier uses per Long Rest, minimum one).' }],
   },
   'Artillerist': {
     3:[

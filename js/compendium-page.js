@@ -58,14 +58,14 @@ const cpMoiJoueur = cpLire('kaleysur_user');
 const cpMoiMJ = cpLire('kaleysur_dm_user');
 
 const CP_ONGLETS = [
-  { id: 'sorts',       titre: 'Sorts',            icone: 'sparkle' },
-  { id: 'objets',      titre: 'Objets',           icone: 'gem' },
-  { id: 'bestiaire',   titre: 'Bestiaire',        icone: 'beast' },
-  { id: 'dons',        titre: 'Dons',             icone: 'star' },
+  { id: 'sorts',       titre: 'Spells',           icone: 'sparkle' },
+  { id: 'objets',      titre: 'Items',            icone: 'gem' },
+  { id: 'bestiaire',   titre: 'Bestiary',         icone: 'beast' },
+  { id: 'dons',        titre: 'Feats',            icone: 'star' },
   { id: 'classes',     titre: 'Classes',          icone: 'shield' },
-  { id: 'especes',     titre: 'Espèces',          icone: 'people' },
-  { id: 'historiques', titre: 'Historiques',      icone: 'scroll' },
-  { id: 'options',     titre: 'Options de classe', icone: 'book' },
+  { id: 'especes',     titre: 'Species',          icone: 'people' },
+  { id: 'historiques', titre: 'Backgrounds',      icone: 'scroll' },
+  { id: 'options',     titre: 'Class Options',    icone: 'book' },
 ];
 /* Onglet du compendium maison (CompendiumPerso) correspondant. */
 const CP_PERSO = { sorts: 'spells', objets: 'equipment', bestiaire: 'monsters', dons: 'feats' };
