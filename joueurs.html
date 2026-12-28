@@ -6955,6 +6955,17 @@ function migrerNomsSousClasse(c) {
   return change;
 }
 
+/* Dons corrigés selon les règles 2024 : la fiche garde une copie du texte. */
+function migrerTextesDons(c) {
+  if (!c || typeof texteDonAJour !== 'function') return false;
+  let change = false;
+  (c.customFeatures || []).forEach(f => {
+    const neuf = f && texteDonAJour(f.name, f.desc);
+    if (neuf) { f.desc = neuf; change = true; }
+  });
+  return change;
+}
+
 function migrateToMulticlass(c) {
   if (!c) return;
   if (!c.classes || !c.classes.length) {
@@ -6972,6 +6983,7 @@ function migrateToMulticlass(c) {
   if (migrerEmplacements(c)) migre = true;
   if (migrerRessources2024(c)) migre = true;
   if (completerRessources(c)) migre = true;
+  if (migrerTextesDons(c)) migre = true;
   if (migre) triggerSave();
 }
 

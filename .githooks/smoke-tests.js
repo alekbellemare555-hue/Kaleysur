@@ -6972,6 +6972,38 @@ function ok(cond, label) {
   ok(!/ORIGIN_FEATS\[(data|d|bg)\.feat\]/.test(J), 'historique : la description passe par descDon');
 }
 
+/* ══════════ Dons du PHB : règles 2024, et fiches déjà faites ══════════ */
+{
+  const R = staged('js/rules-2024.js'), J = staged('joueurs.html').replace(/\r\n/g, '\n');
+  const X = new Function(R + '; return { GENERAL_FEATS, ORIGIN_FEATS, DONS_TEXTES_PERIMES, empreinteTexte, texteDonAJour, descDon };')();
+  const d = n => X.descDon(n);
+  /* Les effets de 2014 qui n'existent plus. */
+  [['Dual Wielder', /\+1 AC/], ['Sharpshooter', /Proficiency Bonus/], ['Mage Slayer', /casts a spell/], ['Shield Master', /Shield's AC/],
+   ['Keen Mind', /north|sunrise/], ['Observant', /lips/], ['Medium Armor Master', /Stealth/], ['Ritual Caster', /book/],
+   ['Crossbow Expert', /Hand Crossbow as a Bonus/], ['Spell Sniper', /double|cantrip/], ['Durable', /twice/], ['Tavern Brawler', /Proficiency Bonus/],
+   ['Healer', /CON modifier/], ['Poisoner', /DC 14/], ['Skulker', /Dim light/i]].forEach(([n, r]) => ok(!r.test(d(n)), n + ' : plus d’effet de 2014'));
+  /* Ceux de 2024 à leur place. */
+  [['Dual Wielder', /extra attack as a Bonus Action/], ['Sharpshooter', /within 5 ft/], ['Mage Slayer', /succeed instead/], ['Shield Master', /Prone/],
+   ['Keen Mind', /Study action/], ['Observant', /Search action/], ['Ritual Caster', /Once per Long Rest/], ['Spell Sniper', /60 ft/],
+   ['Durable', /Death Saving Throws/], ['Healer', /Proficiency Bonus/], ['Skulker', /Blindsight/], ['Inspiring Leader', /character level/],
+   ['Charger', /1d8/], ['Athlete', /Climb Speed/], ['Sentinel', /Disengage/]].forEach(([n, r]) => ok(r.test(d(n)), n + ' : effet 2024'));
+  eq(['Chef', 'Crusher', 'Durable', 'Piercer', 'Slasher'].map(n => X.GENERAL_FEATS[n].prereq), ['', '', '', '', ''], 'dons sans prérequis de caractéristique');
+  eq([X.GENERAL_FEATS['Heavily Armored'].abil, X.GENERAL_FEATS['Ritual Caster'].prereq], ['FOR or CON', 'INT, WIS or CHA 13+'], 'Heavily Armored et Ritual Caster');
+  ok(Object.values(X.GENERAL_FEATS).every(f => !/\b(FOR|SAG)\b/.test(f.prereq || '')), 'prérequis : abréviations anglaises, comme la fiche');
+  /* Rattrapage des fiches : l'ancien texte exact, et lui seul. */
+  eq(Object.keys(X.DONS_TEXTES_PERIMES).length, 42, 'quarante-deux textes périmés');
+  Object.entries(X.DONS_TEXTES_PERIMES).forEach(([n, [l, h]]) => ok(!!d(n) && !(d(n).length === l && X.empreinteTexte(d(n)) === h), n + ' : le texte actuel n’est pas l’ancien'));
+  const vieux = 'Gain proficiency with Heavy armor.';
+  eq(X.texteDonAJour('Heavily Armored', vieux), d('Heavily Armored'), 'ancien texte remplacé');
+  eq(X.texteDonAJour('Heavily Armored', 'Prerequisite: Level 4+\n\n' + vieux), 'Prerequisite: Level 4+\n\n' + d('Heavily Armored'), 'ligne du compendium gardée');
+  eq([X.texteDonAJour('Heavily Armored', vieux + ' (note)'), X.texteDonAJour('Heavily Armored', 'Note. ' + vieux), X.texteDonAJour('Heavily Armored', d('Heavily Armored')),
+      X.texteDonAJour('Heavily Armored', undefined), X.texteDonAJour('constructor', 'x'), X.texteDonAJour('Lucky', vieux)], [null, null, null, null, null, null], 'texte retouché, à jour ou autre : intact');
+  const migrer = new Function('texteDonAJour', extract(J, 'function migrerTextesDons(c)') + ' return migrerTextesDons;')(X.texteDonAJour);
+  const c = { customFeatures: [{ name: 'Heavily Armored', desc: vieux, source: 'Feat — Fighter 4' }, { name: 'Mon don', desc: 'à moi' }, null] };
+  eq([migrer(c), migrer(c), c.customFeatures[0].source, c.customFeatures[1].desc, migrer({})], [true, false, 'Feat — Fighter 4', 'à moi', false], 'fiche : une seule passe');
+  ok(/if \(migrerTextesDons\(c\)\) migre = true;/.test(J), 'fiche : rattrapage branché');
+}
+
 /* ══════════ Circle of Vermin et ses sorts (D&D Beyond Drops, déc. 2026) ══════════ */
 {
   const X = new Function(staged('js/rules-2024.js') + '; return { SUBCLASS_DATA, livreSource };')();

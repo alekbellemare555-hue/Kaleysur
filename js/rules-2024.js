@@ -371,46 +371,46 @@ const STARTING_EQUIP = {
    ════════════════════════════════════════════════════════════ */
 const GENERAL_FEATS = {
   'Ability Score Improvement': { asi:false, prereq:'', desc:"Increase one ability score by 2, or two ability scores by 1 each (max 20). Can be taken multiple times." },
-  'Actor':              { asi:true, abil:'CHA', prereq:'CHA 13+', desc:"Advantage on Deception and Performance checks when trying to pass yourself off as someone else. You can mimic a voice or sound you've heard (Insight vs your Deception to detect)." },
-  'Athlete':            { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Standing up from Prone costs only 5 ft of movement. You can Climb without extra movement cost, and make a running Long/High Jump after moving only 5 ft." },
-  'Charger':            { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"When you take the Dash action, you can make one melee attack as a Bonus Action: +1d8 damage if you moved 10+ ft straight, or push the target 10 ft." },
-  'Chef':               { asi:true, abil:'CON or SAG', prereq:'CON or SAG 13+', desc:"Proficiency with Cook's Utensils. Short Rest: cook a meal for up to 4+PB creatures, each regains 1d8 extra HP. Long Rest: bake PB treats granting 1d8 Temp HP each." },
-  'Crossbow Expert':    { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"Ignore the Loading property of crossbows. Being within 5 ft of an enemy doesn't impose Disadvantage on your ranged attacks. When you use the Attack action with a one-handed weapon, you can attack with a Hand Crossbow as a Bonus Action." },
-  'Crusher':            { asi:true, abil:'FOR or CON', prereq:'FOR or CON 13+', desc:"Once per turn when you deal Bludgeoning damage, move the target 5 ft. On a Critical Hit, attacks against that creature have Advantage until your next turn." },
-  'Defensive Duelist':  { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"Reaction when hit by a melee attack while wielding a Finesse weapon: add your Proficiency Bonus to AC, possibly causing the attack to miss." },
-  'Dual Wielder':       { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"+1 AC while wielding a Melee weapon in each hand. You can use two-weapon fighting even with non-Light weapons. You can draw or stow two weapons at once." },
-  'Durable':            { asi:true, abil:'CON', prereq:'CON 13+', desc:"When you roll a Hit Die to regain HP, the minimum equals twice your CON modifier (min 2). As a Bonus Action, spend a Hit Die to regain HP (PB times/Long Rest)." },
-  'Elemental Adept':    { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Choose a damage type (Acid, Cold, Fire, Lightning, Thunder). Your spells ignore Resistance to it, and treat any 1 on a damage die as a 2." },
+  'Actor':              { asi:true, abil:'CHA', prereq:'CHA 13+', desc:"While disguised as a real or fictional person, you have Advantage on CHA (Deception or Performance) checks to pass as that person. You can mimic the sounds of other creatures, speech included; a listener sees through it with a WIS (Insight) check against DC 8 + your CHA modifier + Proficiency Bonus." },
+  'Athlete':            { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"You gain a Climb Speed equal to your Speed. Standing up from Prone costs only 5 ft of movement, and you can make a running Long or High Jump after moving only 5 ft." },
+  'Charger':            { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"When you take the Dash action, your Speed increases by 10 ft for it. Once per turn, if you move 10+ ft straight toward a target right before hitting it with a melee attack of the Attack action, either deal 1d8 more damage or push it up to 10 ft (no more than one size larger than you)." },
+  'Chef':               { asi:true, abil:'CON or SAG', prereq:'', desc:"Proficiency with Cook's Utensils. Short Rest: cook for up to 4 + Proficiency Bonus creatures; each one that spends Hit Dice regains 1d8 more HP. With 1 hour of work or on a Long Rest, make treats equal to your Proficiency Bonus (they last 8 hours): a Bonus Action to eat one gives Temporary HP equal to your Proficiency Bonus." },
+  'Crossbow Expert':    { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"You ignore the Loading property of crossbows and can load one without a free hand. Being within 5 ft of an enemy doesn't impose Disadvantage on your crossbow attacks. The extra attack of the Light property adds your ability modifier to its damage when made with a Light crossbow." },
+  'Crusher':            { asi:true, abil:'FOR or CON', prereq:'', desc:"Once per turn when you hit with an attack that deals Bludgeoning damage, move the target 5 ft (no more than one size larger than you). When you score a Critical Hit that deals Bludgeoning damage, attacks against the target have Advantage until the start of your next turn." },
+  'Defensive Duelist':  { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"While holding a Finesse weapon, take a Reaction when a melee attack hits you: add your Proficiency Bonus to your AC against melee attacks, that one included, until the start of your next turn." },
+  'Dual Wielder':       { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"When you take the Attack action and attack with a Light weapon, you can make one extra attack as a Bonus Action with a different Melee weapon that isn't Two-Handed, Light or not. Its damage doesn't include your ability modifier unless negative. You can draw or stow two such weapons when you could handle only one." },
+  'Durable':            { asi:true, abil:'CON', prereq:'', desc:"You have Advantage on Death Saving Throws. As a Bonus Action, you can spend one Hit Die, roll it, and regain that many Hit Points." },
+  'Elemental Adept':    { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Choose a damage type (Acid, Cold, Fire, Lightning, Thunder). Your spells ignore Resistance to it and treat any 1 on their damage dice of that type as a 2. Can be taken again with another type." },
   'Fey-Touched':        { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Learn Misty Step and one level-1 Divination or Enchantment spell. Cast each once per Long Rest without a slot, or with slots." },
-  'Grappler':           { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Advantage on attacks against a creature you're grappling. Grappling doesn't cost extra movement. You can move a grappled creature of your size or smaller at full speed." },
-  'Great Weapon Master':{ asi:true, abil:'FOR', prereq:'FOR 13+', desc:"When you score a Critical Hit or reduce a creature to 0 HP with a Heavy weapon, make one melee attack as a Bonus Action. When you hit with a Heavy weapon, add your Proficiency Bonus to the damage (once per turn)." },
-  'Heavily Armored':    { asi:true, abil:'FOR', prereq:'Medium armor proficiency', desc:"Gain proficiency with Heavy armor." },
-  'Heavy Armor Master': { asi:true, abil:'FOR or CON', prereq:'Heavy armor proficiency', desc:"While wearing Heavy armor, reduce Bludgeoning/Piercing/Slashing damage taken by your Proficiency Bonus." },
-  'Inspiring Leader':   { asi:true, abil:'SAG or CHA', prereq:'SAG or CHA 13+', desc:"After a Rest, give up to 6 creatures (including yourself) Temp HP equal to your PB + your SAG or CHA modifier." },
-  'Keen Mind':          { asi:true, abil:'INT', prereq:'INT 13+', desc:"You always know which way is north and the number of hours until sunrise/sunset. As a Magic action, gain Advantage on your next INT (History/Investigation/Nature/Religion) check (PB/Long Rest)." },
-  'Lightly Armored':    { asi:true, abil:'FOR or DEX', prereq:'', desc:"Gain proficiency with Light armor and Shields." },
-  'Mage Slayer':        { asi:true, abil:'FOR or DEX', prereq:'', desc:"Reaction: when a creature within 5 ft casts a spell, make one melee attack against it. Advantage on saves against spells cast by creatures within 5 ft." },
+  'Grappler':           { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"Once per turn, when you hit with an Unarmed Strike as part of the Attack action, you can both deal damage and Grapple. You have Advantage on attacks against a creature you're grappling, and moving one of your size or smaller costs no extra movement." },
+  'Great Weapon Master':{ asi:true, abil:'FOR', prereq:'STR 13+', desc:"When you hit with a Heavy weapon as part of the Attack action on your turn, add your Proficiency Bonus to the damage. Right after you score a Critical Hit or reduce a creature to 0 HP with a Melee weapon, you can make one attack with the same weapon as a Bonus Action." },
+  'Heavily Armored':    { asi:true, abil:'FOR or CON', prereq:'Medium armor training', desc:"You gain training with Heavy armor." },
+  'Heavy Armor Master': { asi:true, abil:'FOR or CON', prereq:'Heavy armor training', desc:"When an attack hits you while you're wearing Heavy armor, its Bludgeoning, Piercing and Slashing damage is reduced by your Proficiency Bonus." },
+  'Inspiring Leader':   { asi:true, abil:'SAG or CHA', prereq:'WIS or CHA 13+', desc:"When you finish a Short or Long Rest, up to six allies within 30 ft who witness your performance (you can be one of them) gain Temporary HP equal to your character level + the modifier of the ability you increased with this feat." },
+  'Keen Mind':          { asi:true, abil:'INT', prereq:'INT 13+', desc:"Choose Arcana, History, Investigation, Nature or Religion: you gain proficiency in it, or Expertise if you were already proficient. You can take the Study action as a Bonus Action." },
+  'Lightly Armored':    { asi:true, abil:'FOR or DEX', prereq:'', desc:"You gain training with Light armor and Shields." },
+  'Mage Slayer':        { asi:true, abil:'FOR or DEX', prereq:'', desc:"When you damage a creature that is concentrating, it has Disadvantage on the save to maintain Concentration. When you fail an INT, WIS or CHA save, you can succeed instead — once per Short or Long Rest." },
   'Martial Weapon Training': { asi:true, abil:'FOR or DEX', prereq:'', desc:"Gain proficiency with Martial weapons." },
-  'Medium Armor Master':{ asi:true, abil:'FOR or DEX', prereq:'Medium armor proficiency', desc:"Wearing Medium armor doesn't impose Disadvantage on Stealth, and you can add 3 (instead of 2) to your AC from DEX." },
-  'Moderately Armored': { asi:true, abil:'FOR or DEX', prereq:'Light armor proficiency', desc:"Gain proficiency with Medium armor." },
-  'Mounted Combatant':  { asi:true, abil:'FOR, DEX or SAG', prereq:'', desc:"Advantage on melee attacks against unmounted creatures smaller than your mount. Your mount takes no damage on a successful DEX save (half on failure). You can force an attack targeting your mount to target you instead." },
-  'Observant':          { asi:true, abil:'INT or SAG', prereq:'INT or SAG 13+', desc:"As a Bonus Action, make a WIS (Perception) or INT (Investigation) check (PB/Long Rest). You can read lips if you can see a creature's mouth and know the language." },
-  'Piercer':            { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Once per turn when you deal Piercing damage, reroll one damage die. On a Critical Hit, roll one additional damage die." },
-  'Poisoner':           { asi:true, abil:'DEX or INT', prereq:'', desc:"Proficiency with the Poisoner's Kit. Apply poison as a Bonus Action. Your poisons ignore Resistance to Poison. Craft doses that deal 2d8 Poison damage (CON save DC 14 or Poisoned)." },
-  'Polearm Master':     { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Bonus Action: attack with the opposite end of a Quarterstaff/Spear/Glaive/Halberd/Pike (1d4 Bludgeoning). Opportunity attack when a creature enters your reach with these weapons." },
-  'Resilient':          { asi:true, abil:'choice', prereq:'', desc:"Increase one ability score by 1 and gain proficiency in saving throws using that ability." },
-  'Ritual Caster':      { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting', desc:"Gain a ritual book with two level-1 ritual spells from a chosen class list. You can add more rituals found in your adventures." },
-  'Sentinel':           { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"When you hit with an Opportunity Attack, the creature's Speed becomes 0 for the turn. Creatures provoke Opportunity Attacks even if they Disengage. Reaction: attack a creature within 5 ft that attacks a target other than you." },
-  'Sharpshooter':       { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"Attacking at Long Range doesn't impose Disadvantage. Your ranged attacks ignore Half and Three-Quarters Cover. When you hit with a ranged weapon, add your Proficiency Bonus to damage (once per turn)." },
-  'Shield Master':      { asi:true, abil:'FOR', prereq:'Shield proficiency', desc:"Bonus Action: shove a creature within 5 ft with your Shield. Add your Shield's AC bonus to DEX saves against effects targeting only you. Reaction: take no damage on a successful DEX save." },
-  'Skulker':            { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"You can Hide when only Lightly Obscured. Missing with a ranged attack doesn't reveal your position. Dim light doesn't impose Disadvantage on Perception checks." },
-  'Slasher':            { asi:true, abil:'FOR or DEX', prereq:'FOR or DEX 13+', desc:"Once per turn when you deal Slashing damage, reduce the target's Speed by 10 ft. On a Critical Hit, the target has Disadvantage on attacks until your next turn." },
-  'Speedy':             { asi:true, abil:'DEX or CON', prereq:'DEX or CON 13+', desc:"Your Speed increases by 10 ft. Difficult Terrain doesn't slow your Dash. Opportunity attacks against you have Disadvantage when you Dash." },
-  'Spell Sniper':       { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Your attack-roll spells have double range and ignore Half and Three-Quarters Cover. Learn one attack cantrip." },
+  'Medium Armor Master':{ asi:true, abil:'FOR or DEX', prereq:'Medium armor training', desc:"While wearing Medium armor, you can add up to 3 (instead of 2) to your AC from DEX if your DEX is 16 or higher." },
+  'Moderately Armored': { asi:true, abil:'FOR or DEX', prereq:'Light armor training', desc:"You gain training with Medium armor." },
+  'Mounted Combatant':  { asi:true, abil:'FOR, DEX or SAG', prereq:'', desc:"While mounted, you have Advantage on attacks against unmounted creatures within 5 ft of your mount that are at least one size smaller than it. While you ride it, your mount takes no damage on a successful DEX save for half damage, and half on a failure. You can make an attack that hits your mount hit you instead. None of this works while Incapacitated." },
+  'Observant':          { asi:true, abil:'INT or SAG', prereq:'INT or WIS 13+', desc:"Choose Insight, Investigation or Perception: you gain proficiency in it, or Expertise if you were already proficient. You can take the Search action as a Bonus Action." },
+  'Piercer':            { asi:true, abil:'FOR or DEX', prereq:'', desc:"Once per turn when you hit with an attack that deals Piercing damage, you can reroll one of its damage dice and must use the new roll. When you score a Critical Hit that deals Piercing damage, roll one additional damage die." },
+  'Poisoner':           { asi:true, abil:'DEX or INT', prereq:'', desc:"Your Poison damage ignores Resistance. Proficiency with the Poisoner's Kit: 1 hour of work and 50 GP make doses equal to your Proficiency Bonus. Bonus Action to coat a weapon or piece of ammunition for 1 minute or until it deals damage: the target makes a CON save (DC 8 + the modifier of the ability this feat increased + Proficiency Bonus) or takes 2d8 Poison damage and is Poisoned until the end of your next turn." },
+  'Polearm Master':     { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"Applies to a Quarterstaff, a Spear, or a weapon with both Heavy and Reach. Right after attacking with one as part of the Attack action, Bonus Action: a melee attack with its other end (1d4 Bludgeoning). While holding one, Reaction: a melee attack against a creature that enters your reach with it." },
+  'Resilient':          { asi:true, abil:'choice', prereq:'', desc:"Choose an ability whose saving throws you aren't proficient in: increase it by 1 and gain proficiency in its saving throws." },
+  'Ritual Caster':      { asi:true, abil:'INT, SAG or CHA', prereq:'INT, WIS or CHA 13+', desc:"Choose level 1 Ritual spells equal to your Proficiency Bonus (one more each time it goes up): they are always prepared, and you can cast them with your slots. Once per Long Rest, you can cast a prepared Ritual spell with its normal casting time, without a slot." },
+  'Sentinel':           { asi:true, abil:'FOR or DEX', prereq:'STR or DEX 13+', desc:"Right after a creature within 5 ft of you takes the Disengage action or hits a target other than you, you can make an Opportunity Attack against it. A creature you hit with an Opportunity Attack has a Speed of 0 for the rest of the turn." },
+  'Sharpshooter':       { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"With Ranged weapons: your attacks ignore Half and Three-Quarters Cover, long range doesn't impose Disadvantage, and neither does being within 5 ft of an enemy." },
+  'Shield Master':      { asi:true, abil:'FOR', prereq:'Shield training', desc:"Once per turn, when you hit a creature within 5 ft with a Melee weapon as part of the Attack action, you can bash it with your Shield: STR save (DC 8 + your STR modifier + Proficiency Bonus) or it is pushed 5 ft or falls Prone, your choice. While holding a Shield, Reaction: take no damage when you succeed on a DEX save for half damage." },
+  'Skulker':            { asi:true, abil:'DEX', prereq:'DEX 13+', desc:"You have Blindsight out to 10 ft. You have Advantage on DEX (Stealth) checks to Hide during combat. Missing with an attack while hidden doesn't reveal your location." },
+  'Slasher':            { asi:true, abil:'FOR or DEX', prereq:'', desc:"Once per turn when you hit with an attack that deals Slashing damage, you can reduce the target's Speed by 10 ft until the start of your next turn. When you score a Critical Hit that deals Slashing damage, the target has Disadvantage on attacks until the start of your next turn." },
+  'Speedy':             { asi:true, abil:'DEX or CON', prereq:'DEX or CON 13+', desc:"Your Speed increases by 10 ft. When you Dash, Difficult Terrain costs you no extra movement for the rest of the turn. Opportunity Attacks against you have Disadvantage." },
+  'Spell Sniper':       { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Your spell attacks ignore Half and Three-Quarters Cover, and being within 5 ft of an enemy doesn't impose Disadvantage on them. Spells that need an attack roll and have a range of 10+ ft gain 60 ft of range." },
   'Shadow-Touched':     { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Learn Invisibility and one level-1 Illusion or Necromancy spell. Cast each once per Long Rest without a slot, or with slots." },
-  'Telekinetic':        { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Learn Mage Hand (invisible, cast without components). Bonus Action: telekinetically shove a creature 5 ft (STR save)." },
-  'Telepathic':         { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Speak telepathically to any creature within 60 ft that understands a language. You always have Detect Thoughts prepared — cast once per Long Rest without a slot." },
-  'War Caster':         { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Advantage on CON saves to maintain Concentration. Perform somatic components with weapons/shield in hand. Cast a spell (1 action, targeting one creature) instead of an Opportunity Attack." },
+  'Telekinetic':        { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Learn Mage Hand: cast it without Verbal or Somatic components, make the hand Invisible if you like, and add 30 ft to its range. Bonus Action: shove a creature you can see within 30 ft — STR save (DC 8 + the modifier of the ability this feat increased + Proficiency Bonus) or it moves 5 ft toward or away from you." },
+  'Telepathic':         { asi:true, abil:'INT, SAG or CHA', prereq:'', desc:"Speak telepathically to any creature you can see within 60 ft, in a language you know; it understands only if it knows that language, and can't answer this way. You always have Detect Thoughts prepared — cast it once per Long Rest without a slot or components, or with slots." },
+  'War Caster':         { asi:true, abil:'INT, SAG or CHA', prereq:'Spellcasting/Pact Magic', desc:"Advantage on CON saves to maintain Concentration. Perform Somatic components with weapons or a Shield in hand. When a creature leaves your reach, you can take a Reaction to cast a spell at it instead of an Opportunity Attack (casting time of one action, targeting only that creature)." },
   'Weapon Master':      { asi:true, abil:'FOR or DEX', prereq:'', desc:"You gain the Mastery property for one kind of weapon you're proficient with; you can change it on a Long Rest." },
   /* ── Arcana Unleashed (2026) ──
      Les huit « Adept » couvrent les huit ecoles de magie : memes sorts
@@ -1194,15 +1194,15 @@ const MULTICLASS_PREREQ = {
    2 compétences, 1 outil et un équipement de départ.
    ════════════════════════════════════════════════════════════ */
 const ORIGIN_FEATS = {
-  'Alert':            "Add your Proficiency Bonus to Initiative. You can swap your Initiative with a willing ally's.",
-  'Crafter':          "Tool proficiency with three Artisan's Tools. 20% discount on nonmagical items. Craft one item from a list during a Long Rest.",
-  'Healer':           "As a Utility action, use a Healer's Kit to let a creature spend a Hit Die: heal that die + its CON modifier (minimum 1). Also restores 1 HP on a 0-HP creature.",
+  'Alert':            "Add your Proficiency Bonus to Initiative. Right after rolling, you can swap your Initiative with a willing ally's in the same combat, unless one of you is Incapacitated.",
+  'Crafter':          "Proficiency with three Artisan's Tools. 20% discount on nonmagical items. On a Long Rest, craft one simple piece of gear tied to tools you're proficient with and have on hand; it falls apart at the end of your next Long Rest.",
+  'Healer':           "Utilize action: spend one use of a Healer's Kit on a creature within 5 ft. It can spend one of its Hit Dice; roll it, and it regains that much + your Proficiency Bonus. When a die you roll to restore HP with this or with a spell shows a 1, you can reroll it once.",
   'Lucky':            "You have Luck Points equal to your Proficiency Bonus (regained on Long Rest). Spend one to gain Advantage on a d20 Test, or to impose Disadvantage on an attack against you.",
   'Magic Initiate':   "Learn 2 cantrips and one level-1 spell from a chosen class list (Cleric, Druid or Wizard). Cast the level-1 spell once per Long Rest for free, or with slots.",
   'Musician':         "Proficiency with three Musical Instruments. After a Rest, give Heroic Inspiration to allies equal to your Proficiency Bonus.",
-  'Savage Attacker':  "Once per turn when you hit with a weapon, you can reroll the damage dice and use either total.",
+  'Savage Attacker':  "Once per turn when you hit with a weapon, roll its damage dice twice and use either roll.",
   'Skilled':          "Proficiency in any combination of three skills or tools of your choice.",
-  'Tavern Brawler':   "Unarmed Strike deals 1d4. Once per turn, deal extra damage equal to your Proficiency Bonus. You can push a creature 5 ft on an Unarmed Strike hit. Proficiency with improvised weapons.",
+  'Tavern Brawler':   "Your Unarmed Strike can deal 1d4 + STR modifier Bludgeoning damage, and you can reroll a 1 on its damage dice. Once per turn, when you hit with one as part of the Attack action, you can both deal damage and push the target 5 ft. Proficiency with improvised weapons.",
   'Tough':            "Your Hit Point maximum increases by twice your character level.",
   /* ── Arcana Unleashed (2026) — un don par faction du livre ── */
   'Arcane Artist':    "Learn Minor Illusion. When you cast an Illusion spell, one ally within 30 ft who can see you gains Heroic Inspiration (once per Long Rest).",
@@ -5038,6 +5038,40 @@ Object.entries({
 /** Livre dont vient cette option, vide si elle est dans le PHB. */
 function livreSource(nom) {
   return (nom && SOURCE_LIVRE[nom]) || '';
+}
+
+/* Dons du PHB dont le texte suivait encore les règles de 2014. La description
+   est recopiée sur la fiche quand le don est pris : ces fiches gardaient donc
+   l'ancienne. On la reconnaît à sa longueur et à son empreinte, sans garder ici
+   quarante textes faux. Un texte retouché par le joueur ne correspond plus, et
+   reste tel quel. */
+const DONS_TEXTES_PERIMES = {
+  "Actor":[178,'1qk7kzz'], "Athlete":[152,'vcepz3'], "Charger":[147,'1t80wge'], "Chef":[163,'r60l3l'],
+  "Crossbow Expert":[235,'133zpxp'], "Crusher":[155,'syynj7'], "Defensive Duelist":[139,'1jk3vqq'], "Dual Wielder":[152,'y7azys'],
+  "Durable":[159,'1jom827'], "Elemental Adept":[137,'1ayg3tm'], "Grappler":[168,'fu7vat'], "Great Weapon Master":[212,'1jdh7c3'],
+  "Heavily Armored":[34,'1sl7nx2'], "Heavy Armor Master":[103,'18rawmg'], "Inspiring Leader":[110,'5y5vt2'], "Keen Mind":[193,'13pm4qp'],
+  "Lightly Armored":[46,'16rnd0m'], "Mage Slayer":[151,'15els10'], "Medium Armor Master":[114,'lewt7g'], "Moderately Armored":[35,'14l2xak'],
+  "Mounted Combatant":[218,'78a1fa'], "Observant":[162,'xchk5v'], "Piercer":[118,'1mz5ujc'], "Poisoner":[180,'1owfme5'],
+  "Polearm Master":[178,'p3o6d8'], "Resilient":[89,'14obz4w'], "Ritual Caster":[126,'1pkjdgl'], "Sentinel":[225,'182t5az'],
+  "Sharpshooter":[199,'gbxwg2'], "Shield Master":[187,'78aaab'], "Skulker":[159,'1ong0g9'], "Slasher":[160,'87jiwx'],
+  "Speedy":[137,'1f3g0vg'], "Spell Sniper":[109,'1bw306f'], "Telekinetic":[117,'1cll9kz'], "Telepathic":[161,'17422f'],
+  "War Caster":[187,'mwjw80'], "Alert":[93,'m2qsqj'], "Crafter":[125,'sektfa'], "Healer":[159,'1sdrcfi'],
+  "Savage Attacker":[94,'14vqflv'], "Tavern Brawler":[183,'102a307'],
+};
+function empreinteTexte(t) {
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+/** Texte à jour d'un don pris avant la correction ; null s'il n'y a rien à
+    changer. Le compendium met une ligne de prérequis devant : on la garde. */
+function texteDonAJour(nom, desc) {
+  const p = Object.prototype.hasOwnProperty.call(DONS_TEXTES_PERIMES, nom) && DONS_TEXTES_PERIMES[nom];
+  const t = String(desc || '');
+  if (!p || t.length < p[0]) return null;
+  const tete = t.slice(0, t.length - p[0]);
+  if (tete && !/\n\n$/.test(tete)) return null;
+  return empreinteTexte(t.slice(tete.length)) === p[1] ? tete + descDon(nom) : null;
 }
 
 /** Cette espèce, cette classe ou cette sous-classe est-elle du playtest ? */
