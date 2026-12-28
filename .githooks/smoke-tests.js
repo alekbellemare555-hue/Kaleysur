@@ -2702,6 +2702,38 @@ function ok(cond, label) {
     ok(/✎ or enter/.test(J), 'montee : champ de PV manuel signale');
   }
 
+  /* ── Textes des sous-classes publiees, releves sur deux sources 2024 ── */
+  {
+    const S = (cl, sc, niv) => (SUBCLASS_DATA[cl][sc][niv] || []);
+    const noms = (cl, sc) => Object.fromEntries(Object.keys(SUBCLASS_DATA[cl][sc]).map(n => [n, S(cl, sc, n).map(f => f.name).sort()]));
+    const txt = (cl, sc, niv, nom) => S(cl, sc, niv).find(f => f.name === nom)?.desc || '';
+    eq(noms('Bard', 'College of the Moon'), { 3: ["Moon's Inspiration", 'Primal Lore'], 6: ['Blessing of Moonlight'], 14: ["Eventide's Splendor"] }, 'College of the Moon');
+    eq(noms('Paladin', 'Oath of the Noble Genies'), { 3: ['Elemental Smite', 'Genie Spells', "Genie's Splendor"], 7: ['Aura of Elemental Shielding'], 15: ['Elemental Rebuke'], 20: ['Noble Scion'] }, 'Noble Genies');
+    eq(noms('Ranger', 'Winter Walker'), { 3: ['Frigid Explorer', "Hunter's Rime", 'Winter Walker Spells'], 7: ['Fortifying Soul'], 11: ['Chilling Retribution'], 15: ['Frozen Haunt'] }, 'Winter Walker');
+    eq(noms('Rogue', 'Scion of the Three'), { 3: ['Bloodthirst', 'Dread Allegiance'], 9: ['Strike Fear'], 13: ['Aura of Malevolence'], 17: ['Dread Incarnate'] }, 'Scion of the Three');
+    eq(noms('Sorcerer', 'Spellfire Sorcery'), { 3: ['Spellfire Burst', 'Spellfire Spells'], 6: ['Absorb Spells'], 14: ['Honed Spellfire'], 18: ['Crown of Spellfire'] }, 'Spellfire Sorcery');
+    eq(noms('Monk', 'Warrior of Shadow'), { 3: ['Shadow Arts'], 6: ['Shadow Step'], 11: ['Improved Shadow Step'], 17: ['Cloak of Shadows'] }, 'Warrior of Shadow');
+    eq(noms('Monk', 'Warrior of the Elements'), { 3: ['Elemental Attunement', 'Manipulate Elements'], 6: ['Elemental Burst'], 11: ['Stride of the Elements'], 17: ['Elemental Epitome'] }, 'Warrior of the Elements');
+    ['Alchemist', 'Artillerist', 'Battle Smith', 'Cartographer', 'Armorer'].forEach(a =>
+      eq([3, 5, 9, 15].filter(n => !S('Artificer', a, n).length), [], a + ' : une capacite a chaque palier, le niveau 5 compris'));
+    ok(!/Exhaustion/.test(txt('Barbarian', 'Path of the Berserker', 3, 'Frenzy')), 'Berserker : plus d epuisement (2014)');
+    ok(/Advantage on Initiative/.test(txt('Fighter', 'Champion', 3, 'Remarkable Athlete')), 'Champion : avantage a l initiative');
+    ok(/instead|replace/.test(txt('Fighter', 'Eldritch Knight', 7, 'War Magic')), 'Eldritch Knight : le sort mineur remplace une attaque');
+    ok(/10d12 Force/.test(txt('Monk', 'Warrior of the Open Hand', 17, 'Quivering Palm')), 'Open Hand : 10d12 Force');
+    ok(/level 7\+/.test(txt('Wizard', 'Transmuter', 14, 'Master Transmuter')), 'Transmuter : emplacement de niveau 7+');
+    ok(!/Modify Memory/.test(txt('Wizard', 'Enchanter', 14, 'Alter Memories')), 'Enchanter : texte du livre, pas du playtest');
+    const L = JSON.parse(staged('spells-2024.json').replace(/^\uFEFF/, '')), idx = indexSorts(L);
+    /* Chaque liste de sorts se lit en entier, au bon niveau de classe. */
+    const paliers = { Paladin: [3, 5, 9, 13, 17], Ranger: [3, 5, 9, 13, 17], Artificer: [3, 5, 9, 13, 17], Druid: [3, 5, 7, 9], Sorcerer: [3, 5, 7, 9] };
+    Object.entries(paliers).forEach(([cl, niv]) => Object.entries(SUBCLASS_DATA[cl]).forEach(([sc, pal]) => (pal[3] || [])
+      .filter(f => /^Always prepared — <strong>/.test(f.desc) && !FEATURE_CHOICES[f.name] && !/Also prepared/.test(f.desc)).forEach(f => {
+        const lus = sortsDansCapacite(f.name, f.desc, idx), ecrits = f.desc.split(/\.(?:\s|$)/)[0].replace(/^.*?—/, '').split(/[·,]/).length;
+        eq(lus.length, ecrits, sc + ' : tous les sorts de la liste sont reconnus');
+        eq([...new Set(lus.map(e => e.niveau))], niv, sc + ' : paliers de la liste');
+      })));
+    eq(sortsDansCapacite('Genie Spells', txt('Paladin', 'Oath of the Noble Genies', 3, 'Genie Spells'), idx).length, 11, 'Noble Genies : onze sorts');
+  }
+
   /* ── Choix des sous-classes : competences, sorts, options ── */
   {
     globalThis.SKILLS = new Function(extract(J, 'const SKILLS = [').replace(/^const SKILLS = /, 'return ').replace(/;\s*$/, ''))();
@@ -2744,6 +2776,11 @@ function ok(cond, label) {
       eq([3, 7, 10, 15, 18].map(n => at('Fighter', 'Arcane Archer', n).filter(x => /^Arcane Shot/.test(x))), [['Arcane Shot 2'], ['Arcane Shot 3'], ['Arcane Shot 4'], ['Arcane Shot 5'], ['Arcane Shot 6']], 'Arcane Shot : un de plus a chaque palier');
       eq([3, 4, 5, 7, 17].map(n => at('Wizard', 'Evoker', n).filter(x => /Savant/.test(x))), [['Evocation Savant 2'], [], ['Evocation Savant 3'], ['Evocation Savant 4'], ['Evocation Savant 9']], 'Savant : un sort par nouveau niveau d emplacements');
       eq(at('Cleric', 'Arcana Domain', 17).filter(x => /Mastery/.test(x)).length, 4, 'Magical Mastery : quatre menus');
+      eq(at('Bard', 'College of the Moon', 3), ['Primal Lore — Skill 1', 'Primal Lore — Cantrip 1'], 'College of the Moon : deux menus');
+      eq(at('Paladin', 'Oath of the Noble Genies', 3), ["Genie's Splendor 1"], 'Noble Genies : une competence');
+      eq(at('Rogue', 'Scion of the Three', 3), ['Dread Allegiance 1'], 'Scion : un des Trois');
+      eq(at('Ranger', 'Beast Master', 3), ['Primal Companion 1'], 'Beast Master : un compagnon');
+      eq(at('Wizard', 'Bladesinger', 3), ['Training in War and Song 1'], 'Bladesinger : une competence');
       const niv = (n, o) => o.options.map(x => L.find(s => s.name === x));
       ok(niv(0, featureOptions('Evocation Savant', 'Wizard', 3)).every(s => s.school === 'Evocation' && s.level >= 1 && s.level <= 2), 'Savant niveau 3 : sorts de l ecole, niveau 2 au plus');
       ok(niv(0, featureOptions('Magical Discoveries', 'Bard', 6)).every(s => s.level <= 3) && featureOptions('Magical Discoveries', 'Bard', 6).options.includes('Fireball'), 'Magical Discoveries niveau 6 : sorts de niveau 3 au plus');
