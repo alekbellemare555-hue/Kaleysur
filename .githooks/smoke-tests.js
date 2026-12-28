@@ -4170,13 +4170,16 @@ function ok(cond, label) {
 {
   const P = staged('js/compendium-page.js'), Cj = staged('js/compendium.js'), Rj = staged('js/rules-2024.js');
   const g = new Function('localStorage', 'document', 'window',
-    Rj + '\n;' + P.replace(/demarrerCompendium\(\);\s*$/, '') + '; return { cpSlug, cpPlier, cpLireAncre, cpFiltrer, cpComptes, cpLivres, cpRegrouperVariantes, fichesSorts, fichesObjets, fichesDons, fichesClasses, fichesEspeces, fichesHistoriques, fichesOptions, cpRegles, cpDetail, cpIncantation, CP_FICHIERS_OBJETS, CP_ONGLETS };')(
+    Rj + '\n;' + P.replace(/demarrerCompendium\(\);\s*$/, '') + '; return { cpLivre, cpObjetsOpen5e, cpSlug, cpPlier, cpLireAncre, cpFiltrer, cpComptes, cpLivres, cpRegrouperVariantes, fichesSorts, fichesObjets, fichesDons, fichesClasses, fichesEspeces, fichesHistoriques, fichesOptions, cpRegles, cpDetail, cpIncantation, CP_FICHIERS_OBJETS, CP_ONGLETS };')(
     { getItem: () => null }, { getElementById: () => null, addEventListener() {} }, {});
   ok(/demarrerCompendium\(\);\s*$/.test(P), 'compendium : démarrage en dernière ligne (retiré par les tests)');
   const norm = s => s.split('\n').map(l => l.trim()).filter(Boolean).join('\n');
   eq(norm(extract(P, 'function _famille')), norm(extract(Cj, 'function _famille')), 'compendium : mêmes familles d objets magiques que la fiche');
   const fichiersPerso = (staged('js/compendium-perso.js').match(/FICHIERS_OBJETS = \[([\s\S]*?)\]/)[1].match(/'[^']+'/g) || []).map(s => s.slice(1, -1));
   eq(g.CP_FICHIERS_OBJETS.map(x => x[0]), fichiersPerso, 'compendium : mêmes fichiers d objets que le compendium maison');
+  eq(['World of Warcraft', 'D&D: World of Warcraft (2026)', 'Arcana Unleashed (2026)', 'D&D Beyond Drops (Sept. 2026)', 'D&D Beyond Drops (Oct. 2026)', 'D&D Beyond Drops: June 2026', 'Eberron', 'Netheril\'s Fall'].map(g.cpLivre),
+     ['D&D: World of Warcraft (2026)', 'D&D: World of Warcraft (2026)', 'Arcana Unleashed', 'D&D Beyond Drops: September 2026', 'D&D Beyond Drops: October 2026', 'D&D Beyond Drops: June 2026', 'Eberron: Forge of the Artificer', 'Netheril\'s Fall'],
+     'compendium : un seul nom par livre');
   eq([g.cpSlug("Melf's Acid Arrow"), g.cpSlug('Féasach Ünder'), g.cpSlug('')], ['melf-s-acid-arrow', 'feasach-under', 'x'], 'compendium : identifiants d URL');
   eq([g.cpLireAncre('#bestiaire/adult-red-dragon'), g.cpLireAncre('#zzz/x'), g.cpLireAncre('')], [{ onglet: 'bestiaire', id: 'adult-red-dragon' }, { onglet: 'sorts', id: 'x' }, { onglet: 'sorts', id: '' }], 'compendium : lecture de l ancre');
   eq(g.cpIncantation({ castingTime: '1 minute or R' }), '1 minute', 'compendium : rituel affiché à part');
@@ -4186,11 +4189,11 @@ function ok(cond, label) {
     { name: 'Fel Fire', level: 0, school: 'Evocation', classes: ['Warlock'], source: 'World of Warcraft', desc: 'x' },
     { name: 'Fireball', level: 3, school: 'Evocation', desc: 'maison', _perso: 'correction', _mj: 'dm', _joueurs: false }]);
   eq(sorts.map(f => f.id), ['alarm', 'fel-fire', 'fireball', 'fireball-2'], 'compendium : identifiants uniques dans un onglet');
-  eq([sorts[0].badge, sorts[1].badge, sorts[1].livre, sorts[0].livre], ['1', 'C', 'World of Warcraft', "Player's Handbook (2024)"], 'compendium : niveau et livre');
+  eq([sorts[0].badge, sorts[1].badge, sorts[1].livre, sorts[0].livre], ['1', 'C', 'D&D: World of Warcraft (2026)', "Player's Handbook (2024)"], 'compendium : niveau et livre (nom de livre unifié)');
   ok(sorts[3].perso && sorts[3].cache && sorts[3].livre === 'Revu par le MJ (dm)', 'compendium : entrée maison marquée, cachée aux joueurs');
   eq(g.cpFiltrer(sorts, 'sorts', { q: 'fire', niveau: '3' }).map(f => f.id), ['fireball', 'fireball-2'], 'compendium : recherche + niveau');
   eq(g.cpFiltrer(sorts, 'sorts', { classe: 'Wizard' }).length, 2, 'compendium : filtre de classe');
-  eq(g.cpFiltrer(sorts, 'sorts', { livre: 'World of Warcraft' }).map(f => f.nom), ['Fel Fire'], 'compendium : filtre de livre');
+  eq(g.cpFiltrer(sorts, 'sorts', { livre: 'D&D: World of Warcraft (2026)' }).map(f => f.nom), ['Fel Fire'], 'compendium : filtre de livre');
   eq(g.cpFiltrer(sorts, 'sorts', { q: 'FÏRE ball' }).length, 2, 'compendium : recherche sans casse ni accents, mots dans le désordre');
   eq(g.cpLivres(sorts)[0], ["Player's Handbook (2024)", 2], 'compendium : livres du plus fourni au moins fourni');
   eq(g.cpLivres(sorts).pop()[0], 'Revu par le MJ (dm)', 'compendium : entrées maison en dernier');
@@ -4205,13 +4208,22 @@ function ok(cond, label) {
   eq(cl.filter(f => !f.sousClasse).length, Object.keys(R.CLASS_DATA).length, 'compendium : toutes les classes');
   eq(cl.filter(f => f.sousClasse).length, Object.values(R.SUBCLASS_DATA).reduce((s, o) => s + Object.keys(o).length, 0), 'compendium : toutes les sous-classes');
   eq([cl.find(f => f.nom === 'Artificer').livre, cl.find(f => f.nom === 'Battle Smith').livre, cl.find(f => f.nom === 'Reanimator').livre, cl.find(f => f.nom === 'Psion').livre],
-     ['Eberron: Forge of the Artificer (2025)', 'Eberron: Forge of the Artificer (2025)', 'Ravenloft: The Horrors Within (2026)', 'Unearthed Arcana'], 'compendium : livres des classes');
+     ['Eberron: Forge of the Artificer', 'Eberron: Forge of the Artificer', 'Ravenloft: The Horrors Within (2026)', 'Unearthed Arcana'], 'compendium : livres des classes');
   const berserk = g.cpDetail(cl.find(f => f.nom === 'Path of the Berserker'), R);
   ok(/Frenzy/.test(berserk) && /cp-ct-feat sous/.test(berserk) && /href="#classes\/barbarian"/.test(berserk), 'compendium : sous-classe avec sa table et le lien vers sa classe');
   const toutes = [g.fichesEspeces(R), g.fichesHistoriques(R), g.fichesOptions(R)];
   eq(toutes.map(l => l.length), [Object.keys(R.SPECIES_DATA).length, Object.keys(R.BACKGROUND_DATA).length, Object.keys(R.INVOCATIONS).length + Object.keys(R.MANOEUVRES).length + R.FEATURE_CHOICES.Metamagic.options.length], 'compendium : espèces, historiques, options');
   ok(toutes.flat().every(f => g.cpDetail(f, R).length > 150), 'compendium : chaque règle a une fiche');
   ok(/href="#dons\/magic-initiate"/.test(g.cpDetail(toutes[1].find(f => f.nom === 'Acolyte'), R)), 'compendium : historique → son don');
+  /* Livres des dons : tous ceux qu'a ajoutés le livre Arcana Unleashed le disent. */
+  const AU_DONS = ['Arcane Artist', 'Arcane Eloquence', 'Arcane Infiltrator', 'Arcane Omens', 'Arcane Overload', 'Arcane Safeguard', 'Arcane Undertaker',
+    'Familiar Friend', 'Portal Jumper', 'Transmuted Anatomy', 'Abjuration Adept', 'Conjuration Adept', 'Divination Adept', 'Enchantment Adept',
+    'Evocation Adept', 'Illusion Adept', 'Necromancy Adept', 'Transmutation Adept', 'Elemental Familiar', 'Otherworldly Familiar',
+    'Soothing Familiar', 'Warlike Familiar', 'Magic Connoisseur', 'Spell Resistant', 'Spell Subterfuge'];
+  AU_DONS.forEach(d => eq(R.livreSource(d), 'Arcana Unleashed (2026)', d + ' : livre indiqué'));
+  ok(['Alert', 'Tough', 'Sentinel', 'War Caster'].every(d => R.livreSource(d) === ''), 'dons du PHB : aucun livre à signaler');
+  ok(/'monsters-faerun-heroes\.json',\s*'Forgotten Realms: Heroes of Faerûn'/.test(staged('js/monsters.js')) && /'monsters-faerun-adventures\.json',\s*'Forgotten Realms: Adventures in Faerûn'/.test(staged('js/monsters.js')),
+     'bestiaire : les deux livres de Faerûn séparés');
   const P2 = staged('compendium.html');
   ok(['js/rules-2024.js', 'js/monsters.js', 'js/compendium-perso.js', 'js/compendium-page.js'].every(s => P2.includes('src="' + s + '"')) && P2.indexOf('compendium-page.js') > P2.indexOf('compendium-perso.js'), 'compendium : scripts chargés dans l ordre');
   ok(staged('js/components.js').includes('compendium.html') && ['compendium.html', 'css/compendium.css', 'js/compendium-page.js'].every(f => staged('service-worker.js').includes("'" + f + "'")), 'compendium : dans le menu et le cache');

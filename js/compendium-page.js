@@ -25,13 +25,30 @@ const CP_SRD = 'SRD 2024';
 /* livreSource() de js/rules-2024.js renvoie '' pour le Manuel des joueurs ; il
    ne connaît pas le livre de l'Artificer ni du Kalashtar, que ses commentaires
    rangent dans Eberron: Forge of the Artificer. */
-const CP_EBERRON = 'Eberron: Forge of the Artificer (2025)';
+const CP_EBERRON = 'Eberron: Forge of the Artificer';
 function cpLivreRegle(R, nom, classe) {
   const l = R.livreSource && R.livreSource(nom);
   if (l) return l;
   if (R.estUA && R.estUA(nom)) return CP_UA;
   if (nom === 'Artificer' || classe === 'Artificer' || nom === 'Kalashtar') return CP_EBERRON;
   return CP_PHB;
+}
+/* Un même livre est écrit de plusieurs façons selon le fichier (« World of
+   Warcraft » dans les sorts, « D&D: World of Warcraft (2026) » ailleurs) : le
+   filtre « Livre » les réunit sous le nom le plus répandu dans les données. */
+const CP_LIVRES_ALIAS = {
+  'World of Warcraft': 'D&D: World of Warcraft (2026)',
+  'Arcana Unleashed (2026)': 'Arcana Unleashed',
+  'Eberron': 'Eberron: Forge of the Artificer',
+  'Eberron: Forge of the Artificer (2025)': 'Eberron: Forge of the Artificer',
+};
+const CP_MOIS = { jan: 'January', feb: 'February', mar: 'March', apr: 'April', may: 'May', jun: 'June', jul: 'July', aug: 'August', sep: 'September', oct: 'October', nov: 'November', dec: 'December' };
+function cpLivre(l) {
+  const t = String(l || '').trim();
+  /* « D&D Beyond Drops (Sept. 2026) » et « D&D Beyond Drops: September 2026 » */
+  const d = t.match(/^D&D Beyond Drops\s*[:(]\s*([A-Za-z]+)\.?\s+(\d{4})\)?$/);
+  if (d) return 'D&D Beyond Drops: ' + (CP_MOIS[d[1].slice(0, 3).toLowerCase()] || d[1]) + ' ' + d[2];
+  return CP_LIVRES_ALIAS[t] || t;
 }
 /** « Action or R » : le fichier des sorts note le rituel ainsi ; on l'affiche à part. */
 function cpIncantation(s) { return String(s.castingTime || '').replace(/ or R$/, ''); }
@@ -153,7 +170,7 @@ function cpRegrouperVariantes(liste) {
      texte (recherche), perso, cache (entrée maison cachée aux joueurs),
      src (l'entrée d'origine, pour le détail) } */
 function cpFiche(onglet, nom, livre, reste) {
-  return Object.assign({ onglet, id: cpSlug(nom), nom, livre: livre || CP_PHB, ligne: '', badge: '', filtres: {}, texte: '' }, reste);
+  return Object.assign({ onglet, id: cpSlug(nom), nom, livre: cpLivre(livre) || CP_PHB, ligne: '', badge: '', filtres: {}, texte: '' }, reste);
 }
 function cpMarquerPerso(f, e) {
   if (!e || !e._perso) return f;
@@ -526,20 +543,32 @@ async function cpPagine(url) {
 }
 /* Open5e met du temps : sa liste d'objets est gardée 24 h (Cache API). */
 const CP_CACHE = 'kaleysur-compendium-v1', CP_TTL = 24 * 3600 * 1000;
+/* Sans réseau, la dernière liste reçue sert encore, quel que soit son âge
+   (renvoyée avec sa date : la page le signale). */
 async function cpObjetsOpen5e() {
   const cle = '__page__objets-srd';
+  let vieux = null;
   try {
     const c = await caches.open(CP_CACHE), r = await c.match(cle);
-    if (r) { const { ts, items } = await r.json(); if (Date.now() - ts < CP_TTL && Array.isArray(items)) return items; }
+    if (r) {
+      const { ts, items } = await r.json();
+      if (Array.isArray(items)) { if (Date.now() - ts < CP_TTL) return { items }; vieux = { items, ts }; }
+    }
   } catch (e) {}
   const O5E = 'https://api.open5e.com';
-  const [a, b] = await Promise.all([
-    cpPagine(O5E + '/v2/items/?document__key__in=srd-2024&limit=1000&ordering=name'),
-    cpPagine(O5E + '/v2/magicitems/?document__key__in=srd-2024&limit=1000&ordering=name'),
-  ]);
+  let a, b;
+  try {
+    [a, b] = await Promise.all([
+      cpPagine(O5E + '/v2/items/?document__key__in=srd-2024&limit=1000&ordering=name'),
+      cpPagine(O5E + '/v2/magicitems/?document__key__in=srd-2024&limit=1000&ordering=name'),
+    ]);
+  } catch (e) {
+    if (vieux) return vieux;
+    throw e;
+  }
   const items = [...a, ...cpRegrouperVariantes(b)];
   try { const c = await caches.open(CP_CACHE); await c.put(cle, new Response(JSON.stringify({ ts: Date.now(), items }), { headers: { 'Content-Type': 'application/json' } })); } catch (e) {}
-  return items;
+  return { items };
 }
 
 /* Entrées maison : celles du MJ connecté (toutes), sinon celles que voit le joueur. */
@@ -582,7 +611,11 @@ function cpCharger(onglet) {
         try { (await cpJson(f)).forEach(o => locaux.push(Object.assign({}, o, { _livre: o.source || livre }))); } catch (e) {}
       }
       let srd = [];
-      try { srd = await cpObjetsOpen5e(); } catch (e) { cpEtat.erreurs.objets = 'Open5e injoignable : seuls les objets hors SRD sont listés.'; }
+      try {
+        const r = await cpObjetsOpen5e();
+        srd = r.items;
+        if (r.ts) cpEtat.erreurs.objets = 'Open5e injoignable : objets du SRD tels que reçus le ' + new Date(r.ts).toLocaleDateString('fr-CA') + '.';
+      } catch (e) { cpEtat.erreurs.objets = 'Open5e injoignable : seuls les objets hors SRD sont listés.'; }
       /* Un objet d'un livre remplace son homonyme du SRD. */
       const parNom = new Map();
       [...srd, ...locaux].forEach(o => { if (o && o.name) parNom.set(cpPlier(o.name), o); });
