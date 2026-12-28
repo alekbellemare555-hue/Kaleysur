@@ -20,7 +20,7 @@
   --gold:#e8c96a;--gold-dark:#b8962a;--gold-dim:#7a6020;
   --gold-glow:rgba(232,201,106,0.12);--gold-glow2:rgba(232,201,106,0.22);
   --border:#1e2130;--border-bright:#2e3450;--border-gold:rgba(232,201,106,0.25);
-  --text:#d4cdb8;--text-dim:#6a6880;--text-mid:#9a9480;
+  --text:#d4cdb8;--text-dim:#8d8ba3;--text-mid:#9a9480;
   --danger:#d94040;--danger-dim:rgba(217,64,64,0.14);--danger-bright:rgba(217,64,64,0.35);
   --heal:#3db87a;--heal-dim:rgba(61,184,122,0.14);
   --warn:#d4843a;
@@ -39,7 +39,7 @@ input,select{font-family:inherit;color-scheme:dark;}
   transition:left 0.3s ease;
   background:var(--bg-nav);
   border-bottom:1px solid var(--border-bright);
-  display:flex;align-items:center;padding:0 1.25rem;gap:0.75rem;
+  display:flex;align-items:center;padding:0 1.25rem;gap:0.4rem 0.75rem;
   box-shadow:0 1px 0 rgba(232,201,106,0.06),0 4px 20px rgba(0,0,0,0.6);
 }
 .brand{
@@ -1417,12 +1417,17 @@ body.sidebar-open #sidebar-backdrop{display:block;}
    mesuree par suivreHauteurNav ; 104px n'est que la valeur du premier rendu. */
 /* Jusqu'a 900 px, pas seulement 600 : entre 601 et ~820 px (telephone en
    paysage, iPad mini en portrait), Fiches, ↺ et Deco. sortaient encore a droite. */
+/* Entre 901 et 1500 px, la barre laterale du wiki prend 260 px : ↺ et Deco.
+   sortaient encore, meme a 1366 px. La marque part, les boutons se serrent ;
+   s'il manque encore de la place, la barre passe sur deux lignes. */
+@media(max-width:1500px){
+  .brand{display:none;}
+  #dm-nav{height:auto;min-height:54px;flex-wrap:wrap;align-content:center;gap:0.3rem;padding:0.25rem 0.6rem;}
+  .nav-btn,#btn-logout{padding:0.35rem 0.5rem;}
+}
 @media(max-width:900px){
   :root{--dm-nav-h:104px;}
   #dm-nav{height:auto;min-height:54px;flex-wrap:wrap;align-content:center;row-gap:0.3rem;padding:0.3rem 0.5rem;}
-}
-@media(max-width:600px){
-  .brand{display:none;}
 }
 </style>
 </head>
@@ -2908,16 +2913,32 @@ function saveCurrentEncounter() {
   dmToast(`« ${name.trim()} » sauvegardée (${openM.length + openF.length} créature${openM.length + openF.length > 1 ? 's' : ''})`, false, 'save');
 }
 
+/* Premier nom libre : « Goblin », puis « Goblin 2 », « Goblin 3 »… Deux gobelins
+   du meme nom dans l'initiative, on ne sait plus lequel on frappe. */
+function nomLibre(nom, pris) {
+  if (!pris.has(nom)) return nom;
+  const radical = nom.replace(/\s+\d+$/, '');
+  let n = 2;
+  while (pris.has(radical + ' ' + n)) n++;
+  return radical + ' ' + n;
+}
+function nomsCreatures() {
+  return new Set([...Object.values(localMonsters), ...Object.values(localFriendlies)].map(m => m.name));
+}
+
 function launchEncounter(id) {
   const enc = encounters[id];
   if (!enc) return;
+  const pris = nomsCreatures();
   const spawn = (tplList, store, prefix, nextId, type) => {
     tplList.forEach(tpl => {
       const nid = nextId();
-      store[nid] = { ...tpl, id: nid, hp: tpl.hpMax, conditions: [] };
+      const nom = nomLibre(tpl.name, pris);
+      pris.add(nom);
+      store[nid] = { ...tpl, name: nom, id: nid, hp: tpl.hpMax, conditions: [] };
       openPanel(prefix + nid);
       const initVal = Math.floor(Math.random() * 20) + 1 + (parseInt(tpl.initiative) || 0);
-      initState.combatants.push({ id: prefix + nid, label: tpl.name, avatar: tpl.avatar, type, initVal, hp: tpl.hpMax, hpMax: tpl.hpMax, delayed: false });
+      initState.combatants.push({ id: prefix + nid, label: nom, avatar: tpl.avatar, type, initVal, hp: tpl.hpMax, hpMax: tpl.hpMax, delayed: false });
     });
   };
   spawn(enc.monsters   || [], localMonsters,   'm::', () => 'monster-'  + (++monsterCounter),  'monster');
@@ -4675,9 +4696,11 @@ function ajouterDepuisBestiaire() {
   const m = _bestChoisi;
   monsterStats[m.key] = m;               // la fiche, une seule fois
 
+  const pris = nomsCreatures();
   for (let i = 1; i <= n; i++) {
     const id  = 'monster-' + (++monsterCounter);
-    const nom = n > 1 ? m.name + ' ' + i : m.name;
+    const nom = nomLibre(n > 1 ? m.name + ' ' + i : m.name, pris);
+    pris.add(nom);
     localMonsters[id] = {
       id, name: nom, avatar: avatarPourType(m.type),
       hpMax: m.hp, hp: m.hp, ac: m.ac,
@@ -5239,7 +5262,7 @@ async function appliquerButin() {
 (function suivreHauteurNav() {
   const nav = document.getElementById('dm-nav');
   if (!nav || !window.ResizeObserver || !window.matchMedia) return;
-  const telephone = window.matchMedia('(max-width:900px)');
+  const telephone = window.matchMedia('(max-width:1500px)');
   const suivre = () => {
     /* 0 px : la barre est cachee avec l'ecran du MJ, avant la connexion. La
        mesurer a ce moment ecrivait --dm-nav-h: 0px ; on garde alors la valeur du

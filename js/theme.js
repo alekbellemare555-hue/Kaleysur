@@ -55,7 +55,7 @@
       text:  hslToHex(h, Math.min(s * 0.22, 18), 88),
       dim:   hslToHex(h, Math.min(s * 0.20, 14), 64),
       label: hslToHex(h, Math.min(s * 0.20, 14), 55),
-      muted: hslToHex(h, Math.min(s * 0.20, 14), 50),
+      muted: hslToHex(h, Math.min(s * 0.20, 14), 54),
       gold:  hslToHex(h, Math.min(s, 70), Math.max(l, 62)),
     };
   }

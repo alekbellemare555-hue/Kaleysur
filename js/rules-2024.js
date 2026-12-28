@@ -306,7 +306,7 @@ const STARTING_WEAPONS = {
 
 const STARTING_EQUIP = {
   Artificer: [
-    { label:'Option A', gold:8, items:[{qty:1,name:'Studded Leather Armor'},{qty:1,name:'Dagger'},{qty:1,name:'Light Crossbow'},{qty:20,name:'Bolt'},{qty:1,name:"Thieves' Tools"},{qty:1,name:"Artisan's Tools ou Instrument"},{qty:1,name:"Dungeoneer's Pack"}] },
+    { label:'Option A', gold:8, items:[{qty:1,name:'Studded Leather Armor'},{qty:1,name:'Dagger'},{qty:1,name:'Light Crossbow'},{qty:20,name:'Bolt'},{qty:1,name:"Thieves' Tools"},{qty:1,name:"Artisan's Tools or Instrument"},{qty:1,name:"Dungeoneer's Pack"}] },
     { label:'Option B — Or uniquement', gold:100, items:[] }
   ],
   Barbarian: [
@@ -331,7 +331,7 @@ const STARTING_EQUIP = {
     { label:'Option C — Or uniquement', gold:155, items:[] }
   ],
   Monk: [
-    { label:'Option A', gold:11, items:[{qty:1,name:'Spear'},{qty:5,name:'Dagger'},{qty:1,name:"Artisan's Tools ou Instrument"},{qty:1,name:"Explorer's Pack"}] },
+    { label:'Option A', gold:11, items:[{qty:1,name:'Spear'},{qty:5,name:'Dagger'},{qty:1,name:"Artisan's Tools or Instrument"},{qty:1,name:"Explorer's Pack"}] },
     { label:'Option B — Or uniquement', gold:50, items:[] }
   ],
   Paladin: [
@@ -1498,7 +1498,7 @@ const CLASS_DATA = {
   weaponProf: 'Simple and Martial weapons',
   features: {
     1: [
-      { name:'Rage', type:'feature', desc:"Bonus action. Gain advantage on STR checks and saves, resistance to Bludgeoning/Piercing/Slashing damage, and a damage bonus. You can't cast or concentrate spells while raging. Ends if you don't attack or take damage. Uses: 2/Long Rest, scaling with level." },
+      { name:'Rage', type:'feature', desc:"Bonus Action, not in Heavy armor. While it lasts: Resistance to Bludgeoning, Piercing and Slashing damage, bonus damage on STR-based attacks, Advantage on STR checks and saves, no spells and no Concentration. It lasts until the end of your next turn; extend it each round by attacking an enemy, forcing an enemy to make a save, or using a Bonus Action (10 minutes at most). One use returns on a Short Rest, all on a Long Rest." },
       { name:'Unarmored Defense', type:'feature', desc:"While wearing no armor, your AC = 10 + DEX modifier + CON modifier. You can use a shield and still gain this benefit." },
       /* MELEE : le Barbare ne choisit pas parmi les armes a distance. */
       { name:'Weapon Mastery', type:'feature', desc:"Use the Mastery property of 2 Simple or Martial Melee weapons, changing one of them on a Long Rest. You gain more at higher levels." }
@@ -1508,8 +1508,8 @@ const CLASS_DATA = {
       { name:'Reckless Attack', type:'feature', desc:"Before making your first attack on your turn, choose to attack recklessly. You gain advantage on STR-based attacks this turn, but attack rolls against you have advantage until your next turn." }
     ],
     3: [
-      { name:'Barbarian Subclass', type:'subclass', desc:"Choose a subclass: Berserker, Wild Heart, World Tree, or Zealot. You gain the first subclass feature." },
-      { name:'Primal Knowledge', type:'feature', desc:"Gain proficiency in one skill from the Barbarian list: Athletics, Intimidation, Nature, Perception, or Survival." }
+      { name:'Barbarian Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." },
+      { name:'Primal Knowledge', type:'feature', desc:"Proficiency in one more skill from the Barbarian list. While raging, you can make Acrobatics, Intimidation, Perception, Stealth and Survival checks as STR checks." }
     ],
     4: [
       { name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." },
@@ -1521,7 +1521,7 @@ const CLASS_DATA = {
     ],
     6: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Barbarian subclass." }],
     7: [
-      { name:'Feral Instinct', type:'feature', desc:"You have advantage on Initiative rolls. If surprised, you can act normally on your first turn after entering your Rage as a Bonus Action." },
+      { name:'Feral Instinct', type:'feature', desc:"You have Advantage on Initiative rolls." },
       { name:'Instinctive Pounce', type:'feature', desc:"When you enter your Rage, you can move up to half your speed as part of the same Bonus Action." }
     ],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
@@ -1530,7 +1530,7 @@ const CLASS_DATA = {
       { name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Barbarian subclass." },
       { name:'Weapon Mastery (4 weapons)', type:'feature', desc:"You can now use the Mastery property of 4 kinds of weapons." }
     ],
-    11: [{ name:'Relentless Rage', type:'feature', desc:"If reduced to 0 HP while Raging, make a DC 10 CON save to drop to 1 HP instead. DC increases by 5 each time you succeed; resets on Long Rest." }],
+    11: [{ name:'Relentless Rage', type:'feature', desc:"If you drop to 0 HP while raging without dying outright, make a DC 10 CON save: on a success, your HP become twice your Barbarian level. The DC rises by 5 after each use and returns to 10 on a Short or Long Rest." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     13: [{ name:'Improved Brutal Strike', type:'feature', desc:"New Brutal Strike effects: Staggering Blow (the target has Disadvantage on its next save and can't make Opportunity Attacks until your next turn) and Sundering Blow (the next attack roll by someone else against it before your next turn gets +5)." }],
     14: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Barbarian subclass." }],
@@ -1554,25 +1554,25 @@ const CLASS_DATA = {
   toolProf: "Musical Instrument (choice) ×3",
   features: {
     1: [
-      { name:'Bardic Inspiration', type:'feature', desc:"Bonus action: give one creature within 60 ft a Bardic Inspiration die (d6). They can roll it and add it to one ability check, attack roll, or saving throw within the next 10 minutes. You can use this CHA modifier times (minimum 1), regaining uses on Long Rest." },
-      { name:'Spellcasting', type:'feature', desc:"You are a full spellcaster using Charisma. You know 2 cantrips and prepare 4 spells at level 1 (number set by your class table). Your prepared list is fixed: you may only swap a spell when you gain a level. Magical Secrets at level 10 opens any class's list." }
+      { name:'Bardic Inspiration', type:'feature', desc:"Bonus Action: a creature within 60 ft that sees or hears you gains one Bardic Inspiration die (d6, then d8 at level 5, d10 at 10, d12 at 15). Once within the next hour, when it fails a D20 Test, it can roll the die and add it, possibly turning the failure into a success. Uses = CHA modifier (minimum 1), back on a Long Rest." },
+      { name:'Spellcasting', type:'feature', desc:"You are a full spellcaster using Charisma. You know 2 cantrips and prepare 4 spells at level 1 (number set by your class table). Your prepared list is fixed: you may only swap a spell when you gain a level. Magical Secrets at level 10 opens the Cleric, Druid and Wizard lists." }
     ],
     2: [
       { name:'Expertise', type:'feature', desc:"Choose 2 skills you are proficient in. Your proficiency bonus is doubled for any check using those skills." },
       { name:'Jack of All Trades', type:'feature', desc:"Add half your proficiency bonus (rounded down) to ability checks that don't already use your proficiency bonus." }
     ],
-    3: [{ name:'Bard Subclass', type:'subclass', desc:"Choose a Bard College: Dance, Glamour, Lore, Valor, or Whispers. You gain the first subclass feature." }],
+    3: [{ name:'Bard Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." }],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     5: [
-      { name:'Font of Inspiration', type:'feature', desc:"You now regain expended Bardic Inspiration uses when you finish a Short or Long Rest." },
+      { name:'Font of Inspiration', type:'feature', desc:"Your Bardic Inspiration uses all return on a Short or Long Rest. You can also expend a spell slot (no action) to regain one use." },
       { name:'Bardic Inspiration — d8', type:'feature', desc:"Your Bardic Inspiration die increases to a d8." }
     ],
     6: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Bard College." }],
-    7: [{ name:'Countercharm', type:'feature', desc:"As a Reaction, start a performance. Until the end of your next turn, you and allies within 30 ft have Advantage on saving throws to avoid or end the Frightened and Charmed conditions." }],
+    7: [{ name:'Countercharm', type:'feature', desc:"Reaction when you or a creature within 30 ft of you fails a save against an effect that causes Charmed or Frightened: the save is rerolled, with Advantage." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     9: [{ name:'Expertise', type:'feature', desc:"Choose 2 more skills. Your proficiency bonus is doubled for checks using those skills (4 total)." }],
     10: [
-      { name:'Magical Secrets', type:'feature', desc:"You can choose spells from any class's spell list when you learn or swap Bard spells." },
+      { name:'Magical Secrets', type:'feature', desc:"When you gain a prepared spell or replace one, you can pick it from the Bard, Cleric, Druid or Wizard list. It counts as a Bard spell for you." },
       { name:'Bardic Inspiration — d10', type:'feature', desc:"Your Bardic Inspiration die increases to a d10." }
     ],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
@@ -1580,10 +1580,10 @@ const CLASS_DATA = {
     15: [{ name:'Bardic Inspiration — d12', type:'feature', desc:"Your Bardic Inspiration die increases to a d12." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     18: [
-      { name:'Superior Inspiration', type:'feature', desc:"When you roll Initiative and have no Bardic Inspiration uses, you regain 2 uses." },
+      { name:'Superior Inspiration', type:'feature', desc:"When you roll Initiative, you regain Bardic Inspiration uses until you have two." },
     ],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Words of Creation', type:'feature', desc:"Power Word Heal and Power Word Kill are always prepared for you and don't count against your prepared spells. You can cast each once without expending a spell slot, regaining those casts on a Long Rest." }]
+    20: [{ name:'Words of Creation', type:'feature', desc:"Power Word Heal and Power Word Kill are always prepared. When you cast either one, you can also target a second creature within 10 ft of the first." }]
   }
 },
 
@@ -1598,7 +1598,7 @@ const CLASS_DATA = {
       { name:'Spellcasting', type:'feature', desc:"You are a full spellcaster using Wisdom. You know 3 cantrips and prepare spells from the Cleric list — the number is set by your class table (4 at level 1), not by your WIS modifier. You may swap prepared spells on a Long Rest." }
     ],
     2: [{ name:'Channel Divinity', type:'feature', desc:"Two uses; one returns on a Short Rest, all on a Long Rest. Divine Spark (Magic action, 30 ft): 1d8 + WIS modifier, either as healing or as Necrotic/Radiant damage (CON save for half); 2d8 at level 7, 3d8 at 13, 4d8 at 18. Turn Undead (Magic action): each Undead of your choice within 30 ft makes a WIS save or is Frightened and Incapacitated for 1 minute, fleeing you; it ends if the creature takes damage. Your subclass adds options." }],
-    3: [{ name:'Cleric Subclass', type:'subclass', desc:"Choose a Divine Domain: Life, Light, Trickery, War, Knowledge, Nature, Tempest, or others. You gain the domain spells and first subclass feature." }],
+    3: [{ name:'Cleric Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." }],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     5: [{ name:'Sear Undead', type:'feature', desc:"When you use Turn Undead, roll a number of d8s equal to your WIS modifier (minimum 1d8): each Undead that fails the save takes that much Radiant damage, without ending the Turn." }],
     6: [
@@ -1607,7 +1607,7 @@ const CLASS_DATA = {
     ],
     7: [{ name:'Blessed Strikes', type:'feature', desc:"Choose one: Divine Strike (once per turn, a weapon hit deals an extra 1d8 Necrotic or Radiant damage) or Potent Spellcasting (add your WIS modifier to the damage of your Cleric cantrips)." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    10: [{ name:'Divine Intervention', type:'feature', desc:"As an action, call on your deity. You can cast any Cleric spell of 5th level or lower without expending a spell slot. After use, you must finish a Long Rest before using it again." }],
+    10: [{ name:'Divine Intervention', type:'feature', desc:"Magic action: cast any Cleric spell of level 5 or lower that isn't cast as a Reaction, without a spell slot or Material components. Once per Long Rest." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     14: [{ name:'Improved Blessed Strikes', type:'feature', desc:"Divine Strike: the extra damage becomes 2d8. Potent Spellcasting: when a Cleric cantrip damages a creature, you or a creature within 60 ft gains Temporary HP equal to twice your WIS modifier." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
@@ -1638,7 +1638,7 @@ const CLASS_DATA = {
       { name:'Wild Companion', type:'feature', desc:"Magic action: spend a spell slot or a Wild Shape use to cast Find Familiar without Material components. The familiar is Fey and vanishes when you finish a Long Rest." }
     ],
     3: [
-      { name:'Druid Subclass', type:'subclass', desc:"Choose a Druid Circle: Land, Moon, Sea, Stars, or Wildfire. You gain subclass features that expand your Wild Shape and spellcasting." }
+      { name:'Druid Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." }
     ],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Also, Wild Shape now allows CR 1/2 Beasts." }],
     5: [{ name:'Wild Resurgence', type:'feature', desc:"Once per turn, with no Wild Shape uses left, spend a spell slot to regain one (no action). Once per Long Rest, spend a Wild Shape use to gain a level 1 spell slot." }],
@@ -1665,15 +1665,15 @@ const CLASS_DATA = {
   weaponProf: 'Simple and Martial weapons',
   features: {
     1: [
-      { name:'Fighting Style', type:'feature', desc:"Choose a fighting style: Archery (+2 ranged attack rolls), Defense (+1 AC in armor), Dueling (+2 damage with one-handed weapon), Great Weapon Fighting (reroll 1s and 2s on damage), Protection (impose disadvantage on attacker vs ally), or Two-Weapon Fighting (add ability mod to off-hand)." },
-      { name:'Second Wind', type:'feature', desc:"Bonus action: regain 1d10 + Fighter level HP. You can use this twice per Short Rest. Also, as a Bonus Action on your turn in combat, you can expend a Second Wind use without healing but to add 1d10 to a failed ability check (Tactical Mind)." },
+      { name:'Fighting Style', type:'feature', desc:"You gain a Fighting Style feat of your choice. You can swap it for another one each time you gain a Fighter level." },
+      { name:'Second Wind', type:'feature', desc:"Bonus Action: regain 1d10 + your Fighter level HP. Two uses (3 at level 4, 4 at level 10); one returns on a Short Rest, all on a Long Rest." },
       { name:'Weapon Mastery', type:'feature', desc:"Use the Mastery property of 3 kinds of Simple or Martial weapons, swapping your choices on a Long Rest. You gain more at higher levels." }
     ],
     2: [
-      { name:'Action Surge', type:'feature', desc:"Once per Short Rest, on your turn you can take one additional Action. This extra action cannot be another Action Surge." },
-      { name:'Tactical Mind', type:'feature', desc:"On a failed ability check, you can expend a Second Wind use to add 1d10 to the check. If this causes the check to succeed, you don't regain HP from Second Wind." }
+      { name:'Action Surge', type:'feature', desc:"On your turn, take one extra action, except the Magic action. One use per Short or Long Rest." },
+      { name:'Tactical Mind', type:'feature', desc:"When you fail an ability check, spend a use of Second Wind to add 1d10 to it instead of healing. If the check still fails, the use isn't spent." }
     ],
-    3: [{ name:'Fighter Subclass', type:'subclass', desc:"Choose a Martial Archetype: Battle Master, Champion, Eldritch Knight, Psi Warrior, or others. You gain your first subclass feature." }],
+    3: [{ name:'Fighter Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." }],
     4: [
       { name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." },
       { name:'Weapon Mastery (4 weapons)', type:'feature', desc:"You can now use the Mastery property of 4 kinds of weapons." }
@@ -1706,7 +1706,7 @@ const CLASS_DATA = {
       { name:'Weapon Mastery (6 weapons)', type:'feature', desc:"You can now use the Mastery property of 6 kinds of weapons." }
     ],
     17: [
-      { name:'Action Surge (2/Short Rest)', type:'feature', desc:"You can now use Action Surge twice per Short Rest." },
+      { name:'Action Surge (2/Short Rest)', type:'feature', desc:"Two uses of Action Surge per Short or Long Rest, but only one per turn." },
       { name:'Indomitable (3/Long Rest)', type:'feature', desc:"You can now use Indomitable three times per Long Rest." }
     ],
     18: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your chosen Fighter subclass." }],
@@ -1725,7 +1725,7 @@ const CLASS_DATA = {
   toolProf: "Artisan's Tools (choice) or Musical Instrument (choice)",
   features: {
     1: [
-      { name:'Martial Arts', type:'feature', desc:"Gain these benefits while unarmored or wearing monk weapons: use DEX for attacks/damage, use the Martial Arts damage die (d6) for unarmed strikes, and make one Unarmed Strike as a Bonus Action after an Attack action." },
+      { name:'Martial Arts', type:'feature', desc:"While unarmed or using only Monk weapons, with no armor or Shield: make an Unarmed Strike as a Bonus Action; roll your Martial Arts die (d6, then d8 at level 5, d10 at 11, d12 at 17) for Unarmed Strikes and Monk weapons; and use DEX instead of STR for their attack and damage rolls, and for the save DC of your Grapple and Shove." },
       { name:'Unarmored Defense', type:'feature', desc:"While wearing no armor and not using a shield, your AC = 10 + DEX modifier + WIS modifier." }
     ],
     2: [
@@ -1735,7 +1735,7 @@ const CLASS_DATA = {
     ],
     3: [
       { name:'Deflect Attacks', type:'feature', desc:"Reaction when an attack roll hits you with Bludgeoning, Piercing or Slashing damage: reduce the damage by 1d10 + DEX modifier + Monk level. If it drops to 0, spend 1 Focus Point to redirect it at a creature (5 ft for melee, 60 ft for ranged): DEX save or it takes two Martial Arts dice + DEX modifier." },
-      { name:'Monk Subclass', type:'subclass', desc:"Choose a Monk subclass: Warrior of Mercy, of Shadow, of the Elements, or of the Open Hand. You gain the first subclass feature." }
+      { name:'Monk Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." }
     ],
     4: [
       { name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." },
@@ -1743,7 +1743,7 @@ const CLASS_DATA = {
     ],
     5: [
       { name:'Extra Attack', type:'feature', desc:"You can attack twice instead of once when you take the Attack action. Your Martial Arts die becomes a d8." },
-      { name:'Stunning Strike', type:'feature', desc:"After hitting a creature with a Monk weapon or Unarmed Strike, spend 1 Focus Point to attempt to stun it. Target makes a CON save (DC = 8 + PB + WIS modifier) or is Stunned until the start of your next turn." }
+      { name:'Stunning Strike', type:'feature', desc:"Once per turn, when you hit with a Monk weapon or an Unarmed Strike, spend 1 Focus Point: the target makes a CON save. Failure: Stunned until the start of your next turn. Success: until then its Speed is halved and the next attack roll against it has Advantage." }
     ],
     6: [
       { name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Monastic Tradition." },
@@ -1783,7 +1783,7 @@ const CLASS_DATA = {
       { name:'Weapon Mastery', type:'feature', desc:"Use the Mastery property of 2 weapons. You can swap choices on Long Rest." }
     ],
     2: [
-      { name:'Fighting Style', type:'feature', desc:"Choose a fighting style: Defense, Dueling, Great Weapon Fighting, or Protection. Blessed Warrior grants two Cleric cantrips." },
+      { name:'Fighting Style', type:'feature', desc:"You gain a Fighting Style feat of your choice, or Blessed Warrior: two Cleric cantrips that count as Paladin spells and use CHA." },
       { name:"Paladin's Smite", type:'feature', desc:"You always have Divine Smite prepared. You can cast it once without a spell slot, and regain that use on a Long Rest." }
     ],
     3: [
@@ -1798,11 +1798,11 @@ const CLASS_DATA = {
     6: [{ name:'Aura of Protection', type:'feature', desc:"While conscious, you and friendly creatures within 10 ft add your CHA modifier (minimum +1) to all saving throws." }],
     7: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your sacred Oath." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    9: [{ name:'Abjure Foes', type:'feature', desc:"As an action, use Channel Divinity. Up to CHA modifier creatures within 60 ft must make a WIS save or become Frightened and have their speed reduced to 0 for 1 minute. Affected creatures repeat the save each turn." }],
+    9: [{ name:'Abjure Foes', type:'feature', desc:"Magic action, one use of Channel Divinity: up to your CHA modifier (minimum 1) creatures you can see within 60 ft make a WIS save or are Frightened for 1 minute or until they take damage. While Frightened this way, a target can only do one thing on its turn: move, take an action, or take a Bonus Action." }],
     10: [{ name:'Aura of Courage', type:'feature', desc:"While conscious, you and friendly creatures within 10 ft cannot be Frightened." }],
     11: [{ name:'Radiant Strikes', type:'feature', desc:"Your weapon attacks (melee and Unarmed Strikes) deal an extra 1d8 Radiant damage on hit." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    14: [{ name:'Restoring Touch', type:'feature', desc:"When you use Lay on Hands, you can also remove one condition affecting the target: Blinded, Deafened, Frightened, Paralyzed, Poisoned, or Stunned." }],
+    14: [{ name:'Restoring Touch', type:'feature', desc:"When you use Lay on Hands on a creature, you can also remove Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned from it, for 5 points of the pool per condition." }],
     15: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your sacred Oath." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     18: [{ name:'Aura Expansion', type:'feature', desc:"Your Aura of Protection and Aura of Courage now extend to 30 ft radius instead of 10 ft." }],
@@ -1862,7 +1862,7 @@ const CLASS_DATA = {
   weaponProf: 'Simple and Martial weapons',
   features: {
     1: [
-      { name:'Favored Enemy', type:'feature', desc:"Hunter's Mark is always prepared for you. You can cast it without expending a spell slot a number of times equal to your WIS modifier (minimum 1)/Long Rest." },
+      { name:'Favored Enemy', type:'feature', desc:"Hunter's Mark is always prepared. You can cast it without a spell slot twice per Long Rest (3 times at level 5, 4 at 9, 5 at 13, 6 at 17)." },
       { name:'Spellcasting', type:'feature', desc:"You are a half-caster using Wisdom, from level 1 (a 2024 change — spellcasting no longer waits for level 2). No cantrips. Prepared spells are set by your class table (2 at level 1) and can only be swapped when you gain a level." },
       { name:'Weapon Mastery', type:'feature', desc:"Use the Mastery property of 2 weapons. You can swap choices on Long Rest." }
     ],
@@ -1873,26 +1873,26 @@ const CLASS_DATA = {
          choisir — la capacite ne s'appelle pas « Expertise », elle en accorde
          une quand meme. */
       { name:'Deft Explorer', type:'feature', expertise:1, desc:"Two benefits: Expertise in one skill you are proficient in and lack Expertise in, and two languages of your choice." },
-      { name:'Fighting Style', type:'feature', desc:"Choose a fighting style: Archery, Defense, Druidic Warrior (2 Druid cantrips), or Two-Weapon Fighting." }
+      { name:'Fighting Style', type:'feature', desc:"You gain a Fighting Style feat of your choice, or Druidic Warrior: two Druid cantrips that count as Ranger spells and use WIS." }
     ],
-    3: [{ name:'Ranger Subclass', type:'subclass', desc:"Choose a Ranger Archetype: Beast Master, Fey Wanderer, Gloom Stalker, or Hunter. You gain subclass features." }],
+    3: [{ name:'Ranger Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." }],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     5: [{ name:'Extra Attack', type:'feature', desc:"You can attack twice instead of once whenever you take the Attack action." }],
-    6: [{ name:'Roving', type:'feature', desc:"Your walking speed increases by 10 ft. You gain a Climb speed equal to your walking speed and a Swim speed equal to your walking speed." }],
+    6: [{ name:'Roving', type:'feature', desc:"Your Speed increases by 10 ft while you aren't wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed." }],
     7: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Ranger Archetype." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     9: [{ name:'Expertise', type:'feature', desc:"Double your proficiency bonus in 2 more skills (3 total, with the one from Deft Explorer)." }],
     10: [{ name:'Tireless', type:'feature', desc:"As an action, give yourself temporary HP equal to 1d8 + WIS modifier. Use this WIS modifier times/Long Rest. On Short Rest, reduce your exhaustion level by 1." }],
     11: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Ranger Archetype." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    13: [{ name:'Relentless Hunter', type:'feature', desc:"Hunter's Mark no longer requires concentration from you." }],
-    14: [{ name:"Nature's Veil", type:'feature', desc:"Bonus action: you become Invisible until the start of your next turn. You can use this WIS modifier times/Long Rest." }],
+    13: [{ name:'Relentless Hunter', type:'feature', desc:"Taking damage can't break your Concentration on Hunter's Mark." }],
+    14: [{ name:"Nature's Veil", type:'feature', desc:"Bonus Action: you are Invisible until the end of your next turn. Uses = WIS modifier (minimum 1), back on a Long Rest." }],
     15: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Ranger Archetype." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     17: [{ name:'Precise Hunter', type:'feature', desc:"You have advantage on attack rolls against creatures marked by Hunter's Mark." }],
-    18: [{ name:'Feral Senses', type:'feature', desc:"You are aware of Invisible creatures within 30 ft of you, provided you aren't Blinded or Deafened. You also don't need to see a creature to avoid disadvantage on attack rolls against it." }],
+    18: [{ name:'Feral Senses', type:'feature', desc:"You have Blindsight with a range of 30 ft." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Foe Slayer', type:'feature', desc:"Hunter's Mark deals extra damage equal to your WIS modifier (instead of 1d6), and when it ends it no longer requires concentration." }]
+    20: [{ name:'Foe Slayer', type:'feature', desc:"The damage die of your Hunter's Mark is a d10 instead of a d6." }]
   }
 },
 
@@ -1922,12 +1922,12 @@ const CLASS_DATA = {
     ],
     2: [{ name:'Cunning Action', type:'feature', desc:"Bonus action: Dash, Disengage, or Hide." }],
     3: [
-      { name:'Rogue Subclass', type:'subclass', desc:"Choose a Roguish Archetype: Arcane Trickster, Assassin, Soulknife, Swashbuckler, or Thief. You gain the first subclass feature." },
-      { name:'Steady Aim', type:'feature', desc:"Bonus action: give yourself advantage on your next attack roll this turn. Your speed becomes 0 for the rest of the turn if you use this." }
+      { name:'Rogue Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." },
+      { name:'Steady Aim', type:'feature', desc:"Bonus Action, only if you haven't moved this turn: Advantage on your next attack roll this turn. Your Speed is then 0 until the end of the turn." }
     ],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     5: [
-      { name:'Cunning Strike', type:'feature', desc:"When you deal Sneak Attack damage, replace 1d6 of it to impose one effect: Disarm (target drops held item, STR save), Poison (target is Poisoned 1 min, CON save), Trip (target is Prone, DEX save), or Withdraw (Disengage as part of the attack)." },
+      { name:'Cunning Strike', type:'feature', desc:"When you deal Sneak Attack damage, give up 1d6 of it for one effect (save DC 8 + DEX modifier + PB). Poison: CON save or Poisoned for 1 minute, repeating the save at the end of each of its turns (needs a Poisoner's Kit). Trip: a Large or smaller target makes a DEX save or falls Prone. Withdraw: move up to half your Speed without provoking Opportunity Attacks." },
       { name:'Uncanny Dodge', type:'feature', desc:"Reaction: when an attacker you can see hits you, halve the attack's damage." }
     ],
     6: [{ name:'Expertise', type:'feature', desc:"Double your proficiency bonus in 2 more skills (4 total)." }],
@@ -1938,16 +1938,16 @@ const CLASS_DATA = {
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     9: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Roguish Archetype." }],
     10: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    11: [{ name:'Improved Cunning Strike', type:'feature', desc:"You can now use two Cunning Strike effects on the same Sneak Attack by replacing 2d6 instead of 1d6." }],
+    11: [{ name:'Improved Cunning Strike', type:'feature', desc:"You can use up to two Cunning Strike effects on the same Sneak Attack, paying the die cost of each." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     13: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Roguish Archetype." }],
-    14: [{ name:'Devious Strikes', type:'feature', desc:"New Cunning Strike options: Daze (target is Incapacitated until end of your next turn, CON save), Knock Out (target is Unconscious for 1 min or until damaged, CON save; works only on Sneak Attacks dealing damage), Obscure (target is Blinded until start of your next turn, DEX save)." }],
+    14: [{ name:'Devious Strikes', type:'feature', desc:"New Cunning Strike options. Daze (2d6): CON save, or on its next turn the target can only move, take an action, or take a Bonus Action. Knock Out (6d6): CON save or Unconscious for 1 minute or until it takes damage, repeating the save at the end of each of its turns. Obscure (3d6): DEX save or Blinded until the end of its next turn." }],
     15: [{ name:'Slippery Mind', type:'feature', desc:"You gain proficiency in WIS and CHA saving throws." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     17: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Roguish Archetype." }],
     18: [{ name:'Elusive', type:'feature', desc:"No attack roll has advantage against you while you are not Incapacitated." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Stroke of Luck', type:'feature', desc:"If you fail an ability check, you can turn the roll into a 20. If you miss an attack roll, you can turn the miss into a hit. Once used, you regain this ability after a Short or Long Rest." }]
+    20: [{ name:'Stroke of Luck', type:'feature', desc:"When you fail a D20 Test, you can turn the roll into a 20. Once per Short or Long Rest." }]
   }
 },
 
@@ -1965,11 +1965,11 @@ const CLASS_DATA = {
       { name:'Font of Magic', type:'feature', desc:"Sorcery Points as shown on your class table, all back on a Long Rest. Turn a spell slot into Sorcery Points equal to its level (no action), or, as a Bonus Action, create a slot that lasts until your next Long Rest: level 1 for 2 points, 2 for 3, 3 for 5 (Sorcerer 5), 4 for 6 (Sorcerer 7), 5 for 7 (Sorcerer 9)." },
       { name:'Metamagic', type:'feature', desc:"Choose 2 Metamagic options: Careful (protect allies from spells), Distant (double range), Empowered (reroll damage dice), Extended (double duration), Heightened (disadvantage on save), Quickened (cast with Bonus Action), Seeking (reroll missed attacks), Subtle (no verbal/somatic components), Transmuted (change damage type), or Twinned (target two creatures)." }
     ],
-    3: [{ name:'Sorcerous Origin', type:'subclass', desc:"Choose your Sorcerer subclass: Aberrant Sorcery, Clockwork Sorcery, Draconic Sorcery, Wild Magic Sorcery, or others. You gain spells and the first subclass feature." }],
+    3: [{ name:'Sorcerous Origin', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." }],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    5: [{ name:'Sorcerous Restoration', type:'feature', desc:"When you roll Initiative and have fewer Sorcery Points than half your Sorcerer level (rounded up), you regain Sorcery Points up to half your Sorcerer level. 1/Long Rest." }],
+    5: [{ name:'Sorcerous Restoration', type:'feature', desc:"When you finish a Short Rest, regain Sorcery Points up to half your Sorcerer level (rounded down). Once per Long Rest." }],
     6: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Sorcerous Origin." }],
-    7: [{ name:'Sorcery Incarnate', type:'feature', desc:"While Innate Sorcery is active: you can use one Metamagic option that costs Sorcery Points without expending points once per turn. You can also apply one additional Metamagic option to a spell simultaneously." }],
+    7: [{ name:'Sorcery Incarnate', type:'feature', desc:"With no uses of Innate Sorcery left, you can still activate it by spending 2 Sorcery Points. While it is active, you can use up to two Metamagic options on each spell you cast." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     10: [{ name:'Metamagic (2 more)', type:'feature', desc:"You learn 2 more Metamagic options (4 total)." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
@@ -1996,10 +1996,10 @@ const CLASS_DATA = {
       { name:'Eldritch Invocations', type:'feature', desc:"You gain 1 Eldritch Invocation (gaining more at higher levels). Invocations grant permanent magical abilities such as Agonizing Blast (add CHA to Eldritch Blast damage), Devil's Sight (see in magical darkness), or Mask of Many Faces (cast Disguise Self at will)." },
       { name:'Pact Magic', type:'feature', desc:"You are a spellcaster using Charisma with a unique slot system. You know 2 cantrips and prepare 2 spells at level 1 (number set by your class table); your prepared list can only change when you gain a level. All your slots are the same level and recharge on a Short or Long Rest." }
     ],
-    2: [{ name:'Eldritch Invocations (3)', type:'feature', desc:"You know 3 Eldritch Invocations." }, { name:'Magical Cunning', type:'feature', desc:"As an action (once per Long Rest), if you have expended all your Pact Magic slots, you can regain half your maximum Pact Magic slots (rounded up)." }],
-    3: [{ name:'Warlock Subclass', type:'subclass', desc:"Choose your Otherworldly Patron: Archfey, Celestial, Fiend, Great Old One, or others. You gain Patron spells (always prepared) and the first subclass feature." }],
+    2: [{ name:'Eldritch Invocations (3)', type:'feature', desc:"You know 3 Eldritch Invocations." }, { name:'Magical Cunning', type:'feature', desc:"A 1-minute rite: regain expended Pact Magic slots, up to half your maximum (rounded up). Once per Long Rest." }],
+    3: [{ name:'Warlock Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." }],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    5: [{ name:'Eldritch Invocations (5)', type:'feature', desc:"You know 5 Eldritch Invocations." }, { name:'Contact Patron', type:'feature', desc:"Contact Other Plane is always prepared for you. You can cast it as a ritual targeting your patron without the risk of damage, once per Long Rest without expending a spell slot." }],
+    5: [{ name:'Eldritch Invocations (5)', type:'feature', desc:"You know 5 Eldritch Invocations." }],
     6: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Otherworldly Patron." }],
     7: [{ name:'Eldritch Invocations (6)', type:'feature', desc:"You know 6 Eldritch Invocations." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
@@ -2015,7 +2015,7 @@ const CLASS_DATA = {
     17: [{ name:'Mystic Arcanum — 9th Level', type:'feature', desc:"Choose one 9th-level Warlock spell. Cast it once per Long Rest without a spell slot." }],
     18: [{ name:'Eldritch Invocations (10)', type:'feature', desc:"You know 10 Eldritch Invocations." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Eldritch Master', type:'feature', desc:"By spending 1 minute entreating your patron, you regain all expended Pact Magic slots. 1/Long Rest." }]
+    20: [{ name:'Eldritch Master', type:'feature', desc:"Your Magical Cunning now gives back all your expended Pact Magic slots." }]
   }
 },
 
@@ -2038,20 +2038,20 @@ const CLASS_DATA = {
       { name:'Scholar', type:'feature', expertise:1, desc:"Choose one skill you are proficient in among Arcana, History, Investigation, Medicine, Nature or Religion. You gain Expertise in it." }
     ],
     3: [
-      { name:'Wizard Subclass', type:'subclass', desc:"Choose an Arcane Tradition: Abjuration, Conjuration, Divination, Enchantment, Evocation, Illusion, Necromancy, or Transmutation. You gain the first subclass feature." },
+      { name:'Wizard Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." },
       { name:'Cantrip Formulas', type:'feature', desc:"When you finish a Long Rest, you can study your spellbook for 1 minute to swap one Wizard cantrip you know for another Wizard cantrip." }
     ],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    5: [{ name:'Memorize Spell', type:'feature', desc:"When you finish a Long Rest, choose one spell from your spellbook. That spell is always prepared and doesn't count against your number of prepared spells. You can change it each Long Rest." }],
+    5: [{ name:'Memorize Spell', type:'feature', desc:"When you finish a Short Rest, you can study your spellbook and replace one prepared Wizard spell of level 1 or higher with another one from the book." }],
     6: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Arcane Tradition." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     10: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Arcane Tradition." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     14: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Arcane Tradition." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
-    18: [{ name:'Spell Mastery', type:'feature', desc:"Choose one 1st-level and one 2nd-level Wizard spell. You can cast each of them at their lowest level without expending a spell slot. You can change these spells on a Long Rest (taking 8 hours of study)." }],
+    18: [{ name:'Spell Mastery', type:'feature', desc:"Choose a level 1 and a level 2 spell in your spellbook that take an action to cast. They are always prepared, and you cast them at their lowest level without a spell slot. On a Long Rest, you can replace one of them with a spell of the same level." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Signature Spells', type:'feature', desc:"Choose two 3rd-level Wizard spells. They are always prepared and don't count against your prepared spells. You can cast each once per turn without expending a spell slot; regain these free casts on a Short or Long Rest." }]
+    20: [{ name:'Signature Spells', type:'feature', desc:"Choose two level 3 spells in your spellbook. They are always prepared, and you can cast each of them once at level 3 without a spell slot, regaining both on a Short or Long Rest." }]
   }
 },
 
@@ -2063,15 +2063,14 @@ const CLASS_DATA = {
   toolProf: "Thieves' Tools, Tinker's Tools, and one Artisan's Tools (choice)",
   features: {
     1: [
-      { name:'Magical Tinkering', type:'feature', desc:"Touch a Tiny nonmagical object and give it a magical property: emit light, emit a recorded message, emit an odor, or display a static visual. You can have INT modifier such objects active at once." },
+      { name:"Tinker's Magic", type:'feature', desc:"You know Mending. Magic action with Tinker's Tools in hand: create one simple item within 5 ft (Ball Bearings, Caltrops, Crowbar, Flask, Grappling Hook, Hunting Trap, Lamp, Manacles, Net, Oil, Pole, Rope, Shovel, Torch, Vial, and other small gear). It vanishes on your next Long Rest. Uses = INT modifier (minimum 1), back on a Long Rest." },
       { name:'Spellcasting', type:'feature', desc:"You are a spellcaster using Intelligence. You know 2 cantrips and prepare spells from the Artificer list — the number is set by your class table (2 at level 1). You may swap prepared spells on a Long Rest." }
     ],
     2: [
-      { name:'Infuse Item', type:'feature', desc:"You gain 4 Infusion recipes (more at higher levels). After a Long Rest, infuse up to 2 items simultaneously (increasing as you level). Infused items count as magic items." },
-      { name:'The Right Tool for the Job', type:'feature', desc:"In 1 hour, you can produce any artisan's tool in an unoccupied space using your own tools. It vanishes when you use this feature again." }
+      { name:'Replicate Magic Item', type:'feature', desc:"You know four magic item plans (up to 8, see the class table) and can swap one each time you gain an Artificer level. When you finish a Long Rest with Tinker's Tools in hand, create one or two items from different plans, and attune to one at once if you wish. You can keep 2 such items at a time (up to 6); past that, the oldest vanishes. A Wand or Weapon made this way works as your Spellcasting Focus." }
     ],
     3: [
-      { name:'Artificer Subclass', type:'subclass', desc:"Choose your Artificer Specialist: Alchemist, Armorer, Artillerist, or Battle Smith. You gain Replicate Magic Item infusions and subclass features." },
+      { name:'Artificer Subclass', type:'subclass', desc:"Choose your subclass from the list. You gain its first features now, and more at higher levels." },
       { name:'Subclass Feature', type:'subclass', desc:"You gain the first feature of your Artificer Specialist." }
     ],
     4: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
@@ -2080,19 +2079,19 @@ const CLASS_DATA = {
     5: [
       { name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Artificer Specialist." }
     ],
-    6: [{ name:'Tool Expertise', type:'feature', desc:"Your Proficiency Bonus is doubled for any ability check you make that uses your proficiency with a tool." }],
-    7: [{ name:'Flash of Genius', type:'feature', desc:"Reaction: when you or a creature you can see within 30 ft makes an ability check or saving throw, add your INT modifier to the roll. Uses = INT modifier/Long Rest." }],
+    6: [{ name:'Magic Item Tinker', type:'feature', desc:"For items made with Replicate Magic Item, within 5 ft. Charge (Bonus Action): expend a spell slot to give back as many charges as its level. Drain (Bonus Action, once per Long Rest): the item vanishes and becomes a spell slot, level 1 if Common, level 2 if Uncommon or Rare. Transmute (Magic action, once per Long Rest): turn the item into another one you know the plan for." }],
+    7: [{ name:'Flash of Genius', type:'feature', desc:"Reaction when you or a creature you can see within 30 ft fails an ability check or a save: add your INT modifier (minimum +1), possibly turning it into a success. Uses = INT modifier (minimum 1), back on a Long Rest." }],
     8: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     9: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Artificer Specialist." }],
     10: [{ name:'Magic Item Adept', type:'feature', desc:"You can attune to up to 4 magic items at once." }],
-    11: [{ name:'Spell-Storing Item', type:'feature', desc:"After a Long Rest, cast a 1st or 2nd level Artificer spell (1-action casting time) into an item you hold. A creature holding the item can use an action to cast the spell using your spell save DC. The item holds the spell until you use this feature again." }],
+    11: [{ name:'Spell-Storing Item', type:'feature', desc:"When you finish a Long Rest, store an Artificer spell of level 1 to 3 in a Simple or Martial weapon or a Spellcasting Focus. The spell must take an action to cast and not consume its Material components; it needn't be prepared. A creature holding the object can take a Magic action to produce the spell with your spellcasting modifier. Total uses = twice your INT modifier (minimum 2)." }],
     12: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     14: [{ name:'Advanced Artifice', type:'feature', desc:"Magic Item Savant: you can attune to up to 5 magic items at once. Refreshed Genius: finishing a Short Rest gives back one spent use of Flash of Genius." }],
     15: [{ name:'Subclass Feature', type:'subclass', desc:"You gain a feature from your Artificer Specialist." }],
     16: [{ name:'Ability Score Improvement', type:'asi', desc:"Increase one ability score by 2, or two scores by 1. Alternatively, take a feat." }],
     18: [{ name:'Magic Item Master', type:'feature', desc:"You can attune to up to 6 magic items at once." }],
     19: [{ name:'Epic Boon', type:'epic', desc:"Gain an Epic Boon feat or another feat of your choice." }],
-    20: [{ name:'Soul of Artifice', type:'feature', desc:"You gain a +1 bonus to all saving throws for each magic item you are currently attuned to. If reduced to 0 HP, use your Reaction to end one Artificer Infusion and drop to 1 HP instead." }]
+    20: [{ name:'Soul of Artifice', type:'feature', desc:"Cheat Death: at 0 HP without dying outright, destroy any number of Uncommon or Rare items made with Replicate Magic Item; your HP become 20 × that number. Magical Guidance: if you are attuned to at least one magic item, a Short Rest gives back all uses of Flash of Genius." }]
   }
 }
 
@@ -4019,9 +4018,13 @@ const CLASS_RESOURCES = {
     if (lvl >= 20) r.push({ name:'Signature Spells', used:0, max:2, reset:'short' });
     return r;
   },
-  Artificer: lvl => [
-    { name:'Infuse Item', used:0, max:Math.floor(lvl/2)+1, reset:'long' }
-  ]
+  Artificer: (lvl, c) => {
+    const mod = c ? Math.max(1, Math.floor(((parseInt(c.int) || 10) - 10) / 2)) : null;
+    const r = [{ name:"Tinker's Magic", used:0, max:mod, reset:'long', note:'= INT mod (min 1)' }];
+    if (lvl >= 7) r.push({ name:'Flash of Genius', used:0, max:mod, reset: lvl >= 20 ? 'short' : lvl >= 14 ? 'short1' : 'long', note:'= INT mod (min 1)' });
+    if (lvl >= 11) r.push({ name:'Spell-Storing Item', used:0, max:mod === null ? null : mod * 2, reset:'long', note:'= 2 × INT mod (min 2)' });
+    return r;
+  }
 };
 
 
@@ -4033,9 +4036,13 @@ const CLASS_RESOURCES = {
    viennent des tables que la fiche utilise deja (CLASS_DATA, CANTRIPS_KNOWN,
    PREPARED_SPELLS, emplacementsClasse), qui donnent les memes chiffres. Une
    chaine vide = « — ». Psion (UA, oct. 2025) : des d'energie psionique de
-   CLASS_RESOURCES. L'Artificier n'a pas de colonne propre faute de table 2024
-   verifiee. */
+   CLASS_RESOURCES. Artificier : table de Eberron - Forge of the Artificer,
+   relue sur dnd2024.wikidot.com et dungeondocs. */
 const CLASS_TABLE_COLS = {
+  Artificer: {
+    "Plans Known": ["",4,4,4,4,5,5,5,5,6,6,6,6,7,7,7,7,8,8,8],
+    "Magic Items": ["",2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,6,6,6],
+  },
   Barbarian: {
     "Rages": [2,2,3,3,3,4,4,4,4,4,4,5,5,5,5,5,6,6,6,6],
     "Rage Damage": ["+2","+2","+2","+2","+2","+2","+2","+2","+3","+3","+3","+3","+3","+3","+3","+4","+4","+4","+4","+4"],

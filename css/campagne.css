@@ -86,6 +86,29 @@
 .camp-droits label { display:flex; justify-content:space-between; gap:1rem; align-items:center; padding:0.6rem 0.8rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--bg-card); }
 .camp-droits select { padding:0.3rem 0.5rem; border-radius:4px; border:1px solid var(--border); background:var(--bg-primary); color:var(--text-primary); }
 
+/* Une installation speciale : une carte, lisible aussi au telephone */
+.bast-insts { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap:0.8rem; align-items:start; }
+.bast-inst { border:1px solid var(--border); border-radius:var(--radius); background:var(--bg-secondary); padding:0.8rem 0.9rem; min-width:0; display:grid; gap:0.55rem; }
+.bast-inst-tete { display:flex; flex-wrap:wrap; align-items:center; gap:0.4rem; }
+.bast-inst-tete strong { font-family:var(--font-title); color:var(--gold-light); margin-right:auto; overflow-wrap:anywhere; }
+.bast-inst-champs { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap:0.5rem; }
+.bast-inst-champs .bast-note { grid-column:1 / -1; }
+.bast-inst-pied { display:flex; flex-wrap:wrap; gap:0.5rem 1rem; align-items:center; font-size:0.8rem; color:var(--text-secondary); }
+.bast-inst-pied label { display:flex; gap:0.4rem; align-items:center; min-height:1.75rem; }
+.bast-choisi { font-size:0.82rem; line-height:1.55; padding:0.5rem 0.7rem; background:var(--glow-gold); border-radius:var(--radius); overflow-wrap:anywhere; }
+.bast-details { font-size:0.85rem; line-height:1.6; border-top:1px solid var(--border); }
+.bast-details > summary { cursor:pointer; padding:0.5rem 0; color:var(--gold-text); overflow-wrap:anywhere; }
+.bast-details > summary:focus-visible { outline:1px solid var(--gold); outline-offset:2px; }
+.bast-details ul { margin:0.2rem 0 0.6rem; padding-left:1.1rem; }
+.bast-fiche p { margin:0 0 0.6rem; }
+.bast-fiche caption { text-align:left; color:var(--gold-text); padding:0.3rem 0; }
+.bast-dl { margin:0 0 0.6rem; }
+.bast-dl dt { color:var(--text-primary); font-weight:600; margin-top:0.35rem; }
+.bast-dl dd { margin:0; color:var(--text-secondary); }
+.bast-tour-perso + .bast-tour-perso { border-top:1px solid var(--border); padding-top:0.5rem; }
+.bast-relance { display:inline-flex; gap:0.4rem; margin-left:0.3rem; }
+.bast-relance .camp-btn { padding:0.3rem 0.6rem; font-size:0.7rem; }
+
 /* Date en jeu (calendrier de Kaleysur) */
 .kal-barre { display:flex; flex-wrap:wrap; align-items:center; gap:0.8rem 1.2rem; padding:0.8rem 1rem; margin-bottom:1rem; border:1px solid var(--gold-dark); border-radius:var(--radius); background:var(--bg-card); }
 .kal-principal { min-width:0; flex:1 1 14rem; }
@@ -100,3 +123,6 @@
 .camp-lien { text-decoration:none; margin-left:auto; }
 .camp-etiq.venir { border-color:#4f8a4f; color:#8fc98f; }
 .camp-etiq.passe { opacity:0.65; }
+
+/* Listes et compteurs natifs en sombre */
+.main-content input, .main-content select, .main-content textarea { color-scheme:dark; }

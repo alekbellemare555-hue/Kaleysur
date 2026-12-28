@@ -2605,6 +2605,8 @@ function ok(cond, label) {
     cr(wk);
     eq(wk.resources.map(r => r.name), ['Magical Cunning'], 'Occultiste : la ressource Spell Slots en double part');
     eq(cr({ classes: [{ classe: 'Fighter', niveau: 5 }], resources: [] }), false, 'classe non suivie : rien d ajoute');
+    const af = { intelligence: 16, classes: [{ classe: 'Artificer', niveau: 7 }], resources: [{ name: 'Infuse Item', used: 1, max: 4 }] };
+    eq([cr(af), af.resources.map(r => r.name)], [true, ["Tinker's Magic", 'Flash of Genius']], 'Artificer : Infuse Item remplace par les ressources 2024');
   }
 
   /* ── Invocations, manoeuvres, arcanes mystiques ── */
@@ -4390,9 +4392,51 @@ function ok(cond, label) {
   eq(k.kalDetail(10, 1).semaine, 'Precia', 'calendrier : semaine de 9 jours');
   eq([k.kalRelatif(0), k.kalRelatif(3), k.kalRelatif(-2)], ["aujourd'hui", 'dans 3 jours', 'il y a 2 jours'], 'calendrier : dates relatives');
   const b = new Function(B + '; return { BASTION_SPECIALES, bastionNbSpeciales, bastionSpecialesPour, bastionEvenement, bastionResumeTour, BASTION_ESPACES };')();
-  eq(b.BASTION_SPECIALES.length, 29, 'bastion : les 29 installations spéciales du DMG');
+  const BR = staged('js/bastions-regles.js');
+  const t = new Function(BR + B + `; return { BASTION_SPECIALES, BASTION_LIVRE_BASE, BASTION_FICHES, BASTION_ESPACES, BASTION_ORDRES, BASTION_ORDRES_TEXTE, BASTION_EVENEMENTS, BASTION_EVENEMENTS_TEXTE,
+    BASTION_TRESORS, BASTION_HANTISES, BASTION_PLANS, bastionOptions, bastionCapacite, bastionJetOrdre, bastionDetailEvenement, bastionPreparerTour, bastionAppliquerTour, bastionTirerHantise, bastionTirerEvenement };`)();
+  eq([b.BASTION_SPECIALES.length, b.BASTION_SPECIALES.filter(f => f.livre === t.BASTION_LIVRE_BASE).length], [64, 29], 'bastion : 64 installations spéciales, dont les 29 du DMG');
+  eq(new Set(b.BASTION_SPECIALES.map(f => f.nom)).size, 64, 'bastion : pas de doublon');
+  eq(Object.keys(t.BASTION_FICHES).sort(), b.BASTION_SPECIALES.map(f => f.nom).sort(), 'bastion : une fiche par installation, sans fiche orpheline');
+  b.BASTION_SPECIALES.forEach(f => {
+    const r = t.BASTION_FICHES[f.nom];
+    ok([5, 9, 13, 17].includes(f.niveau) && f.espace in b.BASTION_ESPACES && t.BASTION_ORDRES.includes(f.ordre) && f.employes > 0, 'bastion : données de ' + f.nom);
+    ok((r.o || []).length > 0 && r.o.every(o => o[0] && typeof o[1] === 'number' && o[2] && o[3]), 'bastion : ordres de ' + f.nom);
+    ok(!r.a || (r.a[0] in b.BASTION_ESPACES && r.a[1] > 0), 'bastion : agrandissement de ' + f.nom);
+    ok(!r.c || ((r.c.n2 || r.c.n) > 0 && r.c.o.length >= r.c.n), 'bastion : choix de ' + f.nom);
+  });
+  ok(t.BASTION_EVENEMENTS.every(([, n]) => t.BASTION_EVENEMENTS_TEXTE[n]) && t.BASTION_ORDRES.every(o => t.BASTION_ORDRES_TEXTE[o]), 'bastion : chaque événement et chaque ordre expliqué');
+  eq([t.BASTION_TRESORS.at(-1)[0], t.BASTION_HANTISES.at(-1)[0], t.BASTION_PLANS.length], [100, 100, 25], 'bastion : tables complètes jusqu à 100');
+  // Des truques : chaque valeur est le resultat voulu / faces
+  const pipe = (...l) => () => { const [v, faces] = l.shift(); return (v - 0.5) / faces; };
+  const caserne = { id: 'c', type: 'Barrack', proprietaire: 'a', ordre: '' }, armurerie = { id: 'm', type: 'Armory', proprietaire: 'a', ordre: '', garnie: true };
+  const att = (x, ...d) => t.bastionDetailEvenement('Attack', 52, { siennes: x.speciales, ...x, bastion: x }, pipe(...d));
+  eq(att({ defenseurs: 5, speciales: [caserne] }, [1, 6], [2, 6], [1, 6], [4, 6], [5, 6], [6, 6]).pertes, 2, 'attaque : 6d6, un mort par 1');
+  const a8 = att({ defenseurs: 5, enceinte: true, speciales: [caserne, armurerie] }, [1, 8], [2, 8], [3, 8], [8, 8]);
+  eq([a8.pertes, a8.vide], [1, ['m']], 'attaque : 4d8 avec mur complet et armurerie garnie, stock épuisé');
+  eq(att({ defenseurs: 0, speciales: [caserne] }, [1, 1]).ferme, 'c', 'attaque sans défenseur : une installation ferme');
+  eq(att({ defenseurs: 1, speciales: [] }, [1, 6], [1, 6], [1, 6], [1, 6], [1, 6], [1, 6]).pertes, 1, 'attaque : jamais plus de morts que de défenseurs');
+  eq(t.bastionAppliquerTour.length, 2, 'bastion : appliquer un tour');
+  // Un tour complet : recrutement borne, armurerie, travail long
+  const bas = { tour: 3, defenseurs: 10, journal: [], speciales: [
+    { ...caserne, ordre: 'Recruit', option: t.BASTION_FICHES.Barrack.o.find(o => o[4] && o[4].fait === 'recruter')[0] },
+    { ...armurerie, garnie: false, ordre: 'Trade', option: t.BASTION_FICHES.Armory.o[0][0] },
+    { id: 'th', type: 'Theater', proprietaire: 'a', ordre: 'Empower', option: t.BASTION_FICHES.Theater.o[0][0] }] };
+  const avant = JSON.stringify(bas), prep = t.bastionPreparerTour(bas, ['a']);
+  eq(JSON.stringify(bas), avant, 'bastion : préparer un tour ne change rien');
+  t.bastionAppliquerTour(bas, JSON.parse(JSON.stringify(prep)));
+  eq([bas.tour, bas.defenseurs, bas.speciales[1].garnie, bas.speciales.map(s => s.ordre)], [4, 12, true, ['', '', '']], 'bastion : 2 recrues seulement (12 places), armurerie garnie, ordres remis à zéro');
+  eq(bas.speciales[2].encours.fin, 3 + Math.ceil(t.BASTION_FICHES.Theater.o[0][1] / 7), 'bastion : un travail de plus de 7 jours continue');
+  eq(t.bastionPreparerTour({ ...bas, speciales: [{ ...bas.speciales[2], ordre: 'Empower' }] }, ['a'])[0].ordres.length, 0, 'bastion : pas de nouvel ordre pendant un travail');
+  // Vieilles donnees : ordre sans option, sans les nouveaux champs
+  const vieux = { tour: 1, defenseurs: 2, speciales: [{ id: 'x', type: 'Smithy', proprietaire: 'a', ordre: 'Craft', notes: 'n' }] };
+  eq(t.bastionAppliquerTour(vieux, t.bastionPreparerTour(vieux, ['a'])).a, ['Smithy → Craft'], 'bastion : un ordre noté avant cette version passe encore');
+  eq(t.bastionPreparerTour({ hantises: false, speciales: [{ id: 'x', type: 'Spirit Vault', proprietaire: 'a' }] }, ['a'])[0].hantise, null, 'bastion : pas de hantise sans l option');
+  eq(t.bastionTirerHantise({ siennes: [] }, pipe([2, 6])), null, 'hantise : seulement sur un 1');
+  ok(Array.from({ length: 300 }, () => t.bastionTirerEvenement({ siennes: [] }, Math.random, 'Extraordinary Opportunity')).every(e => e.nom !== 'Extraordinary Opportunity' && e.texte && !/undefined|NaN|\{or\}/.test(e.texte)), 'événements : tous ont un texte complet, l occasion acceptée ne revient pas');
+  ok(/bastions-regles\.js[\s\S]*bastions\.js/.test(staged('bastion.html')) && /'js\/bastions-regles\.js'/.test(staged('service-worker.js')), 'bastion : règles chargées avant le moteur et dans le cache');
   eq([4, 5, 8, 9, 12, 13, 16, 17, 20].map(b.bastionNbSpeciales), [0, 2, 2, 4, 4, 5, 5, 6, 6], 'bastion : installations par niveau (2/4/5/6)');
-  eq(b.bastionSpecialesPour(9).length, 19, 'bastion : 19 installations accessibles au niveau 9');
+  eq(b.bastionSpecialesPour(9).filter(f => f.livre === t.BASTION_LIVRE_BASE).length, 19, 'bastion : 19 installations du DMG au niveau 9');
   ok(b.bastionSpecialesPour(5).every(f => f.niveau === 5), 'bastion : niveau 5, seulement les installations de niveau 5');
   eq([1, 50, 51, 55, 56, 72, 76, 91, 98, 99, 100].map(b.bastionEvenement),
      ['All Is Well', 'All Is Well', 'Attack', 'Attack', 'Criminal Hireling', 'Friendly Visitors', 'Guest', 'Refugees', 'Request for Aid', 'Treasure', 'Treasure'], 'bastion : table d événements d100');
@@ -4712,7 +4756,7 @@ function ok(cond, label) {
     /* Apres le bloc ≤768px, qui reimposerait sinon son remplissage. */
     ok(i > D.indexOf('Petite tablette / phablet'), 'le bloc telephone vient apres le bloc ≤768px');
     const js = D.slice(D.indexOf('(function suivreHauteurNav()'), D.indexOf('(function suivreHauteurNav()') + 1400);
-    ok(/matchMedia\('\(max-width:900px\)'\)/.test(js), '--dm-nav-h ne suit la barre que sur telephone');
+    ok(/matchMedia\('\(max-width:1500px\)'\)/.test(js), '--dm-nav-h suit la barre tant qu elle peut passer sur deux lignes');
     /* Sur ordinateur la barre est dimensionnee par --nav-h : la faire suivre sa
        propre hauteur bouclerait. Et a 0 px la barre est cachee avant la
        connexion : on ne l ecrit pas. */
@@ -6568,6 +6612,10 @@ function ok(cond, label) {
     ok(/'Grappled','Incapacitated','Invisible','Paralyzed','Petrified','Poisoned','Prone','Restrained','Stunned','Unconscious','Concentrating'\]/.test(Jx) && !/'Slowed'/.test(Jx), 'admin : conditions 2024, sans Slowed');
   }
 
+  {
+    const nl = new Function(extract(staged('dm.html'), 'function nomLibre(nom, pris)') + ' return nomLibre;')();
+    eq([nl('Goblin', new Set()), nl('Goblin', new Set(['Goblin'])), nl('Goblin 1', new Set(['Goblin 1', 'Goblin 2']))], ['Goblin', 'Goblin 2', 'Goblin 3'], 'MJ : pas deux creatures du meme nom');
+  }
   /* Bilan 2 : service worker et calendrier. */
   {
     const sw = staged('service-worker.js');
@@ -6579,6 +6627,9 @@ function ok(cond, label) {
        { '12': { note: 'a' }, '20': { note: 'joueur' }, '15': { note: 'MJ' } }, 'calendrier : les notes des deux cotes restent');
     eq(fc(b, { currentDay: 5, events: {} }, { currentDay: 6, events: { '12': { note: 'a' } } }), { currentDay: 6, events: {} }, 'calendrier : une suppression locale part, le jour du serveur reste');
     ok(/window\.addEventListener\('online', \(\) => \{ if \(calEnAttente\(\)\) saveToServer\(\); \}\);/.test(cal) && /return !!base &&/.test(cal), 'calendrier : renvoi au retour du reseau, pas de resurrection sans base');
+    ok(/function lireBaseCal\(\) \{ return _baseCal; \}/.test(cal) && (cal.match(/setItem\(CAL_BASE_KEY/g) || []).length === 1, 'calendrier : la base est propre a l onglet');
+    const anneeInput = cal.slice(cal.indexOf("getElementById('year-input').addEventListener"), cal.indexOf("getElementById('btn-aujourdhui').addEventListener"));
+    ok(anneeInput.length > 50 && !/currentYear|saveState/.test(anneeInput) && /state\.currentYear = viewYear;/.test(extract(cal, 'function setAsToday()')), 'calendrier : regarder une autre annee ne change pas la date partagee');
   }
 
   /* Bilan 2 : listes changees des deux cotes. */
