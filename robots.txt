@@ -10,6 +10,5 @@ Allow: /
 Disallow: /joueurs.html
 Disallow: /dm.html
 Disallow: /editeur-carte.html
-Disallow: /design_handoff_joueurs/
 
 Sitemap: https://kaleysur.github.io/sitemap.xml
