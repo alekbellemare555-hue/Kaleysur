@@ -42,8 +42,14 @@
     <a href="${R}chronologie.html" class="sidebar-link"><span class="icon">${ic('scroll')}</span> Chronologie</a>
     <a href="${R}carte.html" class="sidebar-link"><span class="icon">${ic('map')}</span> Carte du Monde</a>
     <a href="${R}calendrier.html" class="sidebar-link"><span class="icon">${ic('calendar')}</span> Calendrier</a>
+  </div>
+  <hr class="sidebar-divider">
+  <div class="sidebar-section">
+    <div class="sidebar-section-title">Table de jeu</div>
     <a href="${R}joueurs.html" class="sidebar-link"><span class="icon">${ic('die')}</span> Joueurs</a>
     <a href="${R}dm.html" class="sidebar-link"><span class="icon">${ic('eye')}</span> DM Screen</a>
+    <a href="${R}campagne.html" class="sidebar-link"><span class="icon">${ic('flag')}</span> Campagne</a>
+    <a href="${R}bastion.html" class="sidebar-link"><span class="icon">${ic('castle')}</span> Bastion</a>
   </div>
   <hr class="sidebar-divider">
   <div class="sidebar-section">

@@ -305,6 +305,7 @@ document.querySelectorAll('a[href^="#"]').forEach(a => {
   // 2. Appliquer data-moon à chaque section de la sidebar
   const moonMap = {
     'Navigation':        'white',
+    'Table de jeu':      'gold',
     'Astoryem':          'blue',
     'Ayakan':            'white',
     'Musiyav':           'red',

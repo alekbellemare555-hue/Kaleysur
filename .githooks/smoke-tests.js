@@ -4166,6 +4166,71 @@ function ok(cond, label) {
   });
 }
 
+/* ══════════ Page Campagne + Bastions ══════════ */
+{
+  const P = staged('js/campagne.js'), B = staged('js/bastions.js'), K = staged('js/calendrier-kaleysur.js');
+  // Calendrier de Kaleysur : mêmes tables que calendrier.html
+  const k = new Function(K + '; return { KAL_MOIS, KAL_SEMAINE, KAL_LUNES, KAL_JOURS_AN, kalMois, kalDepuis, kalDetail, kalFormat, kalAjouter, kalEcart, kalRelatif, kalPhase, kalNomPhase };')();
+  const Cal = staged('calendrier.html');
+  const moisCal = [...extract(Cal, 'const MONTHS').matchAll(/name: '([^']+)',\s*days: (\d+)/g)].map(m => m[1] + ':' + m[2]);
+  eq(k.KAL_MOIS.map(m => m.nom + ':' + m.jours), moisCal, 'calendrier : mêmes mois et durées que calendrier.html');
+  eq(k.KAL_SEMAINE, [...extract(Cal, 'const WEEK_DAYS').matchAll(/name: '([^']+)'/g)].map(m => m[1]), 'calendrier : mêmes jours de semaine');
+  eq(k.KAL_LUNES.map(l => l.cycle), [...extract(Cal, 'const MOONS').matchAll(/cycle: (\d+)/g)].map(m => +m[1]), 'calendrier : mêmes cycles lunaires');
+  eq(k.KAL_JOURS_AN, 333, 'calendrier : 333 jours');
+  eq([k.kalFormat(1, 3), k.kalFormat(42, 3), k.kalFormat(190, 3), k.kalFormat(333, 3)], ['1 Réolta — An 3 EdT', '1 Togail — An 3 EdT', '3 Soillse — An 3 EdT', '39 Sealbh — An 3 EdT'], 'calendrier : format (Zénith = 3 Soillse)');
+  eq(k.kalAjouter(330, 3, 7), { jour: 4, annee: 4 }, 'calendrier : +7 jours passe à l année suivante');
+  eq(k.kalAjouter(2, 4, -3), { jour: 332, annee: 3 }, 'calendrier : −3 jours revient à l année d avant');
+  eq(k.kalEcart({ jour: 330, annee: 3 }, { jour: 4, annee: 4 }), 7, 'calendrier : écart entre deux années');
+  eq(k.kalDepuis(1, 50), 78, 'calendrier : quantième borné au mois (Togail a 37 jours)');
+  eq(k.kalDetail(10, 1).semaine, 'Precia', 'calendrier : semaine de 9 jours');
+  eq([k.kalRelatif(0), k.kalRelatif(3), k.kalRelatif(-2)], ["aujourd'hui", 'dans 3 jours', 'il y a 2 jours'], 'calendrier : dates relatives');
+  const b = new Function(B + '; return { BASTION_SPECIALES, bastionNbSpeciales, bastionSpecialesPour, bastionEvenement, bastionResumeTour, BASTION_ESPACES };')();
+  eq(b.BASTION_SPECIALES.length, 29, 'bastion : les 29 installations spéciales du DMG');
+  eq([4, 5, 8, 9, 12, 13, 16, 17, 20].map(b.bastionNbSpeciales), [0, 2, 2, 4, 4, 5, 5, 6, 6], 'bastion : installations par niveau (2/4/5/6)');
+  eq(b.bastionSpecialesPour(9).length, 19, 'bastion : 19 installations accessibles au niveau 9');
+  ok(b.bastionSpecialesPour(5).every(f => f.niveau === 5), 'bastion : niveau 5, seulement les installations de niveau 5');
+  eq([1, 50, 51, 55, 56, 72, 76, 91, 98, 99, 100].map(b.bastionEvenement),
+     ['All Is Well', 'All Is Well', 'Attack', 'Attack', 'Criminal Hireling', 'Friendly Visitors', 'Guest', 'Refugees', 'Request for Aid', 'Treasure', 'Treasure'], 'bastion : table d événements d100');
+  eq([b.BASTION_ESPACES.Cramped.cases, b.BASTION_ESPACES.Roomy.cases, b.BASTION_ESPACES.Vast.cases], [4, 16, 36], 'bastion : surfaces');
+  const sp = [{ type: 'Smithy', proprietaire: 'a::1', ordre: 'Craft' }, { type: 'Garden', proprietaire: 'a::1', ordre: '' }, { type: 'Library', proprietaire: 'b::2', ordre: '' }];
+  eq(b.bastionResumeTour(sp, ['a::1', 'b::2']).map(x => [x.proprietaire, x.maintain, x.ordres.length]), [['a::1', false, 1], ['b::2', true, 0]], 'bastion : sans ordre, Maintain pour tout son bastion');
+  // Fonctions pures de la page
+  const js = P.replace(/demarrer\(\);\s*$/, '');
+  ok(js.length > 1000 && /demarrer\(\);\s*$/.test(P), 'campagne : code commun trouvé');
+  const g = new Function('localStorage', 'document', 'ic', 'bastionNbSpeciales',
+    K + js + '; return { idPartage, partageNormal, campagnesVisibles, peutEcrire, infoMembre, DROITS_DEFAUT, LISTES, etat, estDatee };')(
+    { getItem: () => null }, { addEventListener() {}, getElementById: () => null }, () => '', b.bastionNbSpeciales);
+  // Dates à suivre : à venir d abord (le plus proche), puis le passé (le plus récent)
+  g.etat.partage = g.partageNormal({ date: { jour: 100, annee: 2 } });
+  const dts = [{ titre: 'passé loin', jour: 10, annee: 2 }, { titre: 'bientôt', jour: 103, annee: 2 }, { titre: 'hier', jour: 99, annee: 2 }, { titre: 'an prochain', jour: 5, annee: 3 }, { titre: 'sans date' }];
+  eq(dts.slice().sort(g.LISTES.dates.ordre).map(e => e.titre), ['bientôt', 'an prochain', 'sans date', 'hier', 'passé loin'], 'campagne : tri des dates');
+  const jr = [{ titre: 'a', jour: 5, annee: 2, cree: 1 }, { titre: 'b', jour: 50, annee: 2, cree: 2 }, { titre: 'c', date: 'texte libre', cree: 3 }];
+  eq(jr.slice().sort(g.LISTES.journal.ordre).map(e => e.titre), ['b', 'a', 'c'], 'campagne : journal du plus récent en jeu au plus ancien');
+  ok(g.LISTES.dates.sous(dts[1]).includes('dans 3 jours') && g.LISTES.dates.sous(dts[2]).includes('hier'), 'campagne : date relative à la date en jeu');
+  eq(g.partageNormal({ date: { jour: 'x' } }).date, null, 'campagne : date invalide ignorée');
+  eq(g.idPartage('dm', 'c1'), '__campagne__dm__c1', 'campagne : ligne partagée à part');
+  const n = g.partageNormal({ droits: { pnj: 'mj' } });
+  ok(Array.isArray(n.journal) && Array.isArray(n.bastion.speciales) && n.bastion.tour === 0, 'campagne : données complétées');
+  eq([n.droits.pnj, n.droits.journal, n.droits.resume], ['mj', 'tous', 'mj'], 'campagne : droits par défaut, réglage du MJ gardé');
+  const lignes = [
+    { username: 'dm', campagnes: { liste: { c1: { nom: 'Ombres', membres: ['alek::x', 'lune::y'] }, c2: { nom: 'Autre', membres: ['zed::z'] } } } },
+    { username: 'mj2', campagnes: { liste: { c3: { nom: 'Mers', membres: ['alek::w'] } } } }];
+  eq(g.campagnesVisibles(lignes, 'alek', '').map(c => c.mj + '/' + c.id + ':' + c.role).sort(), ['dm/c1:joueur', 'mj2/c3:joueur'],
+     'campagne : un joueur voit les campagnes où il a un personnage');
+  eq(g.campagnesVisibles(lignes, 'alek', '').length, 2, 'campagne : deux campagnes pour alek');
+  eq(g.campagnesVisibles(lignes, '', 'dm').map(c => c.id + ':' + c.role).sort(), ['c1:mj', 'c2:mj'], 'campagne : le MJ voit ses campagnes');
+  eq(g.campagnesVisibles(lignes, 'alekx', '').length, 0, 'campagne : préfixe de nom sans collision');
+  const camp = { role: 'joueur' };
+  ok(g.peutEcrire(camp, n, 'journal') && !g.peutEcrire(camp, n, 'pnj') && !g.peutEcrire(camp, n, 'resume'), 'campagne : droits du joueur selon la section');
+  ok(g.peutEcrire({ role: 'mj' }, n, 'pnj'), 'campagne : le MJ écrit partout');
+  const m = g.infoMembre('alek::x', { alek: { x: { name: 'Ambroise', character: { classes: [{ classe: 'Paladin', niveau: 4 }, { classe: 'Warlock', niveau: 1 }] } } } });
+  eq([m.nom, m.niveau, m.classes], ['Ambroise', 5, 'Paladin 4 / Warlock 1'], 'campagne : membre lu sur sa fiche');
+  ok(/&data->>_rev=\$\{cond\}/.test(P), 'campagne : écriture conditionnée à la révision');
+  ok(/\(enSaisie \|\| etat\.edition\) && !etat\.forcer/.test(P), 'campagne : pas de rendu sous une saisie ou un formulaire ouvert');
+  ok(staged('js/components.js').includes('campagne.html') && /'campagne\.html'/.test(staged('service-worker.js')) && /'js\/bastions\.js'/.test(staged('service-worker.js')), 'campagne : dans le menu et le cache');
+  ok(/startsWith\('__'\)/.test(extract(staged('joueurs.html'), 'async function renderAdminPanel') || staged('joueurs.html')), 'admin : les lignes partagées ne sont pas des joueurs');
+}
+
 /* ══════════ Tables de classe 2024 ══════════ */
 {
   const R2 = staged('js/rules-2024.js');

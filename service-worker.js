@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaleysur-v302';
+const CACHE_NAME = 'kaleysur-v304';
 
 const ASSETS = [
   'index.html',
@@ -7,6 +7,11 @@ const ASSETS = [
   'carte.html',
   'chronologie.html',
   'calendrier.html',
+  'campagne.html',
+  'bastion.html',
+  'css/campagne.css',
+  'js/campagne.js',
+  'js/calendrier-kaleysur.js',
   'editeur-carte.html',
   'css/style.css',
   'js/icons.js',
@@ -17,6 +22,7 @@ const ASSETS = [
   'js/compendium-perso.js',
   'js/monsters.js',
   'js/rules-2024.js',
+  'js/bastions.js',
   'js/chat.js',
   'search-index.json',
   'spells-2024.json',

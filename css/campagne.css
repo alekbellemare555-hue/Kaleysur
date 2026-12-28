@@ -1,0 +1,102 @@
+/* Pages Campagne et Bastion — styles communs */
+.camp-etat { padding:1.2rem 1.4rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--bg-card); color:var(--text-secondary); line-height:1.6; }
+.camp-etat a { color:var(--gold-text); }
+.camp-choix { display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem; align-items:center; }
+.camp-puce { padding:0.4rem 0.9rem; border-radius:999px; border:1px solid var(--border); background:none; color:var(--text-secondary); font-family:var(--font-ui); font-size:0.78rem; cursor:pointer; }
+.camp-puce.active { border-color:var(--gold); color:var(--gold-light); background:var(--glow-gold); }
+.camp-puce .role { font-size:0.65rem; opacity:0.75; margin-left:0.35rem; text-transform:uppercase; letter-spacing:0.08em; }
+.camp-sync { margin-left:auto; font-size:0.75rem; color:var(--text-muted); font-family:var(--font-ui); }
+.camp-sync.erreur { color:#e07070; }
+.camp-onglets { display:flex; gap:0.25rem; border-bottom:1px solid var(--border); margin-bottom:1.2rem; overflow-x:auto; scrollbar-width:none; }
+.camp-onglets::-webkit-scrollbar { display:none; }
+.camp-onglet { flex-shrink:0; padding:0.6rem 0.9rem; background:none; border:none; border-bottom:2px solid transparent; color:var(--text-secondary); font-family:var(--font-ui); font-size:0.78rem; letter-spacing:0.05em; cursor:pointer; display:flex; align-items:center; gap:0.4rem; }
+.camp-onglet:hover { color:var(--gold-light); }
+.camp-onglet.active { color:var(--gold-light); border-bottom-color:var(--gold); }
+.camp-onglet .nb { font-size:0.65rem; color:var(--text-muted); }
+.camp-barre { display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center; margin-bottom:1rem; }
+.camp-barre h2 { font-family:var(--font-title); color:var(--gold-light); font-size:1.15rem; margin:0; margin-right:auto; }
+.camp-droit { font-size:0.72rem; color:var(--text-muted); font-family:var(--font-ui); }
+.camp-btn { padding:0.45rem 0.9rem; border-radius:var(--radius); border:1px solid var(--gold-dark); background:var(--glow-gold); color:var(--gold-light); font-family:var(--font-ui); font-size:0.75rem; cursor:pointer; }
+.camp-btn:hover { border-color:var(--gold); }
+.camp-btn.discret { background:none; border-color:var(--border); color:var(--text-secondary); }
+.camp-btn.danger { background:none; border-color:var(--red); color:#e08a8a; }
+.camp-btn:disabled { opacity:0.45; cursor:default; }
+.camp-recherche { flex:1 1 12rem; max-width:20rem; padding:0.45rem 0.7rem; border-radius:var(--radius); border:1px solid var(--border); background:var(--bg-secondary); color:var(--text-primary); font-family:var(--font-body); }
+.camp-liste { display:grid; gap:0.75rem; }
+.camp-carte { border:1px solid var(--border); border-radius:var(--radius); background:var(--bg-card); padding:0.9rem 1.1rem; min-width:0; }
+.camp-carte.secret { border-style:dashed; border-color:var(--red); }
+.camp-carte-tete { display:flex; flex-wrap:wrap; align-items:baseline; gap:0.5rem; }
+.camp-carte-titre { font-family:var(--font-title); color:var(--gold-light); font-size:1rem; margin-right:auto; overflow-wrap:anywhere; }
+.camp-etiq { font-size:0.68rem; font-family:var(--font-ui); padding:0.1rem 0.5rem; border-radius:999px; border:1px solid var(--border-light); color:var(--text-secondary); }
+.camp-etiq.allie, .camp-etiq.active-q { border-color:#4f8a4f; color:#8fc98f; }
+.camp-etiq.hostile, .camp-etiq.echouee, .camp-etiq.mort { border-color:var(--red); color:#e08a8a; }
+.camp-etiq.terminee { border-color:var(--gold-dark); color:var(--gold-text); }
+.camp-etiq.secret { border-color:var(--red); color:#e08a8a; }
+.camp-carte-sous { font-size:0.82rem; color:var(--text-secondary); margin-top:0.2rem; }
+.camp-carte-texte { margin-top:0.55rem; line-height:1.65; color:var(--text-primary); overflow-wrap:anywhere; }
+.camp-carte-pied { display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; margin-top:0.6rem; font-size:0.72rem; color:var(--text-muted); }
+.camp-carte-pied .camp-btn { padding:0.25rem 0.6rem; font-size:0.68rem; }
+.camp-carte-pied .auteur { margin-right:auto; }
+.camp-vide { color:var(--text-muted); font-style:italic; padding:1rem 0; }
+.camp-form { border:1px solid var(--gold-dark); border-radius:var(--radius); background:var(--bg-secondary); padding:1rem; display:grid; gap:0.7rem; margin-bottom:1rem; }
+.camp-form-ligne { display:grid; grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr)); gap:0.7rem; }
+.camp-champ { display:grid; gap:0.25rem; font-size:0.72rem; font-family:var(--font-ui); color:var(--text-secondary); letter-spacing:0.04em; min-width:0; }
+.camp-champ input, .camp-champ select, .camp-champ textarea, .camp-input { width:100%; box-sizing:border-box; padding:0.45rem 0.6rem; border-radius:var(--radius); border:1px solid var(--border); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font-body); font-size:0.92rem; letter-spacing:0; }
+.camp-champ textarea { min-height:8rem; resize:vertical; line-height:1.55; }
+.camp-form-actions { display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center; }
+.camp-form-actions label { font-size:0.8rem; color:var(--text-secondary); display:flex; align-items:center; gap:0.35rem; margin-right:auto; }
+.camp-resume { font-size:1rem; line-height:1.75; color:var(--text-primary); white-space:normal; overflow-wrap:anywhere; }
+.camp-groupe { display:grid; grid-template-columns:repeat(auto-fill, minmax(14rem, 1fr)); gap:0.75rem; }
+.camp-perso-niv { font-family:var(--font-title); color:var(--gold); font-size:1.4rem; }
+/* Bastion */
+.bast-grille { display:grid; grid-template-columns:repeat(auto-fit, minmax(17rem, 1fr)); gap:1rem; margin-bottom:1rem; }
+.bast-bloc { border:1px solid var(--border); border-radius:var(--radius); background:var(--bg-card); padding:1rem 1.1rem; min-width:0; }
+.bast-bloc h3 { font-family:var(--font-ui); font-size:0.75rem; color:var(--gold-text); letter-spacing:0.12em; text-transform:uppercase; margin:0 0 0.7rem; padding-bottom:0.4rem; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:0.4rem; }
+.bast-chiffres { display:flex; flex-wrap:wrap; gap:1.2rem; align-items:flex-end; }
+.bast-chiffre { display:grid; gap:0.15rem; }
+.bast-chiffre .v { font-family:var(--font-title); font-size:1.6rem; color:var(--gold-light); font-variant-numeric:tabular-nums; display:flex; align-items:center; gap:0.4rem; }
+.bast-chiffre .l { font-size:0.68rem; color:var(--text-muted); font-family:var(--font-ui); letter-spacing:0.08em; text-transform:uppercase; }
+.bast-pm { width:1.7rem; height:1.7rem; border-radius:50%; border:1px solid var(--border-light); background:none; color:var(--text-secondary); cursor:pointer; font-size:1rem; line-height:1; }
+.bast-table { width:100%; border-collapse:collapse; font-size:0.85rem; }
+.bast-table td, .bast-table th { padding:0.4rem 0.35rem; border-bottom:1px solid var(--border); text-align:left; vertical-align:middle; }
+.bast-table th { font-family:var(--font-ui); font-size:0.65rem; color:var(--text-muted); letter-spacing:0.08em; text-transform:uppercase; font-weight:400; }
+.bast-table select, .bast-table input { padding:0.3rem 0.4rem; border-radius:4px; border:1px solid var(--border); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font-body); font-size:0.82rem; max-width:100%; box-sizing:border-box; }
+.bast-table .notes { width:100%; min-width:7rem; }
+.bast-x { background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1rem; }
+.bast-x:hover { color:#e08a8a; }
+.bast-ajout { display:flex; flex-wrap:wrap; gap:0.4rem; margin-top:0.7rem; }
+.bast-ajout select { flex:1 1 9rem; padding:0.4rem; border-radius:var(--radius); border:1px solid var(--border); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font-body); min-width:0; }
+.bast-proprio { margin-bottom:1rem; }
+.bast-proprio-tete { display:flex; flex-wrap:wrap; align-items:baseline; gap:0.6rem; margin-bottom:0.4rem; }
+.bast-proprio-tete strong { font-family:var(--font-title); color:var(--gold-light); }
+.bast-quota { font-size:0.75rem; color:var(--text-secondary); font-variant-numeric:tabular-nums; }
+.bast-quota.plein { color:var(--gold-text); }
+.bast-quota.trop { color:#e08a8a; }
+.bast-meta { font-size:0.72rem; color:var(--text-muted); }
+.bast-scroll { overflow-x:auto; }
+.bast-tour { border:1px solid var(--gold); border-radius:var(--radius); background:var(--glow-gold); padding:1rem; margin-bottom:1rem; display:grid; gap:0.6rem; }
+.bast-tour ul, .bast-journal ul { margin:0; padding-left:1.1rem; line-height:1.6; }
+.bast-evt { font-family:var(--font-ui); color:var(--gold-light); }
+.bast-journal-ent { border-bottom:1px solid var(--border); padding:0.6rem 0; }
+.bast-journal-ent:last-child { border-bottom:none; }
+.bast-ref { font-size:0.78rem; color:var(--text-secondary); line-height:1.6; }
+.bast-ref table { border-collapse:collapse; margin-top:0.4rem; font-variant-numeric:tabular-nums; }
+.bast-ref td, .bast-ref th { padding:0.2rem 0.6rem 0.2rem 0; text-align:left; }
+.camp-droits { display:grid; gap:0.5rem; max-width:34rem; }
+.camp-droits label { display:flex; justify-content:space-between; gap:1rem; align-items:center; padding:0.6rem 0.8rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--bg-card); }
+.camp-droits select { padding:0.3rem 0.5rem; border-radius:4px; border:1px solid var(--border); background:var(--bg-primary); color:var(--text-primary); }
+
+/* Date en jeu (calendrier de Kaleysur) */
+.kal-barre { display:flex; flex-wrap:wrap; align-items:center; gap:0.8rem 1.2rem; padding:0.8rem 1rem; margin-bottom:1rem; border:1px solid var(--gold-dark); border-radius:var(--radius); background:var(--bg-card); }
+.kal-principal { min-width:0; flex:1 1 14rem; }
+.kal-date { font-family:var(--font-title); color:var(--gold-light); font-size:1.15rem; display:flex; align-items:center; gap:0.45rem; }
+.kal-sous { font-size:0.8rem; color:var(--text-secondary); margin-top:0.15rem; }
+.kal-sous em { color:var(--text-muted); }
+.kal-lunes { display:flex; gap:0.5rem; font-size:1.2rem; }
+.kal-lune { cursor:help; }
+.kal-blanche { color:#e8e4d8; } .kal-bleue { color:#7fa6e8; } .kal-rouge { color:#e07a6a; }
+.kal-actions { display:flex; flex-wrap:wrap; gap:0.4rem; width:100%; }
+.kal-actions .camp-btn { padding:0.35rem 0.7rem; font-size:0.72rem; }
+.camp-lien { text-decoration:none; margin-left:auto; }
+.camp-etiq.venir { border-color:#4f8a4f; color:#8fc98f; }
+.camp-etiq.passe { opacity:0.65; }
