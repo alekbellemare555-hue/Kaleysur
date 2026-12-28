@@ -12767,7 +12767,8 @@ async function renderAdminPanel() {
   try {
     const rows = await sbGetAllPlayers();
     loading.style.display = 'none';
-    const players = rows.filter(r => r.username !== ADMIN_USER);
+    /* Les lignes partagees (__calendar__, __campagne__…) ne sont pas des joueurs. */
+    const players = rows.filter(r => r.username !== ADMIN_USER && !String(r.username).startsWith('__'));
     if (!players.length) { loading.textContent = 'No players.'; loading.style.display = ''; return; }
 
     const mjGrid = document.createElement('div');

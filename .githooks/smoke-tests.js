@@ -4166,6 +4166,48 @@ function ok(cond, label) {
   });
 }
 
+/* ══════════ Page Campagne + Bastions ══════════ */
+{
+  const P = staged('campagne.html'), B = staged('js/bastions.js');
+  const b = new Function(B + '; return { BASTION_SPECIALES, bastionNbSpeciales, bastionSpecialesPour, bastionEvenement, bastionResumeTour, BASTION_ESPACES };')();
+  eq(b.BASTION_SPECIALES.length, 29, 'bastion : les 29 installations spéciales du DMG');
+  eq([4, 5, 8, 9, 12, 13, 16, 17, 20].map(b.bastionNbSpeciales), [0, 2, 2, 4, 4, 5, 5, 6, 6], 'bastion : installations par niveau (2/4/5/6)');
+  eq(b.bastionSpecialesPour(9).length, 19, 'bastion : 19 installations accessibles au niveau 9');
+  ok(b.bastionSpecialesPour(5).every(f => f.niveau === 5), 'bastion : niveau 5, seulement les installations de niveau 5');
+  eq([1, 50, 51, 55, 56, 72, 76, 91, 98, 99, 100].map(b.bastionEvenement),
+     ['All Is Well', 'All Is Well', 'Attack', 'Attack', 'Criminal Hireling', 'Friendly Visitors', 'Guest', 'Refugees', 'Request for Aid', 'Treasure', 'Treasure'], 'bastion : table d événements d100');
+  eq([b.BASTION_ESPACES.Cramped.cases, b.BASTION_ESPACES.Roomy.cases, b.BASTION_ESPACES.Vast.cases], [4, 16, 36], 'bastion : surfaces');
+  const sp = [{ type: 'Smithy', proprietaire: 'a::1', ordre: 'Craft' }, { type: 'Garden', proprietaire: 'a::1', ordre: '' }, { type: 'Library', proprietaire: 'b::2', ordre: '' }];
+  eq(b.bastionResumeTour(sp, ['a::1', 'b::2']).map(x => [x.proprietaire, x.maintain, x.ordres.length]), [['a::1', false, 1], ['b::2', true, 0]], 'bastion : sans ordre, Maintain pour tout son bastion');
+  // Fonctions pures de la page
+  const js = (P.match(/<script>\s*\/\* ══ Page Campagne[\s\S]*?<\/script>/) || [''])[0];
+  ok(js.length > 1000, 'campagne : script de la page trouvé');
+  const g = new Function('localStorage', 'document', 'ic', 'bastionNbSpeciales',
+    js.replace(/^<script>|<\/script>$/g, '').replace(/demarrer\(\);\s*$/, '') + '; return { idPartage, partageNormal, campagnesVisibles, peutEcrire, infoMembre, DROITS_DEFAUT };')(
+    { getItem: () => null }, { addEventListener() {}, getElementById: () => null }, () => '', b.bastionNbSpeciales);
+  eq(g.idPartage('dm', 'c1'), '__campagne__dm__c1', 'campagne : ligne partagée à part');
+  const n = g.partageNormal({ droits: { pnj: 'mj' } });
+  ok(Array.isArray(n.journal) && Array.isArray(n.bastion.speciales) && n.bastion.tour === 0, 'campagne : données complétées');
+  eq([n.droits.pnj, n.droits.journal, n.droits.resume], ['mj', 'tous', 'mj'], 'campagne : droits par défaut, réglage du MJ gardé');
+  const lignes = [
+    { username: 'dm', campagnes: { liste: { c1: { nom: 'Ombres', membres: ['alek::x', 'lune::y'] }, c2: { nom: 'Autre', membres: ['zed::z'] } } } },
+    { username: 'mj2', campagnes: { liste: { c3: { nom: 'Mers', membres: ['alek::w'] } } } }];
+  eq(g.campagnesVisibles(lignes, 'alek', '').map(c => c.mj + '/' + c.id + ':' + c.role).sort(), ['dm/c1:joueur', 'mj2/c3:joueur'],
+     'campagne : un joueur voit les campagnes où il a un personnage');
+  eq(g.campagnesVisibles(lignes, 'alek', '').length, 2, 'campagne : deux campagnes pour alek');
+  eq(g.campagnesVisibles(lignes, '', 'dm').map(c => c.id + ':' + c.role).sort(), ['c1:mj', 'c2:mj'], 'campagne : le MJ voit ses campagnes');
+  eq(g.campagnesVisibles(lignes, 'alekx', '').length, 0, 'campagne : préfixe de nom sans collision');
+  const camp = { role: 'joueur' };
+  ok(g.peutEcrire(camp, n, 'journal') && !g.peutEcrire(camp, n, 'pnj') && !g.peutEcrire(camp, n, 'resume'), 'campagne : droits du joueur selon la section');
+  ok(g.peutEcrire({ role: 'mj' }, n, 'pnj'), 'campagne : le MJ écrit partout');
+  const m = g.infoMembre('alek::x', { alek: { x: { name: 'Ambroise', character: { classes: [{ classe: 'Paladin', niveau: 4 }, { classe: 'Warlock', niveau: 1 }] } } } });
+  eq([m.nom, m.niveau, m.classes], ['Ambroise', 5, 'Paladin 4 / Warlock 1'], 'campagne : membre lu sur sa fiche');
+  ok(/&data->>_rev=\$\{cond\}/.test(P), 'campagne : écriture conditionnée à la révision');
+  ok(/\(enSaisie \|\| etat\.edition\) && !etat\.forcer/.test(P), 'campagne : pas de rendu sous une saisie ou un formulaire ouvert');
+  ok(staged('js/components.js').includes('campagne.html') && /'campagne\.html'/.test(staged('service-worker.js')) && /'js\/bastions\.js'/.test(staged('service-worker.js')), 'campagne : dans le menu et le cache');
+  ok(/startsWith\('__'\)/.test(extract(staged('joueurs.html'), 'async function renderAdminPanel') || staged('joueurs.html')), 'admin : les lignes partagées ne sont pas des joueurs');
+}
+
 /* ══════════ Tables de classe 2024 ══════════ */
 {
   const R2 = staged('js/rules-2024.js');
