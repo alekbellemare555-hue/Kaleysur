@@ -4572,7 +4572,7 @@ function ok(cond, label) {
        && /const rendus = c\.pacteUtilises !== undefined \? Math\.min\(nb, parseInt\(c\.pacteUtilises\) \|\| 0\) : nb;/.test(D),
        'MJ : repos court, seuls les emplacements de pacte (comptes par la fiche en multiclasse)');
     ok(/const r = applyDamageWithTemp\(\{ hp: avant, temp: c\.pvTemp \}, -delta\);/.test(D), 'MJ : les PV temporaires absorbent les degats du panneau');
-    ok(/if \(avant === 0 && c\.pvActuel > 0\) \{ c\.mortSucces = 0; c\.mortEchecs = 0; \}/.test(D), 'MJ : un soin a 0 PV remet les jets de mort a zero');
+    ok((D.match(/suivreInconscience\(c, (avant|pvAvant)\);/g) || []).length >= 3, 'MJ : la regle des 0 PV suit panneau, actions de groupe et tiroir');
     ok(/function trierCombattants\(\)/.test(D) && (D.match(/trierCombattants\(\);/g) || []).length >= 5, 'MJ : ajouter un combattant garde le tour');
     ok(/initState\.round = 1;\s+initState\.currentIdx = initState\.combatants\.length \? 0 : -1;/.test(D), 'MJ : Lancer tous demarre un combat neuf');
     ok(!/saveLocalState/.test(D), 'MJ : les actions de groupe sur les monstres sont enregistrees');
@@ -6652,7 +6652,7 @@ function ok(cond, label) {
   ok(/allPlayers\[idx\]\.data = enAttente && base \? fusionMJ\(base, allPlayers\[idx\]\.data, row\.data\) : row\.data;/.test(Dm), 'MJ : ses changements en attente survivent a la mise a jour du joueur');
   ok(/if \(_rtCoupe\) \{ _rtCoupe = false; rattraperApresCoupure\(\); \}/.test(Dm), 'MJ : rattrapage apres une coupure');
   ok(/if \(document\.visibilityState === 'visible' && currentUser\) rattraperApresCoupure\(\);/.test(Dm), 'MJ : rattrapage au retour sur la page');
-  ok(Dm.indexOf('restoreDmState();\n  await refreshAllPlayers();') > 0, 'MJ : son etat local est restaure avant le chargement reseau');
+  ok(/restoreDmState\(\);\n(?!.*await).*\n  await refreshAllPlayers\(\);/.test(Dm), 'MJ : son etat local est restaure avant le chargement reseau');
   ok(/_rendusDiffs\.chips = true/.test(Dm) && /_rendusDiffs\.tiroir = true/.test(Dm), 'MJ : pas de redessin sous une saisie, redessin a la sortie du champ');
   ok(!/if \(Date\.now\(\) - _saveScheduledAt < 5000\) return;/.test(Jx), 'joueur : les mises a jour du MJ ne sont plus jetees');
   ok(/if \(payload\.new\?\.username && payload\.new\.username !== currentUser\) return;/.test(Jx), 'joueur : un autre compte ne touche pas a la fiche');
@@ -6770,6 +6770,75 @@ function ok(cond, label) {
      'contrôle : un relief nul est refusé — la plaque sortirait vierge');
   ok(!G.verifier(G.plaque(cal, 0, { cellule: 26 })).ok,
      'contrôle : une plaque plus grande que le plateau est signalée');
+}
+
+/* ══════════ Combat : inconscience, difficulte, etat en ligne ══════════ */
+{
+  const D = staged('dm.html').replace(/\r\n/g, '\n'), J = staged('joueurs.html').replace(/\r\n/g, '\n');
+  [['MJ', D], ['fiche', J]].forEach(([qui, src]) => {
+    const sv = new Function(extract(src, 'function suivreInconscience(c, avant)') + ' return suivreInconscience;')();
+    const c = { pvActuel: 0, conditions: ['Poisoned'] };
+    sv(c, 8);
+    eq(c.conditions, ['Poisoned', 'Unconscious'], qui + ' : a 0 PV, Unconscious');
+    sv(c, 0);
+    eq(c.conditions.length, 2, qui + ' : pas deux fois');
+    c.pvActuel = 1; c.mortEchecs = 2; c.mortSucces = 1;
+    sv(c, 0);
+    eq([c.conditions, c.mortEchecs, c.mortSucces], [['Poisoned'], 0, 0], qui + ' : 1 PV regagne, reveille et jets de mort a zero');
+    const m = { pvActuel: 0, mortEchecs: 3 };
+    sv(m, 8);
+    eq(m.conditions, [], qui + ' : mort sur le coup, pas Unconscious');
+    const s2 = { pvActuel: 5, conditions: ['Unconscious'] };
+    sv(s2, 9);
+    eq(s2.conditions, ['Unconscious'], qui + ' : endormi avec des PV, un coup ne le reveille pas tout seul');
+  });
+  const champ = bloc => J.slice(J.indexOf(bloc), J.indexOf(bloc) + 1200);
+  ok(/champ\?\.addEventListener\('change'/.test(champ('/* PV tapes a la main')), 'fiche : PV tapes, regle appliquee a la fin de la saisie');
+  ok(/conditions: \[\.\.\.\(C\(\)\.conditions/.test(J), 'fiche : Ctrl+Z rend aussi les conditions');
+  ok(/u !== 'dm' && !u\.startsWith\('__'\)/.test(J), 'chat : les lignes partagees ne sont pas des joueurs');
+
+  /* Difficulte : table du DMG 2024. */
+  const w = {}; new Function('window', 'globalThis', staged('js/monsters.js'))(w, w);
+  const dif = w.Bestiaire.difficulte;
+  eq(dif(200, [1, 1, 1, 1]).cran, 'low', '200 PX pour 4 niveaux 1 : Low');
+  eq(dif(201, [1, 1, 1, 1]).cran, 'moderate', '201 PX : Moderate');
+  eq(dif(400, [1, 1, 1, 1]).cran, 'high', '400 PX : High');
+  eq(dif(401, [1, 1, 1, 1]).cran, 'over', '401 PX : au-dela');
+  eq(dif(100, [5, 3]).seuils, [650, 975, 1500], 'groupe mixte : les niveaux s additionnent');
+  eq(dif(100, [20]).seuils, [6400, 13200, 22000], 'niveau 20');
+  eq([dif(100, []), dif(0, [3])], [null, null], 'sans personnage ou sans PX : rien');
+  { const b = []; for (let n = 1; n <= 20; n++) b.push(dif(1, [n]).seuils);
+    ok(b.every((x, i) => x[0] < x[1] && x[1] < x[2] && (!i || x.every((v, k) => v > b[i - 1][k]))), 'budgets croissants par niveau et par cran'); }
+
+  /* Etat en ligne. */
+  const pur = new Function(
+    D.slice(D.indexOf('function idCreature('), D.indexOf('/* Ce qui part en ligne.'))
+    + D.slice(D.indexOf('function nettoyerEtat('), D.indexOf('/* Met l\'ecran dans cet etat.'))
+    + D.slice(D.indexOf('const _baseMJ = {};'), D.indexOf('function poserBase('))
+    + ' return { clesTriees, nettoyerEtat, unionEtats, fusionMJ, idCreature };')();
+  eq(JSON.stringify(pur.clesTriees({ b: [{ z: 1, a: 2 }], a: undefined, c: null })), '{"b":[{"a":2,"z":1}],"c":null}', 'cles rangees');
+  ok(pur.idCreature('monster-', 3) !== pur.idCreature('monster-', 3), 'deux creations simultanees : deux identifiants');
+  const gob = (id, hp) => ({ id, name: 'Goblin', hp, hpMax: 10, conditions: [] });
+  const etat = (m, x = {}) => pur.nettoyerEtat({ monstres: m, panneaux: Object.fromEntries(Object.keys(m).map(k => ['m::' + k, { type: 'monster', key: 'm::' + k }])),
+    init: { round: 1, combattants: Object.fromEntries(Object.keys(m).map((k, i) => ['m::' + k, { label: 'Goblin', initVal: 10 - i, rang: i }])) }, compteurs: { m: 1, f: 0 }, ...x });
+  /* Premiere rencontre sans base commune. */
+  const u = pur.unionEtats(etat({ 'monster-1': gob('monster-1', 4) }, { notes: { 'm::monster-1': 'ici' } }), etat({ 'monster-1': gob('monster-1', 9) }, { notes: { 'm::monster-1': 'la-bas' } }));
+  eq(Object.values(u.monstres).map(m => m.hp).sort(), [4, 9], 'union : les deux creatures de meme identifiant restent');
+  const nid = Object.keys(u.monstres).find(k => k !== 'monster-1');
+  eq([u.monstres[nid].id, u.panneaux['m::' + nid].key, !!u.init.combattants['m::' + nid], u.notes['m::' + nid], u.notes['m::monster-1']],
+     [nid, 'm::' + nid, true, 'ici', 'la-bas'], 'union : panneau, initiative et note suivent le nouvel identifiant');
+  const meme = etat({ 'monster-1': gob('monster-1', 4) });
+  eq(Object.keys(pur.unionEtats(meme, meme).monstres), ['monster-1'], 'union : la meme creature n est pas dedoublee');
+  /* Fusion avec base : blessure ici, ajout et suppression la-bas. */
+  const base = etat({ a: gob('a', 10), b: gob('b', 10) });
+  const ici = JSON.parse(JSON.stringify(base)); ici.monstres.a.hp = 3; ici.monstres.b.hp = 5;
+  const la = JSON.parse(JSON.stringify(base)); delete la.monstres.b; delete la.panneaux['m::b']; delete la.init.combattants['m::b']; la.monstres.c = gob('c', 7);
+  const f = pur.nettoyerEtat(pur.fusionMJ(base, ici, la));
+  eq([Object.keys(f.monstres).sort(), f.monstres.a.hp], [['a', 'c'], 3], 'fusion : blessure gardee, ajout garde, supprimee sans coquille');
+  /* Garde-fous. */
+  ok(/data->>_rev=eq\.\$\{_etatLigne\.rev\}/.test(D), 'etat en ligne : ecriture conditionnee a la revision');
+  ok(/if \(!_etatPret \|\| !currentUser\) return;/.test(D), 'etat en ligne : rien ne part avant la premiere lecture');
+  ok(/allPlayers = frais\.filter\(p => !p\.username\.startsWith\('__mj__'\)\);/.test(D), 'etat en ligne : jamais dans la liste des joueurs');
 }
 
 /* ══════════ Verdict ══════════

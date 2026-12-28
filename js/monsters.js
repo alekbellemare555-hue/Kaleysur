@@ -86,6 +86,29 @@
     return XP_PAR_FP[n] != null ? XP_PAR_FP[n] : 0;
   }
 
+  /* Budget de PX par personnage selon son niveau, DMG 2024 : [Low, Moderate, High]. */
+  const BUDGET_PX = {
+    1: [50, 75, 100],        2: [100, 150, 200],      3: [150, 225, 400],
+    4: [250, 375, 500],      5: [500, 750, 1100],     6: [600, 1000, 1400],
+    7: [750, 1300, 1700],    8: [1000, 1700, 2100],   9: [1300, 2000, 2600],
+    10: [1600, 2300, 3100],  11: [1900, 2900, 4100],  12: [2200, 3700, 4700],
+    13: [2600, 4200, 5400],  14: [2900, 4900, 6200],  15: [3300, 5400, 7800],
+    16: [3800, 6100, 9800],  17: [4500, 7200, 11700], 18: [5000, 8700, 14200],
+    19: [5500, 10700, 17200], 20: [6400, 13200, 22000]
+  };
+
+  /* Difficulte d'une rencontre. Le budget est ce qu'on peut depenser pour rester
+     dans un cran : on nomme donc le premier cran dont le budget suffit. Les
+     niveaux s'additionnent un a un, un groupe mixte compte juste. */
+  function difficulte(px, niveaux) {
+    const lv = (niveaux || []).map(n => Math.min(20, Math.max(1, parseInt(n, 10) || 1)));
+    if (!lv.length || !(px > 0)) return null;
+    const seuils = [0, 1, 2].map(i => lv.reduce((t, n) => t + BUDGET_PX[n][i], 0));
+    const i = seuils.findIndex(b => px <= b);
+    const cran = i < 0 ? 'over' : ['low', 'moderate', 'high'][i];
+    return { px, seuils, cran, nom: { low: 'Low', moderate: 'Moderate', high: 'High', over: 'Au-delà de High' }[cran] };
+  }
+
   /* '20d10 + 40' → 150. Sert de repli quand la source ne donne pas les PV. */
   function avgHitDice(dice) {
     if (!dice) return 0;
@@ -439,7 +462,8 @@
   global.Bestiaire = {
     charger, normaliser, filtrer, trier, typesConnus,
     ficheHtml, vitesseTexte, sousTitre,
-    mod, pbFromCr, crValue, crLabel, xpFromCr, avgHitDice, dansTrancheCr
+    mod, pbFromCr, crValue, crLabel, xpFromCr, avgHitDice, dansTrancheCr,
+    difficulte
   };
 
 })(window);

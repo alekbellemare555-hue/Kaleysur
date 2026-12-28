@@ -6467,6 +6467,31 @@ function updateHpBar() {
   if (heroVitals) heroVitals.classList.toggle('hp-danger', pct > 0 && pct < 25);
 }
 
+/* Regle 2024 : a 0 PV sans etre mort, le personnage est Unconscious ; il se
+   reveille des qu'il regagne un PV (il reste Prone). `avant` : ses PV avant le
+   changement. Meme regle sur l'ecran du MJ. */
+function suivreInconscience(c, avant) {
+  const pv = parseInt(c.pvActuel) || 0;
+  c.conditions = Array.isArray(c.conditions) ? c.conditions : [];
+  if (avant > 0 && pv <= 0) {
+    if ((parseInt(c.mortEchecs) || 0) >= 3 || c.conditions.includes('Unconscious')) return '';
+    c.conditions.push('Unconscious');
+    return 'down';
+  }
+  if (avant <= 0 && pv > 0) {
+    c.mortSucces = 0; c.mortEchecs = 0;
+    if (!c.conditions.includes('Unconscious')) return '';
+    c.conditions = c.conditions.filter(x => x !== 'Unconscious');
+    return 'up';
+  }
+  return '';
+}
+function annoncerInconscience(etat) {
+  if (!etat) return;
+  renderConditions(); renderHero();
+  if (typeof showToast === 'function') showToast(etat === 'down' ? '0 HP — Unconscious, roll death saves' : 'Conscious again — you are still Prone', null, 4200);
+}
+
 function applyHpChange(delta) {
   if (!playerData) return;
   const c = C();
@@ -6487,8 +6512,6 @@ function applyHpChange(delta) {
   } else {
     c.pvActuel = Math.max(0, Math.min(max, before + delta));
   }
-  // Regagner le moindre PV a 0 met fin aux jets de mort (PHB)
-  if (before <= 0 && c.pvActuel > 0) { c.mortSucces = 0; c.mortEchecs = 0; }
   /* Degats a 0 PV, regles 2024 (l'ecran du MJ les appliquait deja) :
      - ce qui depasse les PV restants atteint les PV max : mort instantanee ;
      - deja a 0 PV, des degats qui passent les PV temporaires : un echec.
@@ -6507,6 +6530,9 @@ function applyHpChange(delta) {
       if (typeof showToast === 'function') showToast(mort, null, 4200);
     }
   }
+  /* Tombe a 0 : inconscient. Regagner le moindre PV reveille et met fin aux
+     jets de mort (PHB). */
+  annoncerInconscience(suivreInconscience(c, before));
   pushHpLog(delta, c.pvActuel, max);
   updateHpBar();
   renderHpLog();
@@ -9790,7 +9816,9 @@ function openShortRestModal() {
   applyBtn.onclick = () => {
     if (!playerData) return;
     const c2 = C();
-    c2.pvActuel = Math.min(parseInt(c2.pvMax)||0, (parseInt(c2.pvActuel)||0) + pendingHealing);
+    const pvAvant = parseInt(c2.pvActuel) || 0;
+    c2.pvActuel = Math.min(parseInt(c2.pvMax)||0, pvAvant + pendingHealing);
+    suivreInconscience(c2, pvAvant);
     poserDesVieUtilises(c2, reserve);
     reposCourtRessources(c2.resources);
     // PHB 2024 : la Magie de Pacte du Warlock récupère ses emplacements sur un repos court
@@ -14790,7 +14818,7 @@ function initChat() {
 
   // Charger la liste des joueurs pour le modal (depuis la table players)
   sbFetch('/rest/v1/players?select=username&order=username.asc').then(async r => {
-    if (r.ok) { const rows = await r.json(); _allPlayers = rows.map(r => r.username).filter(u => u && u !== 'dm'); }
+    if (r.ok) { const rows = await r.json(); _allPlayers = rows.map(r => r.username).filter(u => u && u !== 'dm' && !u.startsWith('__')); }
   }).catch(() => {});
 
   loadRooms();
@@ -17949,6 +17977,23 @@ document.getElementById('vb-hero')?.addEventListener('input', e => {
   triggerSave();
 });
 
+/* PV tapes a la main : la regle des 0 PV s'applique a la fin de la saisie. A
+   chaque touche, vider le champ pour ecrire « 12 » passait par 0 et rompait la
+   concentration. */
+{
+  const champ = document.getElementById('inp-pvActuel');
+  let avant = null;
+  champ?.addEventListener('focus', () => { avant = playerData ? parseInt(C().pvActuel) || 0 : null; });
+  champ?.addEventListener('change', () => {
+    if (!playerData || avant === null) return;
+    const c = C(), etat = suivreInconscience(c, avant);
+    if (avant > 0 && (parseInt(c.pvActuel) || 0) <= 0 && (c.concentration || c.conditions.includes('Concentrating'))) breakConcentration(false);
+    avant = parseInt(c.pvActuel) || 0;
+    annoncerInconscience(etat);
+    renderCombat(); triggerSave();
+  });
+}
+
 /* ── 5. HP Undo (Ctrl+Z) ── */
 let _hpUndo = null;
 (function () {
@@ -17958,7 +18003,9 @@ let _hpUndo = null;
        apres un changement de personnage ecrivait les PV de l'ancien sur le
        nouveau. */
     if (playerData) _hpUndo = { user: currentUser, charId: playerData.activeCharId,
-                                pvActuel: C().pvActuel, pvTemp: C().pvTemp || 0 };
+                                pvActuel: C().pvActuel, pvTemp: C().pvTemp || 0,
+                                conditions: [...(C().conditions || [])], concentration: C().concentration || '',
+                                mortSucces: C().mortSucces || 0, mortEchecs: C().mortEchecs || 0 };
     pushUndo();
     _orig.apply(this, arguments);
   };
@@ -17987,7 +18034,7 @@ document.addEventListener('keydown', e => {
        ne le concerne pas, on l'oublie plutot que d'ecraser ses PV. */
     if (user !== currentUser || charId !== playerData.activeCharId) return;
     Object.assign(C(), pv);
-    fillFields(); updateHpBar(); renderHero(); renderCharCards(); triggerSave();
+    fillFields(); updateHpBar(); renderHero(); renderConditions(); renderCombat(); updateConcBanner(); renderCharCards(); triggerSave();
     showSaveFlash();
     return;
   }
